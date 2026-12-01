@@ -47,6 +47,14 @@ class KycSession {
     await _syncVerifiedFlag(prefs);
   }
 
+  /// Mirror server APPROVED into local cache (used after /auth/me).
+  static Future<void> markServerApproved() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_selfieKey, true);
+    await prefs.setBool(_digilockerKey, true);
+    await prefs.setBool(_verifiedKey, true);
+  }
+
   static Future<void> _syncVerifiedFlag(SharedPreferences prefs) async {
     final selfie = prefs.getBool(_selfieKey) ?? false;
     final digi = prefs.getBool(_digilockerKey) ?? false;

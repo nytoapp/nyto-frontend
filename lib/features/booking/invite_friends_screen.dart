@@ -11,8 +11,8 @@ import 'package:share_plus/share_plus.dart';
 /// How the guest handled invites before payment.
 enum InviteHandlingChoice { shared, copied, skipped }
 
-/// Share table invite — friends open link, join same table, pay their own seat.
-/// Deep-link routing is UI/demo until backend + app links are wired.
+/// Pre-payment invite step.
+/// Deep-link join is not live yet — share/copy send a heads-up message only.
 class InviteFriendsScreen extends StatefulWidget {
   const InviteFriendsScreen({
     super.key,
@@ -45,13 +45,11 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
 
   bool get _canContinue => _choice != null && !_navigating;
 
-  String get _inviteUrl =>
-      'https://nyto.app/join/${table.id}?src=invite';
-
-  String get _shareText =>
-      'Join me at NYTO. ${table.weekday} ${table.dateLabel}, '
+  String get _headsUpText =>
+      'I’m booking a NYTO table — ${table.weekday} ${table.dateLabel}, '
       '${table.timeLabel}, ${table.area}. '
-      'Same table, you pay your own seat: $_inviteUrl';
+      'Invite links that seat friends at the same table aren’t live yet; '
+      'I’ll share a join link once they are.';
 
   void _setChoice(InviteHandlingChoice value, {String? hint}) {
     if (!mounted) return;
@@ -66,13 +64,11 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      // Opening the system sheet counts as handling the invite once the
-      // user returns — even if they dismiss without sending.
-      await SharePlus.instance.share(ShareParams(text: _shareText));
+      await SharePlus.instance.share(ShareParams(text: _headsUpText));
       if (!mounted) return;
       _setChoice(
         InviteHandlingChoice.shared,
-        hint: 'Invite shared. You can continue to payment.',
+        hint: 'Heads-up shared. Join links aren’t live yet — continue to payment.',
       );
     } catch (_) {
       if (!mounted) return;
@@ -85,12 +81,12 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
     }
   }
 
-  Future<void> _copyLink() async {
-    await Clipboard.setData(ClipboardData(text: _inviteUrl));
+  Future<void> _copyMessage() async {
+    await Clipboard.setData(ClipboardData(text: _headsUpText));
     if (!mounted) return;
     _setChoice(
       InviteHandlingChoice.copied,
-      hint: 'Invite link copied',
+      hint: 'Message copied — join links aren’t live yet.',
     );
     final messenger = ScaffoldMessenger.of(context);
     messenger.hideCurrentSnackBar();
@@ -101,7 +97,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
         margin: const EdgeInsets.fromLTRB(20, 0, 20, 96),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Text(
-          'Invite link copied',
+          'Message copied',
           style: GoogleFonts.dmSans(
             color: NytoColors.cream,
             fontWeight: FontWeight.w600,
@@ -193,7 +189,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                       ),
                       const SizedBox(height: 10),
                       Text(
-                        'Send a link. They join the same table and pay for their own seat. You only pay yours.',
+                        'Same-table invite links aren’t live yet. You can send a heads-up, or skip and pay for your seat.',
                         style: GoogleFonts.dmSans(
                           fontSize: 14,
                           height: 1.45,
@@ -211,7 +207,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                       ),
                       const SizedBox(height: 28),
                       Text(
-                        'Share, copy a link, or skip. Then continue to payment.',
+                        'Share a note, copy it, or skip — then continue to payment.',
                         style: GoogleFonts.dmSans(
                           fontSize: 13,
                           height: 1.4,
@@ -222,23 +218,23 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                       const SizedBox(height: 14),
                       _InviteOptionCard(
                         icon: Icons.ios_share_rounded,
-                        title: 'Share invite',
+                        title: 'Share heads-up',
                         subtitle: 'WhatsApp, Telegram, Messages…',
                         trailing: Icons.chevron_right_rounded,
                         selected: _choice == InviteHandlingChoice.shared,
                         busy: _sharing,
-                        semanticsLabel: 'Share invite via system share sheet',
+                        semanticsLabel: 'Share invite heads-up via system share sheet',
                         onTap: _sharing ? null : _shareInvite,
                       ),
                       const SizedBox(height: 10),
                       _InviteOptionCard(
-                        icon: Icons.link_rounded,
-                        title: 'Copy invite link',
-                        subtitle: 'Paste anywhere',
+                        icon: Icons.copy_rounded,
+                        title: 'Copy message',
+                        subtitle: 'No join link yet — text only',
                         trailing: Icons.chevron_right_rounded,
                         selected: _choice == InviteHandlingChoice.copied,
-                        semanticsLabel: 'Copy invite link to clipboard',
-                        onTap: _copyLink,
+                        semanticsLabel: 'Copy invite heads-up to clipboard',
+                        onTap: _copyMessage,
                       ),
                       const SizedBox(height: 18),
                       Align(
@@ -265,7 +261,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                       ],
                       const SizedBox(height: 22),
                       Text(
-                        'If they don’t have the app yet, they install → finish signup → land on this same table.',
+                        'When invite links ship, friends will open the link, finish signup, and land on this same table.',
                         style: GoogleFonts.dmSans(
                           fontSize: 12.5,
                           height: 1.45,

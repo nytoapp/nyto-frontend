@@ -32,39 +32,50 @@ class _SessionResumeState extends State<SessionResume> {
 
   Future<void> _route() async {
     if (!mounted || _routed) return;
+
+    Future<void> go(Widget screen) async {
+      if (!mounted || _routed) return;
+      _routed = true;
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder<void>(
+          opaque: true,
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+          pageBuilder: (_, __, ___) => screen,
+          transitionsBuilder: (_, __, ___, child) => child,
+        ),
+      );
+    }
+
     try {
       final user = await NytoSession.currentUser();
       if (!mounted || _routed) return;
-      if (user != null && onboardingNeedsCompletion(user)) {
-        // An unfinished signup must not reopen on the last step.
+
+      // Dead/expired session must never open Home.
+      if (user == null) {
         try {
           await NytoSession.signOut();
         } catch (_) {}
-        if (!mounted || _routed) return;
-        _routed = true;
-        Navigator.of(context).pushReplacement(
-          PageRouteBuilder<void>(
-            opaque: true,
-            transitionDuration: Duration.zero,
-            reverseTransitionDuration: Duration.zero,
-            pageBuilder: (_, __, ___) => const WelcomeScreen(),
-            transitionsBuilder: (_, __, ___, child) => child,
-          ),
-        );
+        await go(const WelcomeScreen());
         return;
       }
-    } catch (_) {}
-    if (!mounted || _routed) return;
-    _routed = true;
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder<void>(
-        opaque: true,
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (_, __, ___) => const HomeScreen(),
-        transitionsBuilder: (_, __, ___, child) => child,
-      ),
-    );
+
+      if (onboardingNeedsCompletion(user)) {
+        // Unfinished signup: clear and return to welcome (do not open Home).
+        try {
+          await NytoSession.signOut();
+        } catch (_) {}
+        await go(const WelcomeScreen());
+        return;
+      }
+
+      await go(const HomeScreen());
+    } catch (_) {
+      try {
+        await NytoSession.signOut();
+      } catch (_) {}
+      await go(const WelcomeScreen());
+    }
   }
 
   @override

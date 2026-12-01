@@ -13,6 +13,7 @@ class AuthUser {
     this.gender,
     this.dateOfBirth,
     this.isAgeVerified = false,
+    this.verificationStatus = 'PENDING',
     this.linkedProviders = const LinkedProviders(),
   });
 
@@ -25,7 +26,11 @@ class AuthUser {
   final String? gender;
   final String? dateOfBirth;
   final bool isAgeVerified;
+  /// Server KYC state: PENDING | SUBMITTED | APPROVED | REJECTED
+  final String verificationStatus;
   final LinkedProviders linkedProviders;
+
+  bool get isServerVerified => verificationStatus.toUpperCase() == 'APPROVED';
 
   /// Best label for "signed in as …" copy.
   String get displayLabel {
@@ -51,6 +56,7 @@ class AuthUser {
       gender: raw['gender'] as String?,
       dateOfBirth: raw['dateOfBirth'] as String?,
       isAgeVerified: raw['isAgeVerified'] as bool? ?? false,
+      verificationStatus: raw['verificationStatus'] as String? ?? 'PENDING',
       linkedProviders: LinkedProviders.fromJson(raw['linkedProviders']),
     );
   }

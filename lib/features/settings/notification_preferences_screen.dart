@@ -29,11 +29,13 @@ class _NotificationPreferencesScreenState
     return SettingsPageScaffold(
       title: 'Notifications',
       footer: SettingsPrimaryButton(
-        label: 'Save',
+        label: 'Done',
         onPressed: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Preferences saved (UI only).'),
+              content: Text(
+                'Notification preferences aren’t saved yet — coming soon.',
+              ),
               backgroundColor: NytoColors.surface,
             ),
           );
@@ -43,6 +45,32 @@ class _NotificationPreferencesScreenState
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
         children: [
+          NytoGlass.panel(
+            borderRadius: 16,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 18,
+                  color: NytoColors.ctaSoft.withValues(alpha: 0.9),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Channels below are a preview. Toggles stay on-device only until the notification backend ships — nothing is synced yet.',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 13,
+                      height: 1.4,
+                      color: NytoColors.cream.withValues(alpha: 0.72),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
           Row(
             children: [
               _TabChip(
@@ -67,7 +95,7 @@ class _NotificationPreferencesScreenState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Icon(
-                    Icons.info_outline_rounded,
+                    Icons.notifications_off_outlined,
                     size: 18,
                     color: NytoColors.ctaSoft.withValues(alpha: 0.9),
                   ),
@@ -77,7 +105,7 @@ class _NotificationPreferencesScreenState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Push is off on this device.',
+                          'Push delivery isn’t wired yet.',
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -86,35 +114,10 @@ class _NotificationPreferencesScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Enable in system settings to get table alerts.',
+                          'Booking reminders will land here once push is live. Device permission setup comes with that release.',
                           style: GoogleFonts.dmSans(
                             fontSize: 12,
                             color: NytoColors.cream.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        GestureDetector(
-                          onTap: () {},
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(999),
-                              color: NytoColors.cream.withValues(alpha: 0.08),
-                              border: Border.all(
-                                color: NytoColors.cream.withValues(alpha: 0.14),
-                              ),
-                            ),
-                            child: Text(
-                              'Enable notifications',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: NytoColors.cream,
-                              ),
-                            ),
                           ),
                         ),
                       ],

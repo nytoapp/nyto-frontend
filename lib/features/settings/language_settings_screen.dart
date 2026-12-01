@@ -14,30 +14,24 @@ class LanguageSettingsScreen extends StatefulWidget {
 }
 
 class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
-  late String _selected;
+  static const _english = 'English';
 
-  static const _langs = <({String name, String flags})>[
-    (name: 'English', flags: '🇺🇸 🇬🇧'),
-    (name: 'हिन्दी', flags: '🇮🇳'),
-    (name: 'తెలుగు', flags: '🇮🇳'),
-    (name: 'தமிழ்', flags: '🇮🇳'),
-    (name: 'Español', flags: '🇪🇸'),
-    (name: 'Français', flags: '🇫🇷'),
+  static const _langs = <({String name, String flags, bool available})>[
+    (name: 'English', flags: '🇺🇸 🇬🇧', available: true),
+    (name: 'हिन्दी', flags: '🇮🇳', available: false),
+    (name: 'తెలుగు', flags: '🇮🇳', available: false),
+    (name: 'தமிழ்', flags: '🇮🇳', available: false),
+    (name: 'Español', flags: '🇪🇸', available: false),
+    (name: 'Français', flags: '🇫🇷', available: false),
   ];
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.selected;
-  }
 
   @override
   Widget build(BuildContext context) {
     return SettingsPageScaffold(
       title: 'App language',
       footer: SettingsPrimaryButton(
-        label: 'Confirm',
-        onPressed: () => Navigator.pop(context, _selected),
+        label: 'Done',
+        onPressed: () => Navigator.pop(context, _english),
       ),
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
@@ -50,6 +44,15 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
               color: NytoColors.cream,
             ),
           ),
+          const SizedBox(height: 10),
+          Text(
+            'English only for launch. Other languages are listed so you can see what’s planned — they aren’t switchable yet.',
+            style: GoogleFonts.dmSans(
+              fontSize: 13,
+              height: 1.4,
+              color: NytoColors.cream.withValues(alpha: 0.5),
+            ),
+          ),
           const SizedBox(height: 20),
           NytoGlass.panel(
             borderRadius: 20,
@@ -60,31 +63,61 @@ class _LanguageSettingsScreenState extends State<LanguageSettingsScreen> {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () => setState(() => _selected = _langs[i].name),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 18,
-                          vertical: 15,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _langs[i].name,
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  color: NytoColors.cream,
+                      onTap: _langs[i].available
+                          ? null
+                          : () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    '${_langs[i].name} isn’t available yet.',
+                                  ),
+                                  backgroundColor: NytoColors.surface,
+                                ),
+                              );
+                            },
+                      child: Opacity(
+                        opacity: _langs[i].available ? 1 : 0.55,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 15,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      _langs[i].name,
+                                      style: GoogleFonts.dmSans(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: NytoColors.cream,
+                                      ),
+                                    ),
+                                    if (!_langs[i].available) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        'Coming soon',
+                                        style: GoogleFonts.dmSans(
+                                          fontSize: 12,
+                                          color: NytoColors.cream
+                                              .withValues(alpha: 0.4),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
-                            ),
-                            Text(
-                              _langs[i].flags,
-                              style: const TextStyle(fontSize: 16),
-                            ),
-                            const SizedBox(width: 12),
-                            _Dot(selected: _selected == _langs[i].name),
-                          ],
+                              Text(
+                                _langs[i].flags,
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                              const SizedBox(width: 12),
+                              _Dot(selected: _langs[i].available),
+                            ],
+                          ),
                         ),
                       ),
                     ),

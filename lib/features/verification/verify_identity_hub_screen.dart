@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nyto_app/app/session.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
@@ -11,11 +12,30 @@ import 'package:nyto_app/features/verification/selfie_step.dart';
 import 'package:nyto_app/features/verification/verification_success_screen.dart';
 
 /// Opens the verification gate. Returns `true` when fully verified.
+/// Prefers server `verificationStatus`; local KYC prefs are a cache only.
 Future<bool> openVerificationGate(
   BuildContext context, {
   required String reason,
 }) async {
-  if (await KycSession.isVerified()) return true;
+  try {
+    final user = await NytoSession.currentUser();
+    if (user?.isServerVerified == true) {
+      await KycSession.markServerApproved();
+      return true;
+    }
+  } catch (_) {}
+
+  if (await KycSession.isVerified()) {
+    // Local cache may be stale — re-check server when possible.
+    try {
+      final user = await NytoSession.currentUser();
+      if (user?.isServerVerified == true) return true;
+      if (user != null && !user.isServerVerified) {
+        await KycSession.clear();
+      }
+    } catch (_) {}
+  }
+
   if (!context.mounted) return false;
 
   final result = await Navigator.of(context).push<bool>(
@@ -26,7 +46,15 @@ Future<bool> openVerificationGate(
       ),
     ),
   );
-  return result == true || await KycSession.isVerified();
+  if (result == true) return true;
+  try {
+    final user = await NytoSession.currentUser();
+    if (user?.isServerVerified == true) {
+      await KycSession.markServerApproved();
+      return true;
+    }
+  } catch (_) {}
+  return await KycSession.isVerified();
 }
 
 /// Profile + booking hub — selfie first, then DigiLocker. UI/demo only.

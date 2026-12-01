@@ -242,9 +242,124 @@ class VerificationApi {
   }
 }
 
+class MeetupsApi {
+  MeetupsApi(this._api);
+
+  final ApiClient _api;
+
+  Future<List<Map<String, dynamic>>> listGroups() async {
+    final json = await _api.get('/meetups/groups', auth: true);
+    final groups = json['groups'];
+    if (groups is! List) return [];
+    return groups.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> getGroup(String id) {
+    return _api.get('/meetups/groups/$id', auth: true);
+  }
+
+  Future<Map<String, dynamic>> joinGroup(String id) {
+    return _api.post('/meetups/groups/$id/membership', auth: true);
+  }
+
+  Future<Map<String, dynamic>> leaveGroup(String id) {
+    return _api.delete('/meetups/groups/$id/membership', auth: true);
+  }
+
+  Future<List<Map<String, dynamic>>> list({String? kind, String? groupId}) async {
+    final query = <String, String>{};
+    if (kind != null && kind.isNotEmpty) query['kind'] = kind;
+    if (groupId != null && groupId.isNotEmpty) query['groupId'] = groupId;
+    final json = await _api.get('/meetups', query: query, auth: true);
+    final meetups = json['meetups'];
+    if (meetups is! List) return [];
+    return meetups.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> get(String id) {
+    return _api.get('/meetups/$id', auth: true);
+  }
+
+  Future<Map<String, dynamic>> register(String meetupId) {
+    return _api.post('/meetups/$meetupId/registrations', auth: true);
+  }
+
+  Future<List<Map<String, dynamic>>> listMyRegistrations() async {
+    final json = await _api.get('/meetups/registrations/me', auth: true);
+    final rows = json['registrations'];
+    if (rows is! List) return [];
+    return rows.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> createRazorpayOrder(String registrationId) {
+    return _api.post(
+      '/meetups/registrations/$registrationId/razorpay/order',
+      auth: true,
+    );
+  }
+
+  Future<Map<String, dynamic>> confirmRazorpay({
+    required String registrationId,
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) {
+    return _api.post(
+      '/meetups/registrations/$registrationId/razorpay/confirm',
+      auth: true,
+      body: {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> stubPay({
+    required String registrationId,
+    required String method,
+  }) {
+    return _api.post(
+      '/meetups/registrations/$registrationId/pay',
+      auth: true,
+      body: {'method': method},
+    );
+  }
+
+  Future<Map<String, dynamic>> cancel(String registrationId) {
+    return _api.post(
+      '/meetups/registrations/$registrationId/cancel',
+      auth: true,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> messages(String meetupId) async {
+    final json = await _api.get('/meetups/$meetupId/messages', auth: true);
+    final rows = json['messages'];
+    if (rows is! List) return [];
+    return rows.cast<Map<String, dynamic>>();
+  }
+
+  Future<Map<String, dynamic>> sendMessage({
+    required String meetupId,
+    required String body,
+    String? clientMessageId,
+  }) {
+    return _api.post(
+      '/meetups/$meetupId/messages',
+      auth: true,
+      body: {
+        'body': body,
+        if (clientMessageId != null) 'clientMessageId': clientMessageId,
+      },
+    );
+  }
+}
+
 final authApi = AuthApi(apiClient);
 final tablesApi = TablesApi(apiClient);
 final locationsApi = LocationsApi(apiClient);
 final bookingsApi = BookingsApi(apiClient);
 final verificationApi = VerificationApi(apiClient);
 final supportApi = SupportApi(apiClient);
+final meetupsApi = MeetupsApi(apiClient);

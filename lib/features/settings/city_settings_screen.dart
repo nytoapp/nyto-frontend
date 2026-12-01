@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
@@ -14,24 +15,17 @@ class CitySettingsScreen extends StatefulWidget {
 }
 
 class _CitySettingsScreenState extends State<CitySettingsScreen> {
-  late String _selected;
   final _search = TextEditingController();
 
-  static const _cities = <({String name, String flag, String people})>[
-    (name: 'Hyderabad', flag: '🇮🇳', people: '2,840 people'),
-    (name: 'Bengaluru', flag: '🇮🇳', people: '1,920 people'),
-    (name: 'Mumbai', flag: '🇮🇳', people: '3,110 people'),
-    (name: 'Delhi', flag: '🇮🇳', people: '2,450 people'),
-    (name: 'Chennai', flag: '🇮🇳', people: '980 people'),
-    (name: 'Pune', flag: '🇮🇳', people: '1,120 people'),
-    (name: 'Goa', flag: '🇮🇳', people: '640 people'),
+  static const _cities = <({String name, bool available})>[
+    (name: 'Hyderabad', available: true),
+    (name: 'Bengaluru', available: false),
+    (name: 'Mumbai', available: false),
+    (name: 'Delhi', available: false),
+    (name: 'Chennai', available: false),
+    (name: 'Pune', available: false),
+    (name: 'Goa', available: false),
   ];
-
-  @override
-  void initState() {
-    super.initState();
-    _selected = widget.selectedCity;
-  }
 
   @override
   void dispose() {
@@ -39,7 +33,7 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
     super.dispose();
   }
 
-  List<({String name, String flag, String people})> get _filtered {
+  List<({String name, bool available})> get _filtered {
     final q = _search.text.trim().toLowerCase();
     if (q.isEmpty) return _cities;
     return _cities.where((c) => c.name.toLowerCase().contains(q)).toList();
@@ -50,9 +44,9 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
     return SettingsPageScaffold(
       title: 'City',
       footer: SettingsPrimaryButton(
-        label: 'Confirm',
+        label: 'Done',
         onPressed: () {
-          Navigator.pop(context, '$_selected, India');
+          Navigator.pop(context, '${LocationPrefs.launchCity}, India');
         },
       ),
       child: ListView(
@@ -68,9 +62,10 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'NYTO nights start where you live.',
+            'NYTO is live in Hyderabad for launch. Other cities are on the roadmap — no fake member counts.',
             style: GoogleFonts.dmSans(
               fontSize: 14,
+              height: 1.4,
               color: NytoColors.cream.withValues(alpha: 0.5),
             ),
           ),
@@ -114,10 +109,19 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
                 for (var i = 0; i < _filtered.length; i++) ...[
                   _CityRow(
                     name: _filtered[i].name,
-                    flag: _filtered[i].flag,
-                    people: _filtered[i].people,
-                    selected: _selected == _filtered[i].name,
-                    onTap: () => setState(() => _selected = _filtered[i].name),
+                    available: _filtered[i].available,
+                    selected: _filtered[i].available,
+                    onTap: () {
+                      if (_filtered[i].available) return;
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            '${_filtered[i].name} isn’t live yet — Hyderabad only for now.',
+                          ),
+                          backgroundColor: NytoColors.surface,
+                        ),
+                      );
+                    },
                   ),
                   if (i < _filtered.length - 1)
                     Divider(
@@ -139,15 +143,13 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
 class _CityRow extends StatelessWidget {
   const _CityRow({
     required this.name,
-    required this.flag,
-    required this.people,
+    required this.available,
     required this.selected,
     required this.onTap,
   });
 
   final String name;
-  final String flag;
-  final String people;
+  final bool available;
   final bool selected;
   final VoidCallback onTap;
 
@@ -157,35 +159,38 @@ class _CityRow extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$name $flag',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: NytoColors.cream,
+        child: Opacity(
+          opacity: available ? 1 : 0.55,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$name 🇮🇳',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: NytoColors.cream,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      people,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: NytoColors.cream.withValues(alpha: 0.4),
+                      const SizedBox(height: 2),
+                      Text(
+                        available ? 'Live now' : 'Coming soon',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12,
+                          color: NytoColors.cream.withValues(alpha: 0.4),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              _RadioDot(selected: selected),
-            ],
+                _RadioDot(selected: selected),
+              ],
+            ),
           ),
         ),
       ),

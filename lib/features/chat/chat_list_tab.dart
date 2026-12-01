@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/chat_api.dart';
+import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/domain/meetup.dart';
 import 'package:nyto_app/features/chat/direct_chat_screen.dart';
+import 'package:nyto_app/features/meetups/meetup_chat_screen.dart';
 import 'package:nyto_app/features/table/table_chat_screen.dart';
 
 /// Chat tab — Groups (real table chats) · Individual · Requests (Phase 2).
@@ -22,6 +25,7 @@ class _ChatListTabState extends State<ChatListTab> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _conversations = [];
+  List<MeetupRegistrationRow> _meetupChats = [];
   List<Map<String, dynamic>> _individual = [];
   List<Map<String, dynamic>> _requests = [];
 
@@ -46,9 +50,20 @@ class _ChatListTabState extends State<ChatListTab> {
       final rows = await chatApi.conversations();
       final individual = await chatApi.directConversations('individual');
       final requests = await chatApi.directConversations('requests');
+      List<MeetupRegistrationRow> meetupChats = const [];
+      try {
+        final meetupRows = await meetupsApi.listMyRegistrations();
+        meetupChats = meetupRows
+            .map(MeetupRegistrationRow.fromJson)
+            .where((r) => r.registration.isConfirmed)
+            .toList();
+      } catch (_) {
+        meetupChats = const [];
+      }
       if (!mounted) return;
       setState(() {
         _conversations = rows;
+        _meetupChats = meetupChats;
         _individual = individual;
         _requests = requests;
         _loading = false;
@@ -179,12 +194,15 @@ class _ChatListTabState extends State<ChatListTab> {
     if (_filter == 1) return _directList(_individual, inbox: 'individual');
     if (_filter == 2) return _directList(_requests, inbox: 'requests');
 
-    if (_conversations.isEmpty) {
+    if (_conversations.isEmpty && _meetupChats.isEmpty) {
       return const _EmptyPane(
-        title: 'No table chats yet',
-        subtitle: 'Book a seat and your table group chat appears here.',
+        title: 'No group chats yet',
+        subtitle: 'Book a table or confirm a meetup and the chat appears here.',
       );
     }
+
+    final meetupCount = _meetupChats.length;
+    final total = meetupCount + _conversations.length;
 
     return RefreshIndicator(
       color: NytoColors.ctaSoft,
@@ -193,10 +211,80 @@ class _ChatListTabState extends State<ChatListTab> {
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        itemCount: _conversations.length,
+        itemCount: total,
         separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
-          final c = _conversations[index];
+          if (index < meetupCount) {
+            final row = _meetupChats[index];
+            return Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => MeetupChatScreen(meetup: row.meetup),
+                    ),
+                  );
+                  if (mounted) _load();
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: NytoColors.surface,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: NytoColors.cream.withValues(alpha: 0.08),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: NytoColors.cta.withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.groups_rounded,
+                          color: NytoColors.ctaSoft,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'MEETUP',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.2,
+                                color: NytoColors.ctaSoft,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              row.meetup.title,
+                              style: GoogleFonts.dmSans(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: NytoColors.cream,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+          final c = _conversations[index - meetupCount];
           final venue = c['venueName'] as String? ?? 'Table';
           final startsAt = c['startsAt'] as String?;
           final memberCount = c['memberCount'] as int? ?? 0;

@@ -110,15 +110,18 @@ class UpcomingTable {
       };
 
   String get seatMixLabel {
-    if (tableType == NytoTableType.singles) {
-      return '$womenSeated women · $menSeated men · $seatsLeft open';
-    }
     if (tableType == NytoTableType.couples) {
-      return '$couplesConfirmed / 3 couples · $seatsLeft open';
+      if (couplesConfirmed > 0) {
+        return '$couplesConfirmed / 3 couples · $seatsLeft open';
+      }
+      return '$seatsLeft open';
     }
     final parts = <String>[];
     if (womenOnly || tableType == NytoTableType.womenLed) {
       if (womenSeated > 0) parts.add('${womenSeated}W');
+    } else if (tableType == NytoTableType.singles) {
+      if (womenSeated > 0) parts.add('$womenSeated women');
+      if (menSeated > 0) parts.add('$menSeated men');
     } else {
       if (womenSeated > 0) parts.add('${womenSeated}W');
       if (menSeated > 0) parts.add('${menSeated}M');
@@ -154,15 +157,11 @@ class UpcomingTable {
     final tableType = parseTableType(json['tableType'] as String?);
     final womenOnly = json['womenOnly'] as bool? ??
         tableType == NytoTableType.womenLed;
-    var men = json['menConfirmed'] as int? ?? json['menSeated'] as int?;
-    var women = json['womenConfirmed'] as int? ?? json['womenSeated'] as int?;
-    var nb = json['nonBinarySeated'] as int?;
-    if (men == null && women == null && nb == null) {
-      final preview = _previewMix(taken: taken, womenOnly: womenOnly);
-      men = preview.$1;
-      women = preview.$2;
-      nb = preview.$3;
-    }
+    // Only show seat mix when the API provides it — never invent demographics.
+    final men = json['menConfirmed'] as int? ?? json['menSeated'] as int? ?? 0;
+    final women =
+        json['womenConfirmed'] as int? ?? json['womenSeated'] as int? ?? 0;
+    final nb = json['nonBinarySeated'] as int? ?? 0;
     final inclusionsRaw = json['inclusions'];
     final inclusions = inclusionsRaw is List
         ? inclusionsRaw.whereType<String>().toList()
@@ -192,24 +191,10 @@ class UpcomingTable {
       vibeCopy: json['vibeCopy'] as String?,
       inclusions: inclusions,
       matchingLine: json['matchingLine'] as String?,
-      menSeated: men ?? 0,
-      womenSeated: women ?? 0,
-      nonBinarySeated: nb ?? 0,
+      menSeated: men,
+      womenSeated: women,
+      nonBinarySeated: nb,
       couplesConfirmed: json['couplesConfirmed'] as int? ?? 0,
     );
-  }
-
-  static (int, int, int) _previewMix({
-    required int taken,
-    required bool womenOnly,
-  }) {
-    if (taken <= 0) return (0, 0, 0);
-    if (womenOnly) return (0, taken, 0);
-    if (taken == 1) return (0, 1, 0);
-    if (taken == 2) return (1, 1, 0);
-    if (taken == 3) return (1, 2, 0);
-    if (taken == 4) return (2, 1, 1);
-    if (taken == 5) return (2, 2, 1);
-    return (2, 3, 1);
   }
 }

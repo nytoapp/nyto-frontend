@@ -109,7 +109,13 @@ class ApiClient {
 
     // One transparent refresh-and-retry, then give up.
     if (response.statusCode == 401 && auth && !isRetry) {
-      final refreshed = await _refreshTokens();
+      AuthTokens? refreshed;
+      try {
+        refreshed = await _refreshTokens();
+      } on ApiException {
+        // Offline / transport failure during refresh — keep tokens, surface network error.
+        rethrow;
+      }
       if (refreshed == null) throw SessionExpiredException();
       return _send(
         run: run,
@@ -161,10 +167,16 @@ class ApiClient {
             body: jsonEncode({'refreshToken': current.refreshToken}),
           )
           .timeout(requestTimeout);
+    } on TimeoutException {
+      // Offline ≠ signed out. Keep tokens; caller must not treat this as expiry.
+      throw ApiException("Couldn't reach NYTO. Check your connection.");
+    } on SocketException {
+      throw ApiException("Couldn't reach NYTO. Check your connection.");
+    } on http.ClientException {
+      throw ApiException("Couldn't reach NYTO. Check your connection.");
     } catch (_) {
-      // Offline: keep the tokens so the session survives once connectivity is
-      // back. Only an explicit server rejection clears them.
-      return null;
+      // Unexpected refresh failure — keep tokens, treat as transport issue.
+      throw ApiException("Couldn't refresh your session. Try again.");
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {

@@ -3,13 +3,14 @@ import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
-/// Live selfie capture for safety — frontend only until KYC backend.
+/// Live selfie capture — uploads verification step to backend when possible.
 class SelfieStep extends StatefulWidget {
   const SelfieStep({
     super.key,
@@ -119,7 +120,26 @@ class _SelfieStepState extends State<SelfieStep> {
   }
 
   Future<void> _finish() async {
-    await KycSession.markSelfieDone();
+    try {
+      // Ensure an ID row exists, then submit selfie so server verificationStatus updates.
+      try {
+        await verificationApi.submitId(documentType: 'AADHAAR');
+      } catch (_) {
+        // ID may already be submitted — continue to selfie.
+      }
+      final res = await verificationApi.submitSelfie();
+      final auto = res['autoApproved'] == true;
+      final status = (res['verification'] is Map)
+          ? (res['verification'] as Map)['status']?.toString()
+          : null;
+      await KycSession.markSelfieDone();
+      if (auto || status?.toUpperCase() == 'APPROVED') {
+        await KycSession.markServerApproved();
+      }
+    } catch (_) {
+      // Keep local progress if network fails; booking gate re-checks server.
+      await KycSession.markSelfieDone();
+    }
     widget.onContinue();
   }
 

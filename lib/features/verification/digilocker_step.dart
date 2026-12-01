@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
-/// DigiLocker verify — UI flow until partner API is wired.
+/// DigiLocker verify — submits ID step to backend; partner DigiLocker still stubbed.
 class DigilockerStep extends StatefulWidget {
   const DigilockerStep({
     super.key,
@@ -49,6 +50,9 @@ class _DigilockerStepState extends State<DigilockerStep> {
     setState(() => _linking = true);
     await Future<void>.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
+    try {
+      await verificationApi.submitId(documentType: 'AADHAAR');
+    } catch (_) {}
     await KycSession.markDigilockerLinked();
     setState(() {
       _linking = false;

@@ -10,7 +10,9 @@ import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/features/chat/chat_list_tab.dart';
+import 'package:nyto_app/features/home/home_lanes.dart';
 import 'package:nyto_app/features/home/home_table_filters.dart';
+import 'package:nyto_app/features/meetups/meetups_lane_tab.dart';
 import 'package:nyto_app/features/profile/my_bookings_screen.dart';
 import 'package:nyto_app/features/profile/profile_screen.dart';
 import 'package:nyto_app/features/settings/area_settings_screen.dart';
@@ -18,85 +20,7 @@ import 'package:nyto_app/features/settings/settings_chrome.dart';
 import 'package:nyto_app/features/table/table_detail_screen.dart';
 import 'package:nyto_app/domain/table.dart';
 
-/// Soft client lanes until backend visibility windows ship (Phase B).
-class _HomeLanes {
-  const _HomeLanes({
-    this.invitations = const [],
-    this.open = const [],
-    this.instant = const [],
-    this.comingUp = const [],
-  });
-
-  final List<UpcomingTable> invitations;
-  final List<UpcomingTable> open;
-  final List<UpcomingTable> instant;
-  final List<UpcomingTable> comingUp;
-
-  bool get isEmpty =>
-      invitations.isEmpty &&
-      open.isEmpty &&
-      instant.isEmpty &&
-      comingUp.isEmpty;
-
-  /// Server `instant` flag + open seats on event day (Sat/Sun).
-  static _HomeLanes from(List<UpcomingTable> tables, {DateTime? now}) {
-    if (tables.isEmpty) return const _HomeLanes();
-    final n = now ?? DateTime.now();
-    final sorted = [...tables]..sort((a, b) {
-        final aT = a.startsAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bT = b.startsAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return aT.compareTo(bT);
-      });
-
-    final instant = <UpcomingTable>[];
-    final regular = <UpcomingTable>[];
-
-    for (final t in sorted) {
-      final start = t.startsAt;
-      if (start != null && start.isBefore(n)) continue;
-      if (t.isInstant && t.bookable && t.seatsLeft > 0) {
-        instant.add(t);
-      } else {
-        regular.add(t);
-      }
-    }
-
-    final open = <UpcomingTable>[];
-    final coming = <UpcomingTable>[];
-
-    for (final t in regular) {
-      final start = t.startsAt;
-      if (start == null) {
-        open.add(t);
-        continue;
-      }
-      final hours = start.difference(n).inHours;
-      if (hours <= 120) {
-        open.add(t);
-      } else {
-        coming.add(t);
-      }
-    }
-
-    final invitations = <UpcomingTable>[];
-    void takeInvites(List<UpcomingTable> source, int max) {
-      while (invitations.length < max && source.isNotEmpty) {
-        invitations.add(source.removeAt(0));
-      }
-    }
-
-    takeInvites(open, 4);
-    if (invitations.length < 4) takeInvites(instant, 4);
-    if (invitations.length < 4) takeInvites(coming, 4);
-
-    return _HomeLanes(
-      invitations: invitations,
-      open: open,
-      instant: instant,
-      comingUp: coming,
-    );
-  }
-}
+enum _HomeProductLane { venues, meetups }
 
 String _opensInLabel(DateTime? opensAt, [DateTime? now]) {
   final n = now ?? DateTime.now();
@@ -129,6 +53,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late int _tab;
+  _HomeProductLane _productLane = _HomeProductLane.venues;
   List<UpcomingTable> _tables = const [];
   bool _loading = true;
   String _city = LocationPrefs.launchCity;
@@ -136,59 +61,34 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _nextBookingOpensAt;
   HomeTableFilters _filters = const HomeTableFilters();
 
-  static const _demoTables = <UpcomingTable>[
-    UpcomingTable(
-      id: 'demo-1',
-      weekday: 'Friday',
-      dateLabel: 'August 14',
-      timeLabel: '8:00 PM',
-      priceInr: 1499,
-      slot: MealSlot.eveningDinner,
-      area: 'Jubilee Hills',
-      seatsTaken: 3,
-      menSeated: 1,
-      womenSeated: 2,
-      section: 'This week',
-    ),
-    UpcomingTable(
-      id: 'demo-2',
-      weekday: 'Saturday',
-      dateLabel: 'August 15',
-      timeLabel: '1:00 PM',
-      priceInr: 1299,
-      slot: MealSlot.daytimeLunch,
-      area: 'Banjara Hills',
-      seatsTaken: 2,
-      menSeated: 1,
-      womenSeated: 1,
-      section: 'This week',
-    ),
-    UpcomingTable(
-      id: 'demo-3',
-      weekday: 'Wednesday',
-      dateLabel: 'August 19',
-      timeLabel: '8:00 PM',
-      priceInr: 1499,
-      slot: MealSlot.eveningDinner,
-      area: 'Gachibowli',
-      seatsTaken: 4,
-      womenSeated: 4,
-      womenOnly: true,
-      section: 'Next week',
-    ),
-    UpcomingTable(
-      id: 'demo-4',
-      weekday: 'Wednesday',
-      dateLabel: 'August 26',
-      timeLabel: '8:00 PM',
-      priceInr: 1499,
-      slot: MealSlot.eveningDinner,
-      area: 'Madhapur',
-      seatsTaken: 1,
-      nonBinarySeated: 1,
-      section: 'In 2 weeks',
-    ),
-  ];
+  Widget _productSwitch() {
+    return Row(
+      children: [
+        _ProductLaneChip(
+          label: 'Venues',
+          selected: _productLane == _HomeProductLane.venues,
+          onTap: () => setState(() => _productLane = _HomeProductLane.venues),
+        ),
+        const SizedBox(width: 8),
+        _ProductLaneChip(
+          label: 'Meetups',
+          selected: _productLane == _HomeProductLane.meetups,
+          onTap: () => setState(() => _productLane = _HomeProductLane.meetups),
+        ),
+      ],
+    );
+  }
+
+  VoidCallback get _onBell => () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Notifications coming soon — booking reminders will land here.',
+            ),
+            backgroundColor: NytoColors.surface,
+          ),
+        );
+      };
 
   @override
   void initState() {
@@ -357,21 +257,29 @@ class _HomeScreenState extends State<HomeScreen> {
               child: IndexedStack(
                 index: _tab,
                 children: [
-                  _HomeDiscoverTab(
-                    loading: _loading,
-                    locationLabel: LocationPrefs.headerLabel(_area),
-                    nextBookingOpensAt: _nextBookingOpensAt,
-                    lanes: _HomeLanes.from(_tables),
-                    filters: _filters,
-                    onFiltersChanged: (next) {
-                      setState(() => _filters = next);
-                      _load();
-                    },
-                    onOpen: _openTable,
-                    onBell: () {},
-                    onRefresh: _load,
-                    onChangeLocation: _changeArea,
-                  ),
+                  _productLane == _HomeProductLane.meetups
+                      ? MeetupsLaneTab(
+                          locationLabel: LocationPrefs.headerLabel(_area),
+                          onBell: _onBell,
+                          onChangeLocation: _changeArea,
+                          productSwitch: _productSwitch(),
+                        )
+                      : _HomeDiscoverTab(
+                          loading: _loading,
+                          locationLabel: LocationPrefs.headerLabel(_area),
+                          nextBookingOpensAt: _nextBookingOpensAt,
+                          lanes: HomeLanes.from(_tables),
+                          filters: _filters,
+                          onFiltersChanged: (next) {
+                            setState(() => _filters = next);
+                            _load();
+                          },
+                          onOpen: _openTable,
+                          onBell: _onBell,
+                          onRefresh: _load,
+                          onChangeLocation: _changeArea,
+                          productSwitch: _productSwitch(),
+                        ),
                   ChatListTab(active: _tab == 1),
                   MyBookingsScreen(embedded: true, active: _tab == 2),
                   ProfileScreen(
@@ -396,6 +304,50 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _ProductLaneChip extends StatelessWidget {
+  const _ProductLaneChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          color: selected
+              ? NytoColors.cta.withValues(alpha: 0.22)
+              : Colors.transparent,
+          border: Border.all(
+            color: selected
+                ? NytoColors.ctaSoft.withValues(alpha: 0.7)
+                : NytoColors.cream.withValues(alpha: 0.14),
+          ),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.dmSans(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: selected
+                ? NytoColors.cream
+                : NytoColors.cream.withValues(alpha: 0.45),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _HomeDiscoverTab extends StatefulWidget {
   const _HomeDiscoverTab({
     required this.loading,
@@ -408,18 +360,20 @@ class _HomeDiscoverTab extends StatefulWidget {
     required this.onBell,
     required this.onRefresh,
     required this.onChangeLocation,
+    required this.productSwitch,
   });
 
   final bool loading;
   final String locationLabel;
   final DateTime? nextBookingOpensAt;
-  final _HomeLanes lanes;
+  final HomeLanes lanes;
   final HomeTableFilters filters;
   final ValueChanged<HomeTableFilters> onFiltersChanged;
   final ValueChanged<UpcomingTable> onOpen;
   final VoidCallback onBell;
   final Future<void> Function() onRefresh;
   final VoidCallback onChangeLocation;
+  final Widget productSwitch;
 
   @override
   State<_HomeDiscoverTab> createState() => _HomeDiscoverTabState();
@@ -545,6 +499,10 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
               ),
             ),
             Padding(
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+              child: widget.productSwitch,
+            ),
+            Padding(
               padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
               child: Text(
                 'One invite. Then the open seats.',
@@ -599,19 +557,6 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 28),
                             children: [
-                              if (lanes.invitations.isNotEmpty) ...[
-                                const _SectionLabel(
-                                  eyebrow: 'THE INVITE',
-                                  title: 'Tonight’s invitation',
-                                  subtitle: 'Swipe for more tables.',
-                                ),
-                                const SizedBox(height: 10),
-                                _InvitationCarousel(
-                                  tables: lanes.invitations,
-                                  onOpen: widget.onOpen,
-                                ),
-                                const SizedBox(height: 26),
-                              ],
                               if (hasInstant) ...[
                                 KeyedSubtree(
                                   key: _instantKey,
@@ -930,328 +875,6 @@ class _HomeEmptyState extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SeatMixBadge extends StatelessWidget {
-  const _SeatMixBadge({required this.table});
-
-  final UpcomingTable table;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        color: Colors.black.withValues(alpha: 0.35),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14),
-        ),
-      ),
-      child: Text(
-        table.seatMixLabel,
-        style: GoogleFonts.dmSans(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: NytoColors.cream,
-        ),
-      ),
-    );
-  }
-}
-
-class _InvitationCarousel extends StatefulWidget {
-  const _InvitationCarousel({
-    required this.tables,
-    required this.onOpen,
-  });
-
-  final List<UpcomingTable> tables;
-  final ValueChanged<UpcomingTable> onOpen;
-
-  @override
-  State<_InvitationCarousel> createState() => _InvitationCarouselState();
-}
-
-class _InvitationCarouselState extends State<_InvitationCarousel> {
-  late final PageController _page;
-  int _pageIndex = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _page = PageController(viewportFraction: 0.92);
-  }
-
-  @override
-  void dispose() {
-    _page.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tables = widget.tables;
-    return Column(
-      children: [
-        SizedBox(
-          height: 300,
-          child: PageView.builder(
-            controller: _page,
-            itemCount: tables.length,
-            onPageChanged: (i) => setState(() => _pageIndex = i),
-            itemBuilder: (context, i) {
-              final t = tables[i];
-              return Padding(
-                padding: EdgeInsets.only(right: i == tables.length - 1 ? 0 : 10),
-                child: Opacity(
-                  opacity: t.bookable ? 1 : 0.72,
-                  child: _InvitationCard(
-                    table: t,
-                    onTap: () => widget.onOpen(t),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-        if (tables.length > 1) ...[
-          const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (var i = 0; i < tables.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: i == _pageIndex ? 18 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(99),
-                    color: i == _pageIndex
-                        ? NytoColors.cta
-                        : NytoColors.cream.withValues(alpha: 0.28),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _InvitationCard extends StatelessWidget {
-  const _InvitationCard({required this.table, required this.onTap});
-
-  final UpcomingTable table;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final isLunch = table.slot == MealSlot.daytimeLunch;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(28),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(28),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isLunch
-                        ? const [
-                            Color(0xFF1A2438),
-                            Color(0xFF0B1220),
-                            Color(0xFF15100C),
-                          ]
-                        : const [
-                            Color(0xFF101B33),
-                            Color(0xFF070B14),
-                            Color(0xFF0C1424),
-                          ],
-                  ),
-                ),
-              ),
-              Positioned(
-                top: -40,
-                right: -30,
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        (isLunch ? NytoColors.orange : NytoColors.cta)
-                            .withValues(alpha: 0.38),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: -60,
-                left: -40,
-                child: Container(
-                  width: 260,
-                  height: 260,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        NytoColors.ctaSoft.withValues(alpha: 0.22),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.white.withValues(alpha: 0.10),
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.35),
-                      ],
-                      stops: const [0, 0.45, 1],
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          table.tableTypeLabel.toUpperCase(),
-                          style: GoogleFonts.dmSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.6,
-                            color: NytoColors.ctaSoft,
-                          ),
-                        ),
-                        const Spacer(),
-                        _SeatMixBadge(table: table),
-                      ],
-                    ),
-                    const Spacer(),
-                    Text(
-                      table.weekday,
-                      style: GoogleFonts.dmSerifDisplay(
-                        fontSize: 42,
-                        height: 0.95,
-                        fontWeight: FontWeight.w400,
-                        color: NytoColors.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      table.dateLabel,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: NytoColors.cream.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      '${table.mealLabel}  ·  ${table.timeLabel}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: NytoColors.cream.withValues(alpha: 0.88),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${table.area} · ${table.city}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        color: NytoColors.cream.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    if (table.womenOnly) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        'Women-only table',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: NytoColors.ctaSoft,
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    Row(
-                      children: [
-                        Text(
-                          '₹${table.priceInr}',
-                          style: GoogleFonts.dmSerifDisplay(
-                            fontSize: 26,
-                            color: NytoColors.cream,
-                          ),
-                        ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 18,
-                            vertical: 13,
-                          ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(999),
-                            gradient: const LinearGradient(
-                              colors: [NytoColors.ctaSoft, NytoColors.cta],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: NytoColors.cta.withValues(alpha: 0.45),
-                                blurRadius: 22,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            'Reserve',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

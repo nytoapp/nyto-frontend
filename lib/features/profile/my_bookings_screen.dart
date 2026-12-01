@@ -5,7 +5,9 @@ import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/domain/booking.dart';
+import 'package:nyto_app/domain/meetup.dart';
 import 'package:nyto_app/features/booking/booking_detail_screen.dart';
+import 'package:nyto_app/features/meetups/meetup_pass_screen.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
 /// Reserved nights for the signed-in guest — loaded from `/bookings/me`.
@@ -30,6 +32,7 @@ enum _BookingLane { upcoming, past, cancelled }
 
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
   List<BookingSummary> _bookings = const [];
+  List<MeetupRegistrationRow> _meetups = const [];
   bool _loading = true;
   String? _error;
   _BookingLane _lane = _BookingLane.upcoming;
@@ -55,9 +58,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       final rows = await bookingsApi
           .listMine()
           .timeout(const Duration(seconds: 10));
+      List<Map<String, dynamic>> meetupRows = const [];
+      try {
+        meetupRows = await meetupsApi
+            .listMyRegistrations()
+            .timeout(const Duration(seconds: 10));
+      } catch (_) {
+        meetupRows = const [];
+      }
       if (!mounted) return;
       setState(() {
         _bookings = rows.map(BookingSummary.fromJson).toList();
+        _meetups = meetupRows.map(MeetupRegistrationRow.fromJson).toList();
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -65,6 +77,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       setState(() {
         _error = e.message;
         _bookings = const [];
+        _meetups = const [];
         _loading = false;
       });
     } catch (_) {
@@ -72,6 +85,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       setState(() {
         _error = 'Couldn’t load bookings.';
         _bookings = const [];
+        _meetups = const [];
         _loading = false;
       });
     }
@@ -97,9 +111,36 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     };
   }
 
+  bool _meetupPast(MeetupRegistrationRow row) {
+    if (row.registration.status == 'ATTENDED') return true;
+    return !row.meetup.startsAt.isAfter(DateTime.now());
+  }
+
+  List<MeetupRegistrationRow> get _visibleMeetups {
+    final rows =
+        _meetups.where((r) => r.registration.status != 'PENDING_PAYMENT');
+    return switch (_lane) {
+      _BookingLane.upcoming => rows
+          .where(
+            (r) =>
+                r.registration.isConfirmed && !_meetupPast(r),
+          )
+          .toList(),
+      _BookingLane.past => rows
+          .where(
+            (r) =>
+                r.registration.isConfirmed && _meetupPast(r),
+          )
+          .toList(),
+      _BookingLane.cancelled => rows
+          .where((r) => r.registration.status == 'CANCELLED')
+          .toList(),
+    };
+  }
+
   String get _emptyCopy => switch (_lane) {
         _BookingLane.upcoming =>
-          'No upcoming nights.\nReserve a seat from Home.',
+          'No upcoming nights.\nReserve a seat or meetup from Home.',
         _BookingLane.past => 'No past nights yet.',
         _BookingLane.cancelled => 'No cancelled bookings.',
       };
@@ -141,7 +182,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Seats you’ve reserved — show your entry code at the venue.',
+            'Tables and meetups you’ve reserved — show your entry code at the door.',
             style: GoogleFonts.dmSans(
               fontSize: 14,
               height: 1.4,
@@ -185,7 +226,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 ],
               ),
             )
-          else if (_visible.isEmpty)
+          else if (_visible.isEmpty && _visibleMeetups.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 48),
               child: Text(
@@ -198,7 +239,75 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 ),
               ),
             )
-          else
+          else ...[
+            for (final m in _visibleMeetups) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => MeetupPassScreen(
+                            meetup: m.meetup,
+                            registration: m.registration,
+                          ),
+                        ),
+                      );
+                      if (mounted) _load();
+                    },
+                    child: NytoGlass.panel(
+                      borderRadius: 18,
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'MEETUP',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.4,
+                              color: NytoColors.ctaSoft,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            m.meetup.title,
+                            style: GoogleFonts.dmSerifDisplay(
+                              fontSize: 22,
+                              color: NytoColors.cream,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            m.meetup.publicLocation,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 13,
+                              color: NytoColors.cream.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          if (m.registration.checkInCode != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              'Entry code  ${m.registration.checkInCode}',
+                              style: GoogleFonts.jetBrainsMono(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: 1.2,
+                                color: NytoColors.ctaSoft,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             for (final b in _visible) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
@@ -303,6 +412,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                 ),
               ),
             ],
+          ],
         ],
       ),
     );

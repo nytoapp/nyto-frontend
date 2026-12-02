@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/theme/app_theme.dart';
 
 /// Spacing and radii for auth surfaces — 4px grid.
 abstract final class AuthTokens {
@@ -19,7 +20,7 @@ abstract final class AuthTokens {
   static const double socialHeight = 52;
   static const double minTouch = 48;
 
-  static const Color surfaceElevated = Color(0xFF12161F);
-  static const Color surfaceBorder = Color(0x33F2F5FA);
-  static const Color error = Color(0xFFE57373);
+  static const Color surfaceElevated = NytoColors.surfaceElevated;
+  static const Color surfaceBorder = NytoColors.border;
+  static const Color error = NytoColors.danger;
 }

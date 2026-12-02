@@ -1,16 +1,15 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 
-/// iOS-style frosted glass — use on chrome that sits over ambient light.
+/// Crisp editorial floating card — Airbnb / Timeleft / Luma tactile elevation.
+/// Pure white card on warm porcelain canvas with subtle ambient shadow.
 class NytoGlass extends StatelessWidget {
   const NytoGlass({
     super.key,
     required this.child,
     this.borderRadius = 20,
     this.padding,
-    this.blur = 28,
+    this.blur = 0,
     this.tint,
     this.borderColor,
     this.borderWidth = 1,
@@ -18,7 +17,7 @@ class NytoGlass extends StatelessWidget {
     this.width,
   });
 
-  /// Soft panel (rows, tiles, sheets). No glow — selection stays quiet.
+  /// Elevated white card. Selected state gets crisp indigo tint + border.
   factory NytoGlass.panel({
     Key? key,
     required Widget child,
@@ -30,14 +29,9 @@ class NytoGlass extends StatelessWidget {
       key: key,
       borderRadius: borderRadius,
       padding: padding,
-      blur: 32,
-      tint: selected
-          ? Colors.white.withValues(alpha: 0.14)
-          : Colors.white.withValues(alpha: 0.10),
-      borderColor: selected
-          ? NytoColors.cta.withValues(alpha: 0.55)
-          : Colors.white.withValues(alpha: 0.22),
-      borderWidth: selected ? 1.2 : 1,
+      tint: selected ? NytoColors.ctaTint : NytoColors.surfaceElevated,
+      borderColor: selected ? NytoColors.cta : NytoColors.border,
+      borderWidth: selected ? 1.6 : 1,
       child: child,
     );
   }
@@ -52,9 +46,8 @@ class NytoGlass extends StatelessWidget {
       key: key,
       borderRadius: 0,
       padding: padding,
-      blur: 36,
-      tint: Colors.white.withValues(alpha: 0.12),
-      borderColor: Colors.white.withValues(alpha: 0.2),
+      tint: NytoColors.surfaceElevated,
+      borderColor: NytoColors.border,
       borderWidth: 0.8,
       child: child,
     );
@@ -73,42 +66,39 @@ class NytoGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(borderRadius);
-    final fill = tint ?? Colors.white.withValues(alpha: 0.1);
-    final stroke = borderColor ?? Colors.white.withValues(alpha: 0.2);
+    final fill = tint ?? NytoColors.surfaceElevated;
+    final stroke = borderColor ?? NytoColors.border;
 
     Widget content = child;
     if (padding != null) {
       content = Padding(padding: padding!, child: content);
     }
 
-    return ClipRRect(
-      borderRadius: radius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: radius,
-            border: Border.all(color: stroke, width: borderWidth),
-            // Layered frost: brighter top edge like real iOS glass.
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white.withValues(alpha: 0.28),
-                fill,
-                Colors.white.withValues(alpha: 0.06),
-              ],
-              stops: const [0.0, 0.4, 1.0],
-            ),
+    return Container(
+      height: height,
+      width: width,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        color: fill,
+        border: Border.all(color: stroke, width: borderWidth),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF141416).withValues(alpha: 0.045),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
-          child: content,
-        ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: content,
       ),
     );
   }
 }
 
-/// Soft light field so frosted glass has something to refract.
+/// Bright editorial porcelain canvas with a whisper-soft lavender/peach bloom
+/// at the very top edge (like Luma & Timeleft) — zero darkness, zero mud.
 class NytoAmbientField extends StatelessWidget {
   const NytoAmbientField({super.key, this.intense = false});
 
@@ -116,72 +106,47 @@ class NytoAmbientField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final a = intense ? 1.35 : 1.15;
+    final a = intense ? 1.0 : 0.7;
     return IgnorePointer(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          // Base lift — without this, blur has nothing to show on pure black.
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(0.15, -0.55),
-                radius: 1.15,
-                colors: [
-                  const Color(0xFF1A2438).withValues(alpha: 0.95 * a),
-                  NytoColors.ground,
-                ],
+          const ColoredBox(color: NytoColors.ground),
+          Positioned(
+            top: -120,
+            right: -80,
+            child: Container(
+              width: 300,
+              height: 300,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    NytoColors.cta.withValues(alpha: 0.09 * a),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
           Positioned(
             top: -90,
-            right: -50,
-            child: _blob(280, NytoColors.cta.withValues(alpha: 0.38 * a)),
-          ),
-          Positioned(
-            top: 160,
-            left: -100,
-            child: _blob(320, NytoColors.ctaDeep.withValues(alpha: 0.28 * a)),
-          ),
-          Positioned(
-            bottom: 20,
-            right: -40,
-            child: _blob(260, NytoColors.ctaSoft.withValues(alpha: 0.2 * a)),
-          ),
-          Positioned(
-            bottom: 180,
-            left: 40,
-            child: _blob(180, Colors.white.withValues(alpha: 0.06 * a)),
-          ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Colors.white.withValues(alpha: 0.07),
-                  Colors.transparent,
-                  NytoColors.cta.withValues(alpha: 0.06),
-                ],
-                stops: const [0.0, 0.42, 1.0],
+            left: -90,
+            child: Container(
+              width: 260,
+              height: 260,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    const Color(0xFFFFB5A7).withValues(alpha: 0.14 * a),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _blob(double size, Color color) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: RadialGradient(
-          colors: [color, Colors.transparent],
-        ),
       ),
     );
   }

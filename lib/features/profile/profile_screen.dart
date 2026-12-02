@@ -189,21 +189,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     width: 72,
                     height: 72,
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: NytoColors.cta,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [NytoColors.cta, NytoColors.ctaDeep],
+                      ),
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: NytoColors.cta.withValues(alpha: 0.25),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: _initial.isEmpty
                         ? const Icon(
                             Icons.person_outline,
-                            color: NytoColors.cream,
+                            color: Colors.white,
                             size: 32,
                           )
                         : Text(
                             _initial,
                             style: GoogleFonts.dmSerifDisplay(
                               fontSize: 32,
-                              color: NytoColors.cream,
+                              color: Colors.white,
                             ),
                           ),
                   ),

@@ -223,17 +223,16 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
           color: selected
-              ? NytoColors.cta.withValues(alpha: 0.22)
-              : Colors.transparent,
+              ? NytoColors.cta.withValues(alpha: 0.18)
+              : NytoColors.surfaceElevated,
           border: Border.all(
-            color: selected
-                ? NytoColors.ctaSoft.withValues(alpha: 0.7)
-                : NytoColors.cream.withValues(alpha: 0.14),
+            color: selected ? NytoColors.cta : NytoColors.border,
           ),
         ),
         child: Text(
@@ -241,9 +240,7 @@ class _Chip extends StatelessWidget {
           style: GoogleFonts.dmSans(
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: selected
-                ? NytoColors.cream
-                : NytoColors.cream.withValues(alpha: 0.45),
+            color: selected ? NytoColors.headline : NytoColors.subtext,
           ),
         ),
       ),
@@ -265,9 +262,7 @@ class _GroupsList extends StatelessWidget {
           Text(
             'No groups yet.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
-              color: NytoColors.cream.withValues(alpha: 0.5),
-            ),
+            style: GoogleFonts.dmSans(color: NytoColors.subtext),
           ),
         ],
       );
@@ -275,9 +270,10 @@ class _GroupsList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
       itemCount: groups.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, i) {
         final g = groups[i];
+        final initial = g.name.isNotEmpty ? g.name[0].toUpperCase() : 'G';
         return InkWell(
           onTap: () {
             Navigator.of(context).push(
@@ -286,28 +282,60 @@ class _GroupsList extends StatelessWidget {
               ),
             );
           },
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           child: NytoGlass.panel(
-            borderRadius: 16,
+            borderRadius: 20,
             padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                Text(
-                  g.name,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: NytoColors.cream,
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    color: NytoColors.goldSoft,
+                    border: Border.all(
+                      color: NytoColors.gold.withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    initial,
+                    style: GoogleFonts.dmSerifDisplay(
+                      fontSize: 20,
+                      color: NytoColors.gold,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  '${g.memberCount} members · ${g.joined ? 'Joined' : 'Tap to open'}',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    color: NytoColors.cream.withValues(alpha: 0.45),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        g.name,
+                        style: GoogleFonts.dmSerifDisplay(
+                          fontSize: 19,
+                          color: NytoColors.headline,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '${g.memberCount} members · ${g.joined ? 'Joined' : 'Explore community'}',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12,
+                          color: g.joined
+                              ? NytoColors.moss
+                              : NytoColors.subtext,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: NytoColors.muted,
                 ),
               ],
             ),
@@ -332,9 +360,7 @@ class _MeetupsList extends StatelessWidget {
           Text(
             'No published meetups right now.',
             textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
-              color: NytoColors.cream.withValues(alpha: 0.5),
-            ),
+            style: GoogleFonts.dmSans(color: NytoColors.subtext),
           ),
         ],
       );
@@ -342,9 +368,11 @@ class _MeetupsList extends StatelessWidget {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(22, 4, 22, 28),
       itemCount: meetups.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
       itemBuilder: (context, i) {
         final m = meetups[i];
+        final badgeBg = m.isFree ? NytoColors.mossSoft : NytoColors.goldSoft;
+        final badgeInk = m.isFree ? NytoColors.moss : NytoColors.gold;
         return InkWell(
           onTap: () {
             Navigator.of(context).push(
@@ -353,37 +381,93 @@ class _MeetupsList extends StatelessWidget {
               ),
             );
           },
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(20),
           child: NytoGlass.panel(
-            borderRadius: 16,
-            padding: const EdgeInsets.all(16),
+            borderRadius: 20,
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  m.isFree ? 'NO TICKET' : 'HOSTED TICKET',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
-                    color: NytoColors.ctaSoft,
-                  ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: badgeBg,
+                      ),
+                      child: Text(
+                        m.isFree ? 'NO TICKET' : 'HOSTED TICKET',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.2,
+                          color: badgeInk,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      m.isFree ? 'Free' : '₹${m.pricing.total}',
+                      style: GoogleFonts.dmSerifDisplay(
+                        fontSize: 18,
+                        color: NytoColors.champagne,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 Text(
                   m.title,
                   style: GoogleFonts.dmSerifDisplay(
                     fontSize: 22,
-                    color: NytoColors.cream,
+                    height: 1.18,
+                    color: NytoColors.headline,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  '${m.publicLocation} · ${m.seatsLeft} left',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    color: NytoColors.cream.withValues(alpha: 0.45),
-                  ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.place_outlined,
+                      size: 14,
+                      color: NytoColors.muted,
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: Text(
+                        m.publicLocation,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 12.5,
+                          color: NytoColors.subtext,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        color: NytoColors.cta.withValues(alpha: 0.14),
+                      ),
+                      child: Text(
+                        '${m.seatsLeft} left',
+                        style: GoogleFonts.dmSans(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: NytoColors.ctaSoft,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

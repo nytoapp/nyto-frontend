@@ -178,8 +178,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
           content: Text(
             detail.isEmpty ? 'Payment failed. Try again.' : detail,
             maxLines: 4,
+            style: GoogleFonts.dmSans(
+              color: Colors.white,
+              fontSize: 13.5,
+              fontWeight: FontWeight.w500,
+            ),
           ),
-          backgroundColor: NytoColors.surface,
+          backgroundColor: NytoColors.primaryCta,
           duration: const Duration(seconds: 6),
         ),
       );
@@ -219,7 +224,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       'name': 'NYTO',
       'description': 'Seat · ${widget.table.weekday} $_slotShort',
       'order_id': orderId,
-      'theme': {'color': '#5B9FD4'},
+      'theme': {'color': '#FF385C'},
       'retry': {'enabled': true, 'max_count': 1},
     });
 
@@ -321,7 +326,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(28, 16, 28, 16),
+                padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -343,11 +348,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         color: NytoColors.cream,
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                     _buildPriceSummary(),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _buildPrepaidNotice(),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 16),
                     if (_loadingConfig)
                       const Center(
                         child: Padding(
@@ -409,7 +414,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   style: GoogleFonts.dmSans(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: NytoColors.cream,
+                    color: Colors.white,
                   ),
                 ),
               ),
@@ -619,11 +624,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 opacity: _canPay ? 1 : 0.4,
                 child: Container(
                   width: double.infinity,
-                  height: 54,
+                  height: 56,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: NytoColors.cta,
-                    borderRadius: BorderRadius.circular(14),
+                    color: NytoColors.primaryCta,
+                    borderRadius: BorderRadius.circular(28),
                   ),
                   child: _paying
                       ? Row(
@@ -634,7 +639,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                color: NytoColors.cream,
+                                color: NytoColors.onPrimaryCta,
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -643,7 +648,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               style: GoogleFonts.dmSans(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
-                                color: NytoColors.cream,
+                                color: NytoColors.onPrimaryCta,
                               ),
                             ),
                           ],
@@ -653,7 +658,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           style: GoogleFonts.dmSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
-                            color: NytoColors.cream,
+                            color: NytoColors.onPrimaryCta,
                           ),
                         ),
                 ),

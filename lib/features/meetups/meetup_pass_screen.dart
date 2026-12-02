@@ -135,12 +135,10 @@ class MeetupPassScreen extends StatelessWidget {
                       );
                     },
                     style: FilledButton.styleFrom(
-                      backgroundColor: NytoColors.cta,
-                      foregroundColor: Colors.white,
+                      backgroundColor: NytoColors.primaryCta,
+                      foregroundColor: NytoColors.onPrimaryCta,
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                      shape: const StadiumBorder(),
                     ),
                     child: Text(
                       'Open meetup chat',

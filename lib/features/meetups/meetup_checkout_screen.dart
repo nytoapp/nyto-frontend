@@ -181,7 +181,7 @@ class _MeetupCheckoutScreenState extends State<MeetupCheckoutScreen> {
                       children: [
                         _row('Ticket', '₹${_pricing.seatSubtotal}'),
                         _row('GST (5%)', '₹${_pricing.gst}'),
-                        const Divider(height: 24, color: Color(0x22FFFFFF)),
+                        const Divider(height: 24, color: NytoColors.border),
                         _row('Total', '₹${_pricing.total}', bold: true),
                       ],
                     ),
@@ -191,7 +191,7 @@ class _MeetupCheckoutScreenState extends State<MeetupCheckoutScreen> {
                     Text(
                       _error!,
                       style: GoogleFonts.dmSans(
-                        color: const Color(0xFFFF8A8A),
+                        color: NytoColors.danger,
                         fontSize: 13,
                       ),
                     ),
@@ -200,12 +200,10 @@ class _MeetupCheckoutScreenState extends State<MeetupCheckoutScreen> {
                   FilledButton(
                     onPressed: _loadingConfig || _paying ? null : _pay,
                     style: FilledButton.styleFrom(
-                      backgroundColor: NytoColors.cta,
-                      foregroundColor: Colors.white,
+                      backgroundColor: NytoColors.primaryCta,
+                      foregroundColor: NytoColors.onPrimaryCta,
                       padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
+                      shape: const StadiumBorder(),
                     ),
                     child: Text(
                       _paying

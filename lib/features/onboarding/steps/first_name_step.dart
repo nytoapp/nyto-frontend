@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/profile/profile_name.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
@@ -64,15 +65,12 @@ class _FirstNameStepState extends State<FirstNameStep> {
         _error = 'Could not save your name. Try again.';
       });
     } finally {
-      // Route stays under the next step — must unlock so Back → this
-      // screen is usable again (not stuck on "Saving…").
       if (mounted) setState(() => _saving = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // If user popped back while a prior save left us locked, recover.
     final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
     if (isCurrent && _saving) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -83,8 +81,8 @@ class _FirstNameStepState extends State<FirstNameStep> {
       });
     }
 
-    // resizeForKeyboard lifts the footer with the inset so Continue stays
-    // visible above the keyboard — no dismiss-to-tap required.
+    final preview = _name.text.trim();
+
     return OnboardingScaffold(
       step: 5,
       totalSteps: OnboardingData.totalSteps,
@@ -97,62 +95,100 @@ class _FirstNameStepState extends State<FirstNameStep> {
       ),
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
           const OnboardingTitle(
             'What should we call you?',
-            subtitle: 'Just your first name — how it shows at the table.',
+            subtitle: 'Just your first name — how it shows on your table card.',
           ),
-          const SizedBox(height: 28),
-          TextField(
-            controller: _name,
-            focusNode: _focus,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [
-              LengthLimitingTextInputFormatter(32),
-              FilteringTextInputFormatter.allow(RegExp(r"[A-Za-zÀ-ÖØ-öø-ÿ' -]")),
-            ],
-            onChanged: (_) => setState(() {}),
-            onSubmitted: (_) => _go(),
-            style: GoogleFonts.dmSans(
-              color: NytoColors.cream,
-              fontSize: 18,
-              fontWeight: FontWeight.w500,
-            ),
-            cursorColor: NytoColors.ctaSoft,
-            decoration: InputDecoration(
-              labelText: 'First name',
-              labelStyle: GoogleFonts.dmSans(
-                color: NytoColors.cream.withValues(alpha: 0.45),
+          const SizedBox(height: 24),
+          // Crisp elevated input card
+          NytoGlass.panel(
+            borderRadius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+            child: TextField(
+              controller: _name,
+              focusNode: _focus,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(32),
+                FilteringTextInputFormatter.allow(
+                  RegExp(r"[A-Za-zÀ-ÖØ-öø-ÿ' -]"),
+                ),
+              ],
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (_) => _go(),
+              style: GoogleFonts.dmSans(
+                color: NytoColors.headline,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
               ),
-              filled: true,
-              fillColor: NytoColors.cream.withValues(alpha: 0.05),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(
-                  color: NytoColors.cream.withValues(alpha: 0.12),
+              cursorColor: NytoColors.cta,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                labelText: 'First name',
+                labelStyle: GoogleFonts.dmSans(
+                  color: NytoColors.muted,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                hintText: 'e.g. Aarav, Priya, Sai',
+                hintStyle: GoogleFonts.dmSans(
+                  color: NytoColors.muted.withValues(alpha: 0.6),
+                  fontSize: 18,
                 ),
               ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(16),
-                borderSide: BorderSide(
-                  color: NytoColors.ctaSoft.withValues(alpha: 0.85),
-                  width: 1.4,
-                ),
-              ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Text(
-            _error ?? 'At least 2 letters. You can change this later.',
+            _error ?? 'At least 2 letters. You can change this anytime.',
             style: GoogleFonts.dmSans(
               fontSize: 12.5,
-              color: _error == null
-                  ? NytoColors.cream.withValues(alpha: 0.38)
-                  : const Color(0xFFE8A0A0),
+              color: _error != null ? NytoColors.danger : NytoColors.muted,
             ),
+          ),
+          const SizedBox(height: 18),
+          // Subtle, breathable live greeting (never overflows with keyboard)
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            child: preview.length >= 2
+                ? Container(
+                    key: const ValueKey('greeting'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: NytoColors.ctaTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.waving_hand_rounded,
+                          size: 18,
+                          color: NytoColors.cta,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Nice to meet you, $preview.',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: NytoColors.headline,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : const SizedBox.shrink(key: ValueKey('empty')),
           ),
         ],
       ),

@@ -241,7 +241,7 @@ class _TableRevealScreenState extends State<TableRevealScreen> {
                               const SizedBox(height: 10),
                               Text(
                                 _revealed
-                                    ? 'Strangers at one fixed menu. Tonight.'
+                                    ? 'Strangers at one fixed menu.'
                                     : 'Mates unlock within 24 hours of start.',
                                 style: GoogleFonts.dmSans(
                                   fontSize: 14,

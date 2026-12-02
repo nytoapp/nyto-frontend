@@ -35,9 +35,9 @@ class OnboardingScaffold extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: NytoColors.brandInk,
-        systemNavigationBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: NytoColors.ground,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: NytoColors.brandInk,
@@ -139,7 +139,6 @@ class OnboardingProgressBar extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      NytoColors.ctaDeep,
                       NytoColors.cta,
                       NytoColors.ctaSoft,
                     ],
@@ -208,37 +207,29 @@ class NytoPrimaryButton extends StatelessWidget {
     final active = enabled && onPressed != null;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 220),
-      opacity: active ? 1 : 0.38,
+      opacity: active ? 1 : 0.45,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: active ? onPressed : null,
+          onTap: active
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onPressed?.call();
+                }
+              : null,
           borderRadius: BorderRadius.circular(28),
           child: Ink(
             height: 56,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              gradient: active
-                  ? const LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: [
-                        NytoColors.ctaSoft,
-                        NytoColors.cta,
-                        NytoColors.ctaDeep,
-                      ],
-                    )
-                  : null,
-              color: active ? null : NytoColors.surfaceElevated,
-              border: active
-                  ? null
-                  : Border.all(color: NytoColors.border.withValues(alpha: 0.8)),
+              color: active ? NytoColors.primaryCta : NytoColors.surfaceSoft,
+              border: active ? null : Border.all(color: NytoColors.border),
               boxShadow: active
                   ? [
                       BoxShadow(
-                        color: NytoColors.cta.withValues(alpha: 0.22),
-                        blurRadius: 16,
-                        offset: const Offset(0, 6),
+                        color: NytoColors.primaryCta.withValues(alpha: 0.16),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
                       ),
                     ]
                   : null,
@@ -249,9 +240,8 @@ class NytoPrimaryButton extends StatelessWidget {
                 style: GoogleFonts.dmSans(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: active
-                      ? Colors.white
-                      : NytoColors.muted.withValues(alpha: 0.9),
+                  letterSpacing: -0.2,
+                  color: active ? NytoColors.onPrimaryCta : NytoColors.muted,
                 ),
               ),
             ),
@@ -377,10 +367,10 @@ class _NytoPageTransition extends StatelessWidget {
                         begin: Alignment.centerLeft,
                         end: Alignment.centerRight,
                         colors: [
-                          Color(0x003D6EFF),
-                          Color(0x993D6EFF),
-                          Color(0xAA6B9AFF),
-                          Color(0x003D6EFF),
+                          Color(0x005B4BFF),
+                          Color(0x225B4BFF),
+                          Color(0x18EC4899),
+                          Color(0x005B4BFF),
                         ],
                         stops: [0.0, 0.35, 0.65, 1.0],
                       ),

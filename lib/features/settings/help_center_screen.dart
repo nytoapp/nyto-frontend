@@ -17,22 +17,22 @@ class HelpCenterScreen extends StatelessWidget {
     ),
     (
       icon: Icons.event_available_outlined,
-      tint: Color(0xFF4A7CFF),
+      tint: NytoColors.cta,
       title: 'Events & reservations',
     ),
     (
       icon: Icons.person_outline_rounded,
-      tint: Color(0xFFE8843A),
+      tint: NytoColors.gold,
       title: 'Your account & app',
     ),
     (
       icon: Icons.lock_outline_rounded,
-      tint: Color(0xFFE57373),
+      tint: NytoColors.danger,
       title: 'Safety & security',
     ),
     (
       icon: Icons.handshake_outlined,
-      tint: Color(0xFFB388FF),
+      tint: NytoColors.orange,
       title: 'Partnerships',
     ),
   ];

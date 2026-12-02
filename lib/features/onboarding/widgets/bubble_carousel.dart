@@ -226,11 +226,13 @@ class _BubbleOrb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final semanticsSelected = selected ? 'Selected.' : 'Not selected.';
-    final borderAlpha = selected
-        ? 0.95
-        : (0.1 + focus * 0.12);
-    final iconAlpha = 0.72 + focus * 0.23;
-    final shadowAlpha = focus * (0.22 + focus * 0.18);
+    final iconColor = Color.lerp(
+          NytoColors.headline.withValues(alpha: 0.72),
+          Colors.white,
+          focus,
+        ) ??
+        Colors.white;
+    final shadowAlpha = focus * (0.24 + focus * 0.16);
 
     return Semantics(
       label: '${item.title}. ${item.description} $semanticsSelected',
@@ -251,20 +253,25 @@ class _BubbleOrb extends StatelessWidget {
             if (focus > 0.04)
               BoxShadow(
                 color: NytoColors.cta.withValues(alpha: shadowAlpha),
-                blurRadius: 8 + focus * 12,
-                spreadRadius: focus * 0.45,
-                offset: Offset(0, 2 + focus * 2.5),
+                blurRadius: 12 + focus * 14,
+                spreadRadius: focus * 0.5,
+                offset: Offset(0, 3 + focus * 3),
               ),
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.32 + (1 - focus) * 0.1),
-              blurRadius: 6 + focus * 2,
-              offset: const Offset(0, 4),
+              color: Colors.black.withValues(alpha: 0.08 + (1 - focus) * 0.04),
+              blurRadius: 8 + focus * 2,
+              offset: const Offset(0, 3),
             ),
           ],
           border: Border.all(
             color: selected
                 ? Colors.white.withValues(alpha: 0.95)
-                : Colors.white.withValues(alpha: borderAlpha),
+                : Color.lerp(
+                      NytoColors.borderStrong,
+                      Colors.white.withValues(alpha: 0.35),
+                      focus,
+                    ) ??
+                    NytoColors.border,
             width: selected ? 2.5 : 1,
           ),
         ),
@@ -285,7 +292,7 @@ class _BubbleOrb extends StatelessWidget {
               ),
             Icon(
               item.icon,
-              color: Colors.white.withValues(alpha: iconAlpha),
+              color: iconColor,
               size: 24 * iconScale.clamp(0.75, 1.05),
             ),
             if (selected)

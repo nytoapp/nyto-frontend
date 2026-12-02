@@ -10,7 +10,7 @@ void main() {
     });
 
     test('23–27 band', () {
-      const expected = 'Find your people. Make tonight count.';
+      const expected = 'Find your people. Make it count.';
       expect(AgeBandCopy.forAge(23), expected);
       expect(AgeBandCopy.forAge(27), expected);
     });

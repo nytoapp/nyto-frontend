@@ -52,22 +52,16 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
             opacity: active ? 1 : 0.42,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(AuthTokens.radiusLg),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color(0xFF7BA8FF),
-                    NytoColors.cta,
-                    NytoColors.ctaDeep,
-                  ],
-                  stops: [0.0, 0.45, 1.0],
-                ),
+                borderRadius: BorderRadius.circular(28),
+                color: active
+                    ? NytoColors.primaryCta
+                    : NytoColors.surfaceSoft,
+                border: active ? null : Border.all(color: NytoColors.border),
                 boxShadow: active
                     ? [
                         BoxShadow(
-                          color: NytoColors.cta.withValues(alpha: 0.28),
-                          blurRadius: 20,
+                          color: NytoColors.primaryCta.withValues(alpha: 0.16),
+                          blurRadius: 18,
                           offset: const Offset(0, 8),
                         ),
                       ]
@@ -75,15 +69,6 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
               ),
               child: Container(
                 height: AuthTokens.primaryHeight,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AuthTokens.radiusLg),
-                  border: Border(
-                    top: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      width: 1,
-                    ),
-                  ),
-                ),
                 padding: const EdgeInsets.symmetric(
                   horizontal: AuthTokens.space20,
                 ),
@@ -96,19 +81,25 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
                         height: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: NytoColors.onPrimaryCta,
                         ),
                       )
                     else if (widget.icon != null)
                       Container(
-                        width: 32,
-                        height: 32,
+                        width: 30,
+                        height: 30,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: Colors.white.withValues(alpha: 0.14),
                         ),
-                        child: Icon(widget.icon, size: 17, color: Colors.white),
+                        child: Icon(
+                          widget.icon,
+                          size: 16,
+                          color: active
+                              ? NytoColors.onPrimaryCta
+                              : NytoColors.muted,
+                        ),
                       ),
                     if (widget.loading || widget.icon != null)
                       const SizedBox(width: AuthTokens.space12),
@@ -117,8 +108,10 @@ class _AuthPrimaryButtonState extends State<AuthPrimaryButton> {
                       style: GoogleFonts.dmSans(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        color: Colors.white,
+                        letterSpacing: -0.2,
+                        color: active
+                            ? NytoColors.onPrimaryCta
+                            : NytoColors.muted,
                       ),
                     ),
                   ],

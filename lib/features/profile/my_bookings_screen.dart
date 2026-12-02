@@ -478,13 +478,13 @@ class _BookingLaneBar extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? NytoColors.cta.withValues(alpha: 0.22)
-                : Colors.white.withValues(alpha: 0.04),
+                ? NytoColors.primaryCta
+                : NytoColors.surfaceElevated,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: selected
-                  ? NytoColors.cta
-                  : NytoColors.cream.withValues(alpha: 0.12),
+                  ? NytoColors.primaryCta
+                  : NytoColors.border,
             ),
           ),
           child: Text(
@@ -492,7 +492,7 @@ class _BookingLaneBar extends StatelessWidget {
             style: GoogleFonts.dmSans(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: selected ? NytoColors.ctaSoft : NytoColors.creamMuted,
+              color: selected ? NytoColors.onPrimaryCta : NytoColors.subtext,
             ),
           ),
         ),

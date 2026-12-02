@@ -62,20 +62,36 @@ class _HomeScreenState extends State<HomeScreen> {
   HomeTableFilters _filters = const HomeTableFilters();
 
   Widget _productSwitch() {
-    return Row(
-      children: [
-        _ProductLaneChip(
-          label: 'Venues',
-          selected: _productLane == _HomeProductLane.venues,
-          onTap: () => setState(() => _productLane = _HomeProductLane.venues),
-        ),
-        const SizedBox(width: 8),
-        _ProductLaneChip(
-          label: 'Meetups',
-          selected: _productLane == _HomeProductLane.meetups,
-          onTap: () => setState(() => _productLane = _HomeProductLane.meetups),
-        ),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: NytoColors.surfaceSoft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: NytoColors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: _ProductLaneChip(
+              label: 'Venues',
+              icon: Icons.restaurant_rounded,
+              selected: _productLane == _HomeProductLane.venues,
+              onTap: () =>
+                  setState(() => _productLane = _HomeProductLane.venues),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: _ProductLaneChip(
+              label: 'Meetups',
+              icon: Icons.groups_rounded,
+              selected: _productLane == _HomeProductLane.meetups,
+              onTap: () =>
+                  setState(() => _productLane = _HomeProductLane.meetups),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -242,9 +258,9 @@ class _HomeScreenState extends State<HomeScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        systemNavigationBarColor: NytoColors.brandInk,
-        systemNavigationBarIconBrightness: Brightness.light,
+        statusBarIconBrightness: Brightness.dark,
+        systemNavigationBarColor: NytoColors.ground,
+        systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
         backgroundColor: NytoColors.brandInk,
@@ -307,41 +323,59 @@ class _HomeScreenState extends State<HomeScreen> {
 class _ProductLaneChip extends StatelessWidget {
   const _ProductLaneChip({
     required this.label,
+    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final String label;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: onTap,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          color: selected
-              ? NytoColors.cta.withValues(alpha: 0.22)
-              : Colors.transparent,
-          border: Border.all(
-            color: selected
-                ? NytoColors.ctaSoft.withValues(alpha: 0.7)
-                : NytoColors.cream.withValues(alpha: 0.14),
-          ),
+          color: selected ? NytoColors.primaryCta : Colors.transparent,
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: NytoColors.primaryCta.withValues(alpha: 0.16),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: selected
-                ? NytoColors.cream
-                : NytoColors.cream.withValues(alpha: 0.45),
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 15,
+              color: selected ? NytoColors.onPrimaryCta : NytoColors.subtext,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: GoogleFonts.dmSans(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.1,
+                color: selected ? NytoColors.onPrimaryCta : NytoColors.subtext,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -489,7 +523,7 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 4, 22, 0),
               child: Text(
-                'What’s alive tonight',
+                'What’s alive near you',
                 style: GoogleFonts.dmSerifDisplay(
                   fontSize: 30,
                   fontWeight: FontWeight.w400,
@@ -499,26 +533,15 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+              padding: const EdgeInsets.fromLTRB(22, 12, 22, 0),
               child: widget.productSwitch,
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 6, 22, 0),
-              child: Text(
-                'One invite. Then the open seats.',
-                style: GoogleFonts.dmSans(
-                  fontSize: 13,
-                  height: 1.35,
-                  color: NytoColors.cream.withValues(alpha: 0.4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             HomeTableFiltersBar(
               filters: widget.filters,
               onChanged: widget.onFiltersChanged,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             if (hasInstant && !widget.loading) ...[
               const SizedBox(height: 12),
               Padding(
@@ -568,7 +591,7 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
                                         eyebrow: 'INSTANT',
                                         title: 'Last seats today',
                                         subtitle:
-                                            'Open seats on tonight’s table — book now.',
+                                            'Open seats on tables near you — book now.',
                                         accent: NytoColors.orange,
                                       ),
                                       const SizedBox(height: 10),
@@ -597,23 +620,45 @@ class _HomeDiscoverTabState extends State<_HomeDiscoverTab>
                                 const SizedBox(height: 26),
                               ],
                               if (lanes.open.isNotEmpty) ...[
-                                const _SectionLabel(
-                                  eyebrow: 'OPEN',
-                                  title: 'Bookable now',
-                                  subtitle: 'Until 2 hours before the night.',
-                                ),
-                                const SizedBox(height: 10),
-                                for (final t in lanes.open) ...[
-                                  Opacity(
-                                    opacity: t.bookable ? 1 : 0.55,
-                                    child: _OpenTableRow(
-                                      table: t,
-                                      onTap: () => widget.onOpen(t),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'Open tables',
+                                      style: GoogleFonts.dmSerifDisplay(
+                                        fontSize: 21,
+                                        color: NytoColors.headline,
+                                      ),
                                     ),
+                                    const Spacer(),
+                                    Text(
+                                      '${lanes.open.length} available',
+                                      style: GoogleFonts.dmSans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                        color: NytoColors.muted,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                for (int i = 0; i < lanes.open.length; i++) ...[
+                                  Opacity(
+                                    opacity: lanes.open[i].bookable ? 1 : 0.55,
+                                    child: i == 0
+                                        ? _FeaturedTableCard(
+                                            table: lanes.open[i],
+                                            onTap: () =>
+                                                widget.onOpen(lanes.open[i]),
+                                          )
+                                        : _OpenTableRow(
+                                            table: lanes.open[i],
+                                            onTap: () =>
+                                                widget.onOpen(lanes.open[i]),
+                                          ),
                                   ),
-                                  const SizedBox(height: 8),
+                                  const SizedBox(height: 12),
                                 ],
-                                const SizedBox(height: 22),
+                                const SizedBox(height: 20),
                               ],
                               if (lanes.comingUp.isNotEmpty) ...[
                                 const _SectionLabel(
@@ -881,83 +926,443 @@ class _HomeEmptyState extends StatelessWidget {
   }
 }
 
-class _OpenTableRow extends StatelessWidget {
-  const _OpenTableRow({required this.table, required this.onTap});
+class _FeaturedTableCard extends StatelessWidget {
+  const _FeaturedTableCard({required this.table, required this.onTap});
 
   final UpcomingTable table;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final totalSeats = table.capacity.clamp(2, 8);
+    final takenSeats = table.seatsTaken.clamp(0, totalSeats);
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: NytoGlass.panel(
-          borderRadius: 18,
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${table.weekday} · ${table.dateLabel}',
-                      style: GoogleFonts.dmSerifDisplay(
-                        fontSize: 18,
-                        color: NytoColors.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${table.mealLabel} · ${table.timeLabel}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: NytoColors.cream.withValues(alpha: 0.78),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${table.tableTypeLabel} · ${table.area} · ${table.city}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: NytoColors.cream.withValues(alpha: 0.42),
-                      ),
-                    ),
-                  ],
-                ),
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color(0xFF15151A),
+                Color(0xFF23141E),
+                Color(0xFF3A1324),
+              ],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF15151A).withValues(alpha: 0.22),
+                blurRadius: 22,
+                offset: const Offset(0, 10),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Text(
-                    '₹${table.priceInr}',
-                    style: GoogleFonts.dmSerifDisplay(
-                      fontSize: 18,
-                      color: NytoColors.cream,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: NytoColors.cta,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 11,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'NEXT UP · ${table.tableTypeLabel.toUpperCase()}',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.9,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    table.seatMixLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.end,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: NytoColors.ctaSoft,
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      table.seatMixLabel,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: NytoColors.cream.withValues(alpha: 0.35),
+              const SizedBox(height: 16),
+              Text(
+                '${table.weekday} · ${table.dateLabel}',
+                style: GoogleFonts.dmSerifDisplay(
+                  fontSize: 28,
+                  height: 1.08,
+                  color: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 14,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${table.mealLabel} · ${table.timeLabel}',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Icon(
+                    Icons.location_on_outlined,
+                    size: 14,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(
+                      table.area,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.dmSans(
+                        fontSize: 13,
+                        color: Colors.white.withValues(alpha: 0.72),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  for (int i = 0; i < totalSeats; i++)
+                    Container(
+                      width: 24,
+                      height: 24,
+                      margin: const EdgeInsets.only(right: 5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i < takenSeats
+                            ? NytoColors.cta
+                            : Colors.white.withValues(alpha: 0.1),
+                        border: Border.all(
+                          color: i < takenSeats
+                              ? Colors.white.withValues(alpha: 0.45)
+                              : Colors.white.withValues(alpha: 0.22),
+                        ),
+                      ),
+                      child: Icon(
+                        i < takenSeats
+                            ? Icons.person_rounded
+                            : Icons.add_rounded,
+                        size: 13,
+                        color: i < takenSeats
+                            ? Colors.white
+                            : Colors.white.withValues(alpha: 0.65),
+                      ),
+                    ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '₹${table.priceInr}',
+                          style: GoogleFonts.dmSans(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: NytoColors.headline,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 15,
+                          color: NytoColors.headline,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OpenTableRow extends StatelessWidget {
+  const _OpenTableRow({required this.table, required this.onTap});
+
+  final UpcomingTable table;
+  final VoidCallback onTap;
+
+  ({Color tint, Color fg, IconData icon}) _badgeTheme() {
+    switch (table.tableType) {
+      case NytoTableType.singles:
+        return (
+          tint: const Color(0xFFFFF0F3),
+          fg: const Color(0xFFFF385C),
+          icon: Icons.favorite_rounded,
+        );
+      case NytoTableType.womenLed:
+        return (
+          tint: const Color(0xFFE6F7F0),
+          fg: const Color(0xFF0F8A5F),
+          icon: Icons.auto_awesome_rounded,
+        );
+      case NytoTableType.couples:
+        return (
+          tint: const Color(0xFFFEF3C7),
+          fg: const Color(0xFFB45309),
+          icon: Icons.wine_bar_rounded,
+        );
+      case NytoTableType.weekly:
+        return (
+          tint: const Color(0xFFF1F1F4),
+          fg: const Color(0xFF111111),
+          icon: Icons.restaurant_rounded,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = _badgeTheme();
+    final dateParts = table.dateLabel.trim().split(RegExp(r'\s+'));
+    final dayNum = dateParts.isNotEmpty ? dateParts.first : '';
+    final monthShort =
+        dateParts.length > 1 ? dateParts.sublist(1).join(' ').toUpperCase() : '';
+    final totalSeats = table.capacity.clamp(2, 8);
+    final takenSeats = table.seatsTaken.clamp(0, totalSeats);
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: NytoGlass.panel(
+          borderRadius: 20,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Editorial Date Tile (Luma / Airbnb style)
+              Container(
+                width: 60,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: theme.tint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      table.weekday.toUpperCase(),
+                      style: GoogleFonts.dmSans(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.9,
+                        color: theme.fg,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      dayNum,
+                      style: GoogleFonts.dmSerifDisplay(
+                        fontSize: 24,
+                        height: 1.05,
+                        color: NytoColors.headline,
+                      ),
+                    ),
+                    if (monthShort.isNotEmpty)
+                      Text(
+                        monthShort,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.7,
+                          color: NytoColors.subtext,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 14),
+              // Main Details
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(999),
+                            color: theme.tint,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(theme.icon, size: 11, color: theme.fg),
+                              const SizedBox(width: 4),
+                              Text(
+                                table.tableTypeLabel.toUpperCase(),
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                  color: theme.fg,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      '${table.mealLabel} · ${table.timeLabel}',
+                      style: GoogleFonts.dmSans(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: NytoColors.headline,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_outlined,
+                          size: 13.5,
+                          color: NytoColors.muted,
+                        ),
+                        const SizedBox(width: 3),
+                        Expanded(
+                          child: Text(
+                            '${table.area} · ${table.city}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12.5,
+                              color: NytoColors.subtext,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    // Visual 6-seat availability indicator
+                    Row(
+                      children: [
+                        for (int i = 0; i < totalSeats; i++)
+                          Container(
+                            width: 7,
+                            height: 7,
+                            margin: const EdgeInsets.only(right: 4),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: i < takenSeats
+                                  ? NytoColors.headline
+                                  : NytoColors.cta.withValues(alpha: 0.25),
+                            ),
+                          ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            table.seatMixLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: NytoColors.moss,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              // Price & Chevron
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '₹${table.priceInr}',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.4,
+                      color: NytoColors.headline,
+                    ),
+                  ),
+                  Text(
+                    'per seat',
+                    style: GoogleFonts.dmSans(
+                      fontSize: 11,
+                      color: NytoColors.muted,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 14,
+                    color: NytoColors.muted,
+                  ),
+                ],
               ),
             ],
           ),
@@ -1227,38 +1632,54 @@ class _NytoBottomNav extends StatelessWidget {
           children: [
             Container(
               height: 1,
-              color: Colors.white.withValues(alpha: 0.08),
+              color: NytoColors.border.withValues(alpha: 0.7),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-              child: NytoGlass(
-                borderRadius: 22,
-                blur: 36,
-                tint: Colors.white.withValues(alpha: 0.12),
-                borderColor: Colors.white.withValues(alpha: 0.2),
-                padding: const EdgeInsets.fromLTRB(6, 8, 6, 8),
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(26),
+                  color: NytoColors.surfaceElevated,
+                  border: Border.all(color: NytoColors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF141416).withValues(alpha: 0.08),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                padding: const EdgeInsets.fromLTRB(6, 6, 6, 6),
                 child: Row(
                   children: [
                     _NavItem(
-                      icon: Icons.home_rounded,
+                      icon: index == 0
+                          ? Icons.home_rounded
+                          : Icons.home_outlined,
                       label: 'Home',
                       selected: index == 0,
                       onTap: () => onChanged(0),
                     ),
                     _NavItem(
-                      icon: Icons.chat_bubble_outline_rounded,
+                      icon: index == 1
+                          ? Icons.chat_bubble_rounded
+                          : Icons.chat_bubble_outline_rounded,
                       label: 'Chat',
                       selected: index == 1,
                       onTap: () => onChanged(1),
                     ),
                     _NavItem(
-                      icon: Icons.confirmation_number_outlined,
+                      icon: index == 2
+                          ? Icons.confirmation_number_rounded
+                          : Icons.confirmation_number_outlined,
                       label: 'Bookings',
                       selected: index == 2,
                       onTap: () => onChanged(2),
                     ),
                     _NavItem(
-                      icon: Icons.person_outline_rounded,
+                      icon: index == 3
+                          ? Icons.person_rounded
+                          : Icons.person_outline_rounded,
                       label: 'Profile',
                       selected: index == 3,
                       onTap: () => onChanged(3),
@@ -1289,27 +1710,28 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected
-        ? NytoColors.cta
-        : NytoColors.cream.withValues(alpha: 0.4);
+    final color = selected ? NytoColors.cta : NytoColors.muted;
     return Expanded(
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
         borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(vertical: 6),
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 7),
           decoration: selected
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(18),
-                  color: NytoColors.cta.withValues(alpha: 0.16),
+                  color: NytoColors.ctaTint,
                 )
               : null,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, color: color, size: 22),
-              const SizedBox(height: 4),
+              const SizedBox(height: 3),
               Text(
                 label,
                 style: GoogleFonts.dmSans(

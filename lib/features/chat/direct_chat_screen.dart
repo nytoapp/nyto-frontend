@@ -193,7 +193,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -211,7 +211,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     }
   }
@@ -224,7 +224,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     }
   }
@@ -267,7 +267,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     }
   }

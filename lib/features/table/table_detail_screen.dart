@@ -187,27 +187,62 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
                       ],
                     ),
 
-                    // ── When / what (date → time → cadence → experience)
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _MetaChip(label: '${t.weekday} · ${t.dateLabel}'),
-                        _MetaChip(label: t.timeLabel),
-                        _MetaChip(label: t.tableTypeLabel),
-                        _MetaChip(label: _offerChip(t)),
-                      ],
+                    // ── Quick Facts Strip (Airbnb / Zomato District style) ──
+                    const SizedBox(height: 18),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        color: NytoColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: NytoColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _FactCell(
+                              icon: Icons.calendar_today_rounded,
+                              label: 'DATE',
+                              value: '${t.weekday}, ${t.dateLabel}',
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 30,
+                            color: NytoColors.border,
+                          ),
+                          Expanded(
+                            child: _FactCell(
+                              icon: Icons.schedule_rounded,
+                              label: 'TIME',
+                              value: t.timeLabel,
+                            ),
+                          ),
+                          Container(
+                            width: 1,
+                            height: 30,
+                            color: NytoColors.border,
+                          ),
+                          Expanded(
+                            child: _FactCell(
+                              icon: Icons.restaurant_rounded,
+                              label: 'FORMAT',
+                              value: t.tableTypeLabel,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
 
-                    // ── Price (only LEVEL-2 transactional surface) ───────
-                    const SizedBox(height: 24),
-                    _PriceSurface(
-                      priceLabel: '₹${t.priceInr} / seat',
-                      support: t.paymentType == TablePaymentType.payOwnBill
-                          ? 'Connection fee · Food paid at the venue'
-                          : 'Includes food, drinks & the table',
+                    // ── Your Table of 6 Seat Preview ─────────────────────
+                    const SizedBox(height: 14),
+                    _SeatPreviewCard(
+                      capacity: t.capacity,
+                      seatsTaken: t.seatsTaken,
                       availability: t.seatMixLabel,
+                      offer: _offerChip(t),
                     ),
 
                     // ── Editorial vibe ───────────────────────────────────
@@ -287,6 +322,10 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
             right: 0,
             bottom: 0,
             child: _BookCtaBar(
+              priceLabel: '₹${t.priceInr}',
+              priceSub: t.paymentType == TablePaymentType.payOwnBill
+                  ? 'Connection fee'
+                  : 'per seat · all-in',
               label: t.bookable ? 'Book this table' : 'Opens soon',
               onPressed: _booking ? null : _book,
               bottomInset: bottomInset,
@@ -298,61 +337,134 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
   }
 }
 
-/// Soft transactional surface — price only. No glass on supporting sections.
-class _PriceSurface extends StatelessWidget {
-  const _PriceSurface({
-    required this.priceLabel,
-    required this.support,
-    required this.availability,
+class _FactCell extends StatelessWidget {
+  const _FactCell({
+    required this.icon,
+    required this.label,
+    required this.value,
   });
 
-  final String priceLabel;
-  final String support;
-  final String availability;
+  final IconData icon;
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 16, color: NytoColors.cta),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          style: GoogleFonts.dmSans(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 1.0,
+            color: NytoColors.muted,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.dmSans(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: NytoColors.headline,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeatPreviewCard extends StatelessWidget {
+  const _SeatPreviewCard({
+    required this.capacity,
+    required this.seatsTaken,
+    required this.availability,
+    required this.offer,
+  });
+
+  final int capacity;
+  final int seatsTaken;
+  final String availability;
+  final String offer;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = capacity.clamp(2, 8);
+    final taken = seatsTaken.clamp(0, total);
+    return Container(
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        color: Colors.white.withValues(alpha: 0.055),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.1),
-        ),
+        color: NytoColors.surfaceElevated,
+        border: Border.all(color: NytoColors.border),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              priceLabel,
-              style: GoogleFonts.dmSerifDisplay(
-                fontSize: 28,
-                height: 1.1,
-                color: NytoColors.cream,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Table of $total · $offer',
+                style: GoogleFonts.dmSans(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: NytoColors.headline,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              support,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                height: 1.4,
-                color: NytoColors.cream.withValues(alpha: 0.52),
+              const Spacer(),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: NytoColors.mossSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  availability,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: NytoColors.moss,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              availability,
-              style: GoogleFonts.dmSans(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: NytoColors.ctaSoft,
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (int i = 0; i < total; i++)
+                Expanded(
+                  child: Container(
+                    height: 36,
+                    margin: EdgeInsets.only(right: i == total - 1 ? 0 : 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      color: i < taken
+                          ? NytoColors.primaryCta
+                          : NytoColors.ctaTint,
+                      border: Border.all(
+                        color: i < taken
+                            ? NytoColors.primaryCta
+                            : NytoColors.cta.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Icon(
+                      i < taken ? Icons.person_rounded : Icons.add_rounded,
+                      size: 17,
+                      color: i < taken ? Colors.white : NytoColors.cta,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -363,7 +475,7 @@ class _SectionRule extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       height: 1,
-      color: Colors.white.withValues(alpha: 0.08),
+      color: NytoColors.border,
     );
   }
 }
@@ -399,14 +511,18 @@ class _MatchingBlock extends StatelessWidget {
   }
 }
 
-/// Sticky CTA that dissolves into the ambient field — no solid black slab.
+/// Sticky Airbnb / Zomato checkout bar with price + primary CTA.
 class _BookCtaBar extends StatelessWidget {
   const _BookCtaBar({
+    required this.priceLabel,
+    required this.priceSub,
     required this.label,
     required this.onPressed,
     required this.bottomInset,
   });
 
+  final String priceLabel;
+  final String priceSub;
   final String label;
   final VoidCallback? onPressed;
   final double bottomInset;
@@ -415,25 +531,47 @@ class _BookCtaBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
 
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                NytoColors.brandInk.withValues(alpha: 0.0),
-                NytoColors.brandInk.withValues(alpha: 0.42),
-                NytoColors.brandInk.withValues(alpha: 0.78),
-                NytoColors.brandInk.withValues(alpha: 0.88),
-              ],
-              stops: const [0.0, 0.28, 0.65, 1.0],
-            ),
+    return Container(
+      padding: EdgeInsets.fromLTRB(22, 14, 22, 14 + bottomInset),
+      decoration: BoxDecoration(
+        color: NytoColors.surfaceElevated,
+        border: const Border(
+          top: BorderSide(color: NytoColors.border),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 18,
+            offset: const Offset(0, -4),
           ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(22, 28, 22, 14 + bottomInset),
+        ],
+      ),
+      child: Row(
+        children: [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                priceLabel,
+                style: GoogleFonts.dmSerifDisplay(
+                  fontSize: 25,
+                  height: 1.05,
+                  color: NytoColors.headline,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                priceSub,
+                style: GoogleFonts.dmSans(
+                  fontSize: 12,
+                  color: NytoColors.subtext,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(width: 18),
+          Expanded(
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -442,43 +580,26 @@ class _BookCtaBar extends StatelessWidget {
                 splashColor: Colors.white24,
                 highlightColor: Colors.white10,
                 child: Ink(
-                  height: 56,
+                  height: 54,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(28),
-                    gradient: LinearGradient(
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                      colors: enabled
-                          ? const [
-                              NytoColors.ctaSoft,
-                              NytoColors.cta,
-                              NytoColors.ctaDeep,
-                            ]
-                          : [
-                              NytoColors.cta.withValues(alpha: 0.45),
-                              NytoColors.ctaDeep.withValues(alpha: 0.45),
-                            ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: NytoColors.cta.withValues(
-                          alpha: enabled ? 0.28 : 0.12,
-                        ),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                    color: enabled
+                        ? NytoColors.primaryCta
+                        : NytoColors.surfaceSoft,
+                    border: enabled
+                        ? null
+                        : Border.all(color: NytoColors.border),
                   ),
                   child: Center(
                     child: Text(
                       label,
                       style: GoogleFonts.dmSans(
-                        fontSize: 16,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(
-                          alpha: enabled ? 1 : 0.7,
-                        ),
-                        letterSpacing: 0.2,
+                        color: enabled
+                            ? NytoColors.onPrimaryCta
+                            : NytoColors.muted,
+                        letterSpacing: -0.1,
                       ),
                     ),
                   ),
@@ -486,7 +607,7 @@ class _BookCtaBar extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

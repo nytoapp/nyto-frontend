@@ -80,7 +80,7 @@ class _MeetupGroupScreenState extends State<MeetupGroupScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -152,11 +152,21 @@ class _MeetupGroupScreenState extends State<MeetupGroupScreen> {
                                   onPressed: _busy ? null : _toggleJoin,
                                   style: FilledButton.styleFrom(
                                     backgroundColor: group.joined
-                                        ? NytoColors.cream.withValues(alpha: 0.12)
-                                        : NytoColors.cta,
+                                        ? NytoColors.surfaceSoft
+                                        : NytoColors.primaryCta,
                                     foregroundColor: group.joined
-                                        ? NytoColors.cream
-                                        : Colors.white,
+                                        ? NytoColors.headline
+                                        : NytoColors.onPrimaryCta,
+                                    side: group.joined
+                                        ? const BorderSide(
+                                            color: NytoColors.border,
+                                          )
+                                        : null,
+                                    shape: const StadiumBorder(),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 22,
+                                      vertical: 12,
+                                    ),
                                   ),
                                   child: Text(
                                     group.joined ? 'Leave group' : 'Join group',

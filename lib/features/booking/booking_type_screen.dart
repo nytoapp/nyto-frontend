@@ -145,7 +145,7 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Could not create booking. Try again.'),
-          backgroundColor: NytoColors.surface,
+          backgroundColor: NytoColors.primaryCta,
         ),
       );
       return;
@@ -224,12 +224,45 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                         height: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '${t.tableTypeLabel} · ${t.weekday} ${t.dateLabel} · ${t.timeLabel} · ${t.area}',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: NytoColors.cream.withValues(alpha: 0.45),
+                    const SizedBox(height: 14),
+                    // Context event summary strip
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: NytoColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: NytoColors.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: NytoColors.ctaTint,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: const Icon(
+                              Icons.calendar_today_rounded,
+                              size: 15,
+                              color: NytoColors.cta,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '${t.tableTypeLabel} · ${t.weekday} ${t.dateLabel} · ${t.timeLabel} · ${t.area}',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: NytoColors.headline,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (t.tableType == NytoTableType.singles) ...[
@@ -239,14 +272,16 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                         style: GoogleFonts.dmSans(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: NytoColors.ctaSoft,
+                          color: NytoColors.cta,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 20),
                     if (_allowsGroup) ...[
                       _OptionCard(
                         selected: _bookingType == 'SOLO',
+                        icon: Icons.person_rounded,
+                        badge: 'MOST POPULAR',
                         title: 'Solo',
                         subtitle: '1 seat · matched into a table of 6',
                         price: '₹${t.priceInr}',
@@ -255,22 +290,24 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                           _seats = 1;
                         }),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 11),
                       _OptionCard(
                         selected: _bookingType == 'GROUP' && _seats == 2,
+                        icon: Icons.people_rounded,
                         title: 'Group of 2',
-                        subtitle: 'You book 2 seats together',
+                        subtitle: '2 seats together · ₹${t.priceInr} each',
                         price: '₹${t.priceInr * 2}',
                         onTap: () => setState(() {
                           _bookingType = 'GROUP';
                           _seats = 2;
                         }),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 11),
                       _OptionCard(
                         selected: _bookingType == 'GROUP' && _seats == 3,
+                        icon: Icons.groups_rounded,
                         title: 'Group of 3',
-                        subtitle: 'You book 3 seats together',
+                        subtitle: '3 seats together · ₹${t.priceInr} each',
                         price: '₹${t.priceInr * 3}',
                         onTap: () => setState(() {
                           _bookingType = 'GROUP';
@@ -280,6 +317,7 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                     ] else if (t.tableType == NytoTableType.couples)
                       _OptionCard(
                         selected: true,
+                        icon: Icons.favorite_rounded,
                         title: '1 couple',
                         subtitle: '2 seats · pair on a table of 3 couples',
                         price: '₹${t.priceInr * 2}',
@@ -288,11 +326,40 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                     else
                       _OptionCard(
                         selected: true,
+                        icon: Icons.person_rounded,
                         title: 'Your seat',
                         subtitle: '1 seat · Singles table of 6',
                         price: '₹${t.priceInr}',
                         onTap: () {},
                       ),
+                    const SizedBox(height: 20),
+                    // Trust & reassurance card (eliminates empty void)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: NytoColors.surfaceElevated,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: NytoColors.border),
+                      ),
+                      child: Column(
+                        children: const [
+                          _TrustBullet(
+                            icon: Icons.auto_awesome_rounded,
+                            text: 'Matched by age, social energy & interests',
+                          ),
+                          SizedBox(height: 10),
+                          _TrustBullet(
+                            icon: Icons.verified_user_outlined,
+                            text: 'Verified guests only — live selfie & DigiLocker',
+                          ),
+                          SizedBox(height: 10),
+                          _TrustBullet(
+                            icon: Icons.refresh_rounded,
+                            text: 'Refundable before the night starts',
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -318,7 +385,7 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                     height: 54,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: NytoColors.cta,
+                      color: NytoColors.primaryCta,
                       borderRadius: BorderRadius.circular(28),
                     ),
                     child: _loading
@@ -352,17 +419,21 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
 class _OptionCard extends StatelessWidget {
   const _OptionCard({
     required this.selected,
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.price,
     required this.onTap,
+    this.badge,
   });
 
   final bool selected;
+  final IconData icon;
   final String title;
   final String subtitle;
   final String price;
   final VoidCallback onTap;
+  final String? badge;
 
   @override
   Widget build(BuildContext context) {
@@ -370,48 +441,118 @@ class _OptionCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: NytoGlass.panel(
-          borderRadius: 18,
+          borderRadius: 20,
           selected: selected,
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(14, 15, 16, 15),
           child: Row(
             children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: selected ? NytoColors.cta : NytoColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? Colors.white : NytoColors.headline,
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: NytoColors.cream,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          title,
+                          style: GoogleFonts.dmSans(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: NytoColors.headline,
+                          ),
+                        ),
+                        if (badge != null) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: NytoColors.cta,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              badge!,
+                              style: GoogleFonts.dmSans(
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.7,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
                       style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        color: NytoColors.creamMuted,
-                        height: 1.35,
+                        fontSize: 12.5,
+                        color: NytoColors.subtext,
+                        height: 1.3,
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 10),
               Text(
                 price,
-                style: GoogleFonts.dmSerifDisplay(
-                  fontSize: 20,
-                  color: NytoColors.cream,
+                style: GoogleFonts.dmSans(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.3,
+                  color: NytoColors.headline,
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TrustBullet extends StatelessWidget {
+  const _TrustBullet({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 17, color: NytoColors.cta),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.dmSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: NytoColors.subtext,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -591,20 +591,12 @@ class _PrimaryCta extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(999),
-          gradient: const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [
-              NytoColors.ctaSoft,
-              NytoColors.cta,
-              NytoColors.ctaDeep,
-            ],
-          ),
+          color: Colors.white,
           boxShadow: [
             BoxShadow(
-              color: NytoColors.cta.withValues(alpha: 0.42),
-              blurRadius: 28,
-              offset: const Offset(0, 12),
+              color: Colors.black.withValues(alpha: 0.28),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
@@ -612,15 +604,18 @@ class _PrimaryCta extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(999),
-            onTap: onTap,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
             child: Center(
               child: Text(
                 label,
                 style: GoogleFonts.dmSans(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  letterSpacing: 0.15,
+                  color: const Color(0xFF141416),
+                  letterSpacing: -0.1,
                 ),
               ),
             ),
@@ -642,9 +637,9 @@ class _SecondaryCta extends StatelessWidget {
     return SizedBox(
       height: 56,
       child: Material(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: Colors.black.withValues(alpha: 0.45),
         shape: StadiumBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.42)),
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -655,7 +650,7 @@ class _SecondaryCta extends StatelessWidget {
               style: GoogleFonts.dmSans(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: Colors.white.withValues(alpha: 0.96),
+                color: Colors.white,
               ),
             ),
           ),

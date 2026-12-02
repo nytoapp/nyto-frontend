@@ -67,15 +67,15 @@ class _AgeStepState extends State<AgeStep> {
       firstDate: DateTime(now.year - 80),
       lastDate: DateTime(now.year - 18, now.month, now.day),
       helpText: 'Date of birth',
-      barrierColor: const Color(0xE605070A),
+      barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.dark(
-              primary: NytoColors.cta,
+            colorScheme: const ColorScheme.light(
+              primary: NytoColors.primaryCta,
               onPrimary: Colors.white,
               surface: NytoColors.surfaceElevated,
-              onSurface: NytoColors.cream,
+              onSurface: NytoColors.headline,
             ),
             dialogTheme: const DialogThemeData(
               backgroundColor: NytoColors.surfaceElevated,

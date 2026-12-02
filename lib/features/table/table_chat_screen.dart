@@ -64,7 +64,7 @@ class TableChatScreen extends StatefulWidget {
 
 class _TableChatScreenState extends State<TableChatScreen> {
   static const _palette = [
-    Color(0xFF2B5CE8),
+    NytoColors.gold,
     Color(0xFF3D5C48),
     Color(0xFF5C4638),
     Color(0xFF8A7358),
@@ -338,7 +338,7 @@ class _TableChatScreenState extends State<TableChatScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.surface),
+        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
       );
     }
   }

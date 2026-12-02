@@ -20,9 +20,9 @@ Future<CountryDial?> showCountryCodeSheet(
         builder: (_, scroll) {
           return Container(
             decoration: BoxDecoration(
-              color: const Color(0xFF14101A),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-              border: Border.all(color: NytoColors.cream.withValues(alpha: 0.08)),
+              color: NytoColors.surfaceElevated,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(color: NytoColors.border),
             ),
             child: Column(
               children: [

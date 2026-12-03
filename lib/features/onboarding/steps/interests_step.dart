@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
+/// Interests as grouped chips, up to [OnboardingData.maxInterests].
 class InterestsStep extends StatefulWidget {
   const InterestsStep({
     super.key,
@@ -23,7 +23,7 @@ class _InterestsStepState extends State<InterestsStep> {
   static const _icons = <String, IconData>{
     'food': Icons.restaurant_rounded,
     'cooking': Icons.soup_kitchen_rounded,
-    'coffee': Icons.coffee_rounded,
+    'tea_coffee': Icons.coffee_rounded,
     'wine': Icons.wine_bar_rounded,
     'cricket': Icons.sports_cricket_rounded,
     'football': Icons.sports_soccer_rounded,
@@ -44,24 +44,30 @@ class _InterestsStepState extends State<InterestsStep> {
     'gaming': Icons.sports_esports_rounded,
     'pets': Icons.pets_rounded,
     'nature': Icons.park_outlined,
+    'languages': Icons.translate_rounded,
+    'board_games': Icons.casino_outlined,
   };
 
+  static const _max = OnboardingData.maxInterests;
+
   void _toggle(String id) {
-    setState(() {
-      if (widget.data.interests.contains(id)) {
-        widget.data.interests.remove(id);
-      } else if (widget.data.interests.length < OnboardingData.maxInterests) {
-        HapticFeedback.selectionClick();
-        widget.data.interests.add(id);
-      }
-    });
+    final interests = widget.data.interests;
+    if (interests.contains(id)) {
+      setState(() => interests.remove(id));
+      return;
+    }
+    if (interests.length >= _max) {
+      HapticFeedback.lightImpact();
+      showNytoToast(context, 'Five is the limit. Tap one to swap it out.');
+      return;
+    }
+    setState(() => interests.add(id));
   }
 
   @override
   Widget build(BuildContext context) {
-    final selectedCount = widget.data.interests.length;
-    final can = selectedCount > 0;
-    final items = OnboardingOptions.interests;
+    final count = widget.data.interests.length;
+    final can = count > 0;
 
     return OnboardingScaffold(
       step: 8,
@@ -76,124 +82,87 @@ class _InterestsStepState extends State<InterestsStep> {
         children: [
           const OnboardingTitle(
             'What are you into?',
-            subtitle:
-                'Pick up to five. Deeper matching comes when you book a table.',
+            subtitle: 'Pick up to five. We use these to find your people.',
           ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: selectedCount > 0
-                  ? NytoColors.ctaTint
-                  : NytoColors.surfaceSoft,
-            ),
-            child: Text(
-              '$selectedCount of ${OnboardingData.maxInterests} selected',
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: selectedCount > 0 ? NytoColors.cta : NytoColors.muted,
+          const SizedBox(height: NytoSpace.md),
+          NytoReveal(
+            index: 2,
+            child: Semantics(
+              liveRegion: true,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: NytoTag(
+                  '$count of $_max chosen',
+                  key: ValueKey(count),
+                  tone: count > 0 ? NytoTagTone.accent : NytoTagTone.neutral,
+                  icon: count >= _max ? Icons.check_rounded : null,
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: NytoSpace.xs),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 28),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: items.map((item) {
-                  final selected = widget.data.interests.contains(item.id);
-                  final locked = !selected &&
-                      widget.data.interests.length >=
-                          OnboardingData.maxInterests;
-                  return _InterestChip(
-                    label: item.label,
-                    icon: _icons[item.id] ?? Icons.auto_awesome_outlined,
-                    selected: selected,
-                    locked: locked,
-                    onTap: locked ? null : () => _toggle(item.id),
-                  );
-                }).toList(),
+            child: ListView.builder(
+              padding: const EdgeInsets.only(
+                top: NytoSpace.sm,
+                bottom: NytoSpace.xl,
               ),
+              itemCount: OnboardingOptions.interestGroups.length,
+              itemBuilder: (context, g) {
+                final group = OnboardingOptions.interestGroups[g];
+                return NytoReveal(
+                  index: g + 3,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: NytoSpace.xl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            group.label.toUpperCase(),
+                            style: NytoText.eyebrow,
+                          ),
+                        ),
+                        const SizedBox(height: NytoSpace.sm),
+                        Wrap(
+                          spacing: NytoSpace.xs,
+                          runSpacing: NytoSpace.xs,
+                          children: [
+                            for (final item in group.items)
+                              _dim(
+                                dimmed: count >= _max &&
+                                    !widget.data.interests.contains(item.id),
+                                child: NytoChip(
+                                  label: item.label,
+                                  icon: widget.data.interests.contains(item.id)
+                                      ? Icons.check_rounded
+                                      : _icons[item.id] ??
+                                          Icons.auto_awesome_outlined,
+                                  selected:
+                                      widget.data.interests.contains(item.id),
+                                  onTap: () => _toggle(item.id),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
-}
 
-class _InterestChip extends StatelessWidget {
-  const _InterestChip({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.locked,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final bool locked;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _dim({required bool dimmed, required Widget child}) {
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 180),
-      opacity: locked ? 0.38 : 1,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(999),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              color: selected
-                  ? NytoColors.primaryCta
-                  : NytoColors.surfaceElevated,
-              border: Border.all(
-                color: selected ? NytoColors.primaryCta : NytoColors.border,
-              ),
-              boxShadow: selected
-                  ? [
-                      BoxShadow(
-                        color: NytoColors.primaryCta.withValues(alpha: 0.14),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: 16,
-                  color: selected ? Colors.white : NytoColors.subtext,
-                ),
-                const SizedBox(width: 7),
-                Text(
-                  label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? Colors.white : NytoColors.headline,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      opacity: dimmed ? 0.5 : 1,
+      child: child,
     );
   }
 }

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/models/bubble_carousel_item.dart';
 
 /// Horizontal bubble field — PageView + continuous center scaling (stable on device).
@@ -214,114 +213,103 @@ class _BubbleOrb extends StatelessWidget {
   final double focus;
   final double iconScale;
 
-  Color _lerpGradientColor(int index) {
+  Color _fill(int index) {
+    final rest = selected
+        ? BubbleCarouselTokens.selectedGradient
+        : BubbleCarouselTokens.unfocusedGradient;
     return Color.lerp(
-          BubbleCarouselTokens.unfocusedGradient[index],
+          rest[index],
           BubbleCarouselTokens.focusedGradient[index],
           focus,
         ) ??
-        BubbleCarouselTokens.unfocusedGradient[index];
+        rest[index];
   }
 
   @override
   Widget build(BuildContext context) {
-    final semanticsSelected = selected ? 'Selected.' : 'Not selected.';
-    final iconColor = Color.lerp(
-          NytoColors.headline.withValues(alpha: 0.72),
-          Colors.white,
+    final state = selected ? 'Selected' : 'Not selected';
+    final restIcon = selected ? NytoColors.cta : NytoColors.subtext;
+    final iconColor = Color.lerp(restIcon, Colors.white, focus) ?? Colors.white;
+    final restBorder = selected ? NytoColors.cta : NytoColors.border;
+    final borderColor = Color.lerp(
+          restBorder,
+          selected
+              ? Colors.white.withValues(alpha: 0.9)
+              : Colors.white.withValues(alpha: 0.18),
           focus,
         ) ??
-        Colors.white;
-    final shadowAlpha = focus * (0.24 + focus * 0.16);
+        restBorder;
 
     return Semantics(
-      label: '${item.title}. ${item.description} $semanticsSelected',
+      label: '${item.title}. ${item.description} $state.',
       button: true,
       selected: selected,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              _lerpGradientColor(0),
-              _lerpGradientColor(1),
-            ],
-          ),
-          boxShadow: [
-            if (focus > 0.04)
-              BoxShadow(
-                color: NytoColors.cta.withValues(alpha: shadowAlpha),
-                blurRadius: 12 + focus * 14,
-                spreadRadius: focus * 0.5,
-                offset: Offset(0, 3 + focus * 3),
-              ),
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08 + (1 - focus) * 0.04),
-              blurRadius: 8 + focus * 2,
-              offset: const Offset(0, 3),
-            ),
-          ],
-          border: Border.all(
-            color: selected
-                ? Colors.white.withValues(alpha: 0.95)
-                : Color.lerp(
-                      NytoColors.borderStrong,
-                      Colors.white.withValues(alpha: 0.35),
-                      focus,
-                    ) ??
-                    NytoColors.border,
-            width: selected ? 2.5 : 1,
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (selected)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: NytoColors.ctaSoft.withValues(alpha: 0.5),
-                      width: 2,
+      excludeSemantics: true,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [_fill(0), _fill(1)],
+                ),
+                border: Border.all(
+                  color: borderColor,
+                  width: selected ? 1.5 : 1,
+                ),
+                boxShadow: [
+                  if (focus > 0.04)
+                    BoxShadow(
+                      color: NytoColors.ctaDeep.withValues(alpha: 0.26 * focus),
+                      blurRadius: 10 + focus * 10,
+                      spreadRadius: -2,
+                      offset: Offset(0, 3 + focus * 4),
                     ),
+                  BoxShadow(
+                    color: NytoColors.headline.withValues(
+                      alpha: 0.05 * (1 - focus),
+                    ),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
                   ),
+                ],
+              ),
+              child: Center(
+                child: Icon(
+                  item.icon,
+                  color: iconColor,
+                  size: 24 * iconScale.clamp(0.75, 1.05),
                 ),
               ),
-            Icon(
-              item.icon,
-              color: iconColor,
-              size: 24 * iconScale.clamp(0.75, 1.05),
             ),
-            if (selected)
-              Positioned(
-                right: 5,
-                top: 5,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
-                        blurRadius: 4,
-                      ),
-                    ],
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 12,
-                      color: NytoColors.ctaDeep,
-                    ),
+          ),
+          if (selected)
+            Positioned(
+              right: 2,
+              top: 2,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Color.lerp(NytoColors.cta, Colors.white, focus),
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: NytoColors.surfaceElevated,
+                    width: 1.5,
                   ),
                 ),
+                child: Icon(
+                  Icons.check_rounded,
+                  size: 11,
+                  color: Color.lerp(Colors.white, NytoColors.ctaDeep, focus),
+                ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -333,14 +321,18 @@ class BubbleCarouselHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      'Swipe to explore · Tap to select',
-      textAlign: TextAlign.center,
-      style: GoogleFonts.dmSans(
-        fontSize: 13,
-        height: 1.35,
-        letterSpacing: 0.15,
-        color: NytoColors.cream.withValues(alpha: 0.36),
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.swipe_rounded, size: 15, color: NytoColors.muted),
+          const SizedBox(width: 6),
+          Text(
+            'Swipe to explore, tap to choose',
+            textAlign: TextAlign.center,
+            style: NytoText.caption,
+          ),
+        ],
       ),
     );
   }
@@ -419,6 +411,7 @@ class BubbleFocusCopySynced extends StatelessWidget {
   }
 }
 
+
 class _BubbleCopyBlock extends StatelessWidget {
   const _BubbleCopyBlock({
     required this.item,
@@ -441,25 +434,15 @@ class _BubbleCopyBlock extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.dmSerifDisplay(
-                fontSize: 24,
-                fontWeight: FontWeight.w500,
-                height: 1.2,
-                letterSpacing: -0.3,
-                color: NytoColors.cream,
-              ),
+              style: NytoText.title2,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: NytoSpace.xs),
             Text(
               item.description,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.dmSans(
-                fontSize: 15,
-                height: 1.45,
-                color: NytoColors.cream.withValues(alpha: 0.58),
-              ),
+              style: NytoText.body.copyWith(color: NytoColors.subtext),
             ),
           ],
         ),

@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_flow_state.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_header.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/facebook_logo_mark.dart';
-import 'package:nyto_app/features/onboarding/widgets/auth/auth_tokens.dart';
 import 'package:nyto_app/features/onboarding/widgets/google_g_logo.dart';
 
 enum AuthSocialVariant { facebook, google, apple }
 
-class AuthSocialButton extends StatefulWidget {
+/// Full-width provider button: white with a hairline border, or black for
+/// Apple (per Apple's guidelines). Logo sits left, label centred.
+class AuthSocialButton extends StatelessWidget {
   const AuthSocialButton({
     super.key,
     required this.variant,
@@ -23,75 +23,52 @@ class AuthSocialButton extends StatefulWidget {
   final bool loading;
   final bool enabled;
 
-  @override
-  State<AuthSocialButton> createState() => _AuthSocialButtonState();
-}
+  String get _provider => switch (variant) {
+        AuthSocialVariant.facebook => 'Facebook',
+        AuthSocialVariant.google => 'Google',
+        AuthSocialVariant.apple => 'Apple',
+      };
 
-class _AuthSocialButtonState extends State<AuthSocialButton> {
-  bool _pressed = false;
-
-  String get _label {
-    switch (widget.variant) {
-      case AuthSocialVariant.facebook:
-        return 'Facebook';
-      case AuthSocialVariant.google:
-        return 'Google';
-      case AuthSocialVariant.apple:
-        return 'Apple';
-    }
-  }
-
-  String get _semanticsLabel => 'Continue with $_label';
+  bool get _dark => variant == AuthSocialVariant.apple;
 
   @override
   Widget build(BuildContext context) {
-    final active =
-        widget.enabled && !widget.loading && widget.onPressed != null;
-    final scale = _pressed && active ? 0.98 : 1.0;
+    final active = enabled && !loading && onPressed != null;
+    final fg = _dark ? Colors.white : NytoColors.headline;
 
     return Semantics(
       button: true,
       enabled: active,
-      label: _semanticsLabel,
-      child: GestureDetector(
-        onTapDown: active ? (_) => setState(() => _pressed = true) : null,
-        onTapUp: active ? (_) => setState(() => _pressed = false) : null,
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: active ? widget.onPressed : null,
-        child: AnimatedScale(
-          scale: scale,
-          duration: const Duration(milliseconds: 100),
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 160),
-            opacity: active ? 1 : 0.45,
-            child: Container(
-              height: AuthTokens.socialHeight,
-              decoration: BoxDecoration(
-                color: _surfaceColor,
-                borderRadius: BorderRadius.circular(AuthTokens.radiusMd),
-                border: Border.all(color: _borderColor, width: 1),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: AuthTokens.space16,
-              ),
-              child: Row(
-                children: [
-                  _iconSlot(),
-                  const SizedBox(width: AuthTokens.space12),
-                  Expanded(
-                    child: Text(
-                      widget.loading ? 'Signing in…' : _label,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: -0.2,
-                        color: _textColor,
-                      ),
-                    ),
+      label: 'Continue with $_provider',
+      excludeSemantics: true,
+      onTap: active ? onPressed : null,
+      child: NytoPressable(
+        onTap: active ? onPressed : null,
+        child: AnimatedOpacity(
+          duration: const Duration(milliseconds: 160),
+          opacity: active || loading ? 1 : 0.5,
+          child: Container(
+            height: 52,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            decoration: BoxDecoration(
+              color: _dark ? Colors.black : NytoColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(NytoRadius.pill),
+              border: _dark ? null : Border.all(color: NytoColors.borderStrong),
+            ),
+            child: Row(
+              children: [
+                SizedBox(width: 24, height: 24, child: Center(child: _logo())),
+                Expanded(
+                  child: Text(
+                    loading ? 'Signing you in…' : 'Continue with $_provider',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NytoText.button.copyWith(fontSize: 15, color: fg),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 24),
+              ],
             ),
           ),
         ),
@@ -99,91 +76,49 @@ class _AuthSocialButtonState extends State<AuthSocialButton> {
     );
   }
 
-  Color get _surfaceColor {
-    if (widget.variant == AuthSocialVariant.apple) {
-      return Colors.white.withValues(alpha: 0.96);
-    }
-    return AuthTokens.surfaceElevated.withValues(alpha: 0.92);
-  }
-
-  Color get _borderColor {
-    if (widget.variant == AuthSocialVariant.apple) {
-      return Colors.white.withValues(alpha: 0.08);
-    }
-    return AuthTokens.surfaceBorder;
-  }
-
-  Color get _textColor {
-    if (widget.variant == AuthSocialVariant.apple) {
-      return Colors.black.withValues(alpha: 0.88);
-    }
-    return NytoColors.cream.withValues(alpha: 0.9);
-  }
-
-  Widget _iconSlot() {
-    if (widget.loading) {
+  Widget _logo() {
+    if (loading) {
       return SizedBox(
-        width: 28,
-        height: 28,
-        child: Center(
-          child: SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: widget.variant == AuthSocialVariant.apple
-                  ? Colors.black54
-                  : NytoColors.cream,
-            ),
-          ),
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: _dark ? Colors.white : NytoColors.headline,
         ),
       );
     }
-
-    switch (widget.variant) {
-      case AuthSocialVariant.facebook:
-        return const FacebookLogoMark(size: 26);
-      case AuthSocialVariant.google:
-        return const GoogleGLogo(size: 22);
-      case AuthSocialVariant.apple:
-        return const AppleLogoMark(size: 22, color: Colors.black);
-    }
+    return switch (variant) {
+      AuthSocialVariant.facebook => const FacebookLogoMark(size: 22),
+      AuthSocialVariant.google => const GoogleGLogo(size: 20),
+      AuthSocialVariant.apple =>
+        const AppleLogoMark(size: 20, color: Colors.white),
+    };
   }
 }
 
+/// Hairline — "or" — hairline.
 class AuthDivider extends StatelessWidget {
-  const AuthDivider({super.key, this.label = 'or continue with'});
+  const AuthDivider({super.key, this.label = 'or'});
 
   final String label;
 
   @override
   Widget build(BuildContext context) {
-    final line = Divider(
-      height: 1,
-      thickness: 1,
-      color: NytoColors.cream.withValues(alpha: 0.08),
-    );
     return Row(
       children: [
-        Expanded(child: line),
+        const Expanded(child: NytoDivider()),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AuthTokens.space16),
-          child: Text(
-            label,
-            style: GoogleFonts.dmSans(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              letterSpacing: 0.4,
-              color: NytoColors.cream.withValues(alpha: 0.34),
-            ),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: NytoSpace.md),
+          child: Text(label, style: NytoText.caption),
         ),
-        Expanded(child: line),
+        const Expanded(child: NytoDivider()),
       ],
     );
   }
 }
 
+/// Plain legal line. Rendered as text, not links, until the Terms and
+/// Privacy pages exist — a link that goes nowhere breaks trust.
 class AuthLegalFooter extends StatelessWidget {
   const AuthLegalFooter({super.key, this.onTermsTap});
 
@@ -191,32 +126,15 @@ class AuthLegalFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strong = NytoText.caption.copyWith(color: NytoColors.subtext);
     return Text.rich(
       TextSpan(
-        style: GoogleFonts.dmSans(
-          fontSize: 12,
-          height: 1.5,
-          color: NytoColors.cream.withValues(alpha: 0.38),
-        ),
+        style: NytoText.caption.copyWith(height: 1.5),
         children: [
-          const TextSpan(text: 'By continuing you agree to our '),
-          WidgetSpan(
-            alignment: PlaceholderAlignment.baseline,
-            baseline: TextBaseline.alphabetic,
-            child: GestureDetector(
-              onTap: onTermsTap,
-              child: Text(
-                'terms',
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: NytoColors.ctaSoft.withValues(alpha: 0.75),
-                  decoration: TextDecoration.underline,
-                  decorationColor: NytoColors.ctaSoft.withValues(alpha: 0.4),
-                ),
-              ),
-            ),
-          ),
+          const TextSpan(text: 'By continuing you agree to NYTO’s '),
+          TextSpan(text: 'Terms', style: strong),
+          const TextSpan(text: ' and '),
+          TextSpan(text: 'Privacy Policy', style: strong),
           const TextSpan(text: '. We never post without asking.'),
         ],
       ),
@@ -225,33 +143,16 @@ class AuthLegalFooter extends StatelessWidget {
   }
 }
 
+/// Auth errors are the server's words, shown verbatim.
 class AuthErrorBanner extends StatelessWidget {
-  const AuthErrorBanner({super.key, required this.message});
+  const AuthErrorBanner({super.key, required this.message, this.onDismiss});
 
   final String message;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: AuthTokens.space16,
-        vertical: AuthTokens.space12,
-      ),
-      decoration: BoxDecoration(
-        color: AuthTokens.error.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(AuthTokens.radiusMd),
-        border: Border.all(color: AuthTokens.error.withValues(alpha: 0.28)),
-      ),
-      child: Text(
-        message,
-        style: GoogleFonts.dmSans(
-          fontSize: 13,
-          height: 1.4,
-          color: AuthTokens.error.withValues(alpha: 0.95),
-        ),
-      ),
-    );
+    return NytoErrorBanner(message: message, onDismiss: onDismiss);
   }
 }
 

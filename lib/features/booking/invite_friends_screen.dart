@@ -1,18 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/table.dart';
 import 'package:nyto_app/features/booking/payment_screen.dart';
-import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 import 'package:share_plus/share_plus.dart';
 
-/// How the guest handled invites before payment.
-enum InviteHandlingChoice { shared, copied, skipped }
-
-/// Pre-payment invite step.
-/// Deep-link join is not live yet — share/copy send a heads-up message only.
+/// Optional step before payment: send friends a plain-text note about the
+/// night. Same-table invite links are not built yet, so this never promises
+/// one — it shares exactly the message shown on screen.
 class InviteFriendsScreen extends StatefulWidget {
   const InviteFriendsScreen({
     super.key,
@@ -22,6 +20,7 @@ class InviteFriendsScreen extends StatefulWidget {
     required this.seatSubtotal,
     required this.gst,
     required this.total,
+    this.holdExpiresAt,
   });
 
   final UpcomingTable table;
@@ -31,432 +30,258 @@ class InviteFriendsScreen extends StatefulWidget {
   final int gst;
   final int total;
 
+  /// When the PENDING_PAYMENT seat hold lapses, if known.
+  final DateTime? holdExpiresAt;
+
   @override
   State<InviteFriendsScreen> createState() => _InviteFriendsScreenState();
 }
 
 class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
-  InviteHandlingChoice? _choice;
   bool _sharing = false;
+  bool _copied = false;
   bool _navigating = false;
-  String? _inlineHint;
+  Timer? _copiedReset;
 
-  UpcomingTable get table => widget.table;
+  UpcomingTable get t => widget.table;
+  bool get _group => widget.seatCount > 1;
 
-  bool get _canContinue => _choice != null && !_navigating;
+  String get _venue =>
+      (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
 
-  String get _headsUpText =>
-      'I’m booking a NYTO table — ${table.weekday} ${table.dateLabel}, '
-      '${table.timeLabel}, ${table.area}. '
-      'Invite links that seat friends at the same table aren’t live yet; '
-      'I’ll share a join link once they are.';
+  String get _place => _venue == t.area ? t.area : '$_venue, ${t.area}';
 
-  void _setChoice(InviteHandlingChoice value, {String? hint}) {
-    if (!mounted) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _choice = value;
-      _inlineHint = hint;
-    });
+  String get _when => '${t.weekday} ${t.dateLabel}, ${NytoFormat.time(t.timeLabel)}';
+
+  String get _message => _group
+      ? 'I’m booking us ${widget.seatCount} seats at a NYTO dinner — $_when '
+          'at $_place. We’ll sit together at a table of six.'
+      : 'I’m going to a NYTO dinner — $_when at $_place. NYTO seats six '
+          'people over one set menu. Book your own seat in the app if you’d '
+          'like to try it.';
+
+  @override
+  void dispose() {
+    _copiedReset?.cancel();
+    super.dispose();
   }
 
-  Future<void> _shareInvite() async {
+  Future<void> _share() async {
     if (_sharing) return;
     setState(() => _sharing = true);
     try {
-      await SharePlus.instance.share(ShareParams(text: _headsUpText));
-      if (!mounted) return;
-      _setChoice(
-        InviteHandlingChoice.shared,
-        hint: 'Heads-up shared. Join links aren’t live yet — continue to payment.',
-      );
-    } catch (_) {
-      if (!mounted) return;
-      _setChoice(
-        InviteHandlingChoice.shared,
-        hint: 'Share sheet opened. You can continue to payment.',
-      );
+      await SharePlus.instance.share(ShareParams(text: _message));
+    } catch (err) {
+      if (mounted) {
+        showNytoToast(context, 'Couldn’t open sharing: $err', error: true);
+      }
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
   }
 
-  Future<void> _copyMessage() async {
-    await Clipboard.setData(ClipboardData(text: _headsUpText));
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: _message));
     if (!mounted) return;
-    _setChoice(
-      InviteHandlingChoice.copied,
-      hint: 'Message copied — join links aren’t live yet.',
-    );
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: NytoColors.surfaceElevated,
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 96),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        content: Text(
-          'Message copied',
-          style: GoogleFonts.dmSans(
-            color: NytoColors.cream,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        duration: const Duration(milliseconds: 1800),
-      ),
-    );
-  }
-
-  void _skipInvite() {
-    _setChoice(
-      InviteHandlingChoice.skipped,
-      hint: 'You’ll continue without inviting for now.',
-    );
-  }
-
-  void _toPayment() {
-    if (!_canContinue) return;
-    _navigating = true;
-    setState(() {});
-    Navigator.of(context)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => PaymentScreen(
-              table: table,
-              seatCount: widget.seatCount,
-              bookingId: widget.bookingId,
-              seatSubtotal: widget.seatSubtotal,
-              gst: widget.gst,
-              total: widget.total,
-            ),
-          ),
-        )
-        .whenComplete(() {
-      if (mounted) setState(() => _navigating = false);
+    setState(() => _copied = true);
+    showNytoToast(context, 'Message copied');
+    _copiedReset?.cancel();
+    _copiedReset = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => _copied = false);
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-
-    return Scaffold(
-      backgroundColor: NytoColors.brandInk,
-      body: Stack(
-        children: [
-          const NytoAmbientField(intense: true),
-          SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 18,
-                          color: NytoColors.cream.withValues(alpha: 0.85),
-                        ),
-                      ),
-                      Text(
-                        'NYTO',
-                        style: GoogleFonts.dmSerifDisplay(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: NytoColors.ctaSoft,
-                          letterSpacing: 3.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(28, 12, 28, 20),
-                    children: [
-                      Text(
-                        'Invite friends',
-                        style: GoogleFonts.dmSerifDisplay(
-                          fontSize: 30,
-                          height: 1.15,
-                          color: NytoColors.cream,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        'Same-table invite links aren’t live yet. You can send a heads-up, or skip and pay for your seat.',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 14,
-                          height: 1.45,
-                          color: NytoColors.cream.withValues(alpha: 0.58),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        '${table.weekday} ${table.dateLabel} · ${table.timeLabel} · ${table.area}',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          letterSpacing: 0.2,
-                          color: NytoColors.cream.withValues(alpha: 0.4),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      Text(
-                        'Share a note, copy it, or skip — then continue to payment.',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          height: 1.4,
-                          fontWeight: FontWeight.w500,
-                          color: NytoColors.ctaSoft.withValues(alpha: 0.85),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      _InviteOptionCard(
-                        icon: Icons.ios_share_rounded,
-                        title: 'Share heads-up',
-                        subtitle: 'WhatsApp, Telegram, Messages…',
-                        trailing: Icons.chevron_right_rounded,
-                        selected: _choice == InviteHandlingChoice.shared,
-                        busy: _sharing,
-                        semanticsLabel: 'Share invite heads-up via system share sheet',
-                        onTap: _sharing ? null : _shareInvite,
-                      ),
-                      const SizedBox(height: 10),
-                      _InviteOptionCard(
-                        icon: Icons.copy_rounded,
-                        title: 'Copy message',
-                        subtitle: 'No join link yet — text only',
-                        trailing: Icons.chevron_right_rounded,
-                        selected: _choice == InviteHandlingChoice.copied,
-                        semanticsLabel: 'Copy invite heads-up to clipboard',
-                        onTap: _copyMessage,
-                      ),
-                      const SizedBox(height: 18),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _SkipInviteAction(
-                          selected: _choice == InviteHandlingChoice.skipped,
-                          onTap: _skipInvite,
-                        ),
-                      ),
-                      if (_inlineHint != null) ...[
-                        const SizedBox(height: 18),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 240),
-                          child: Text(
-                            _inlineHint!,
-                            key: ValueKey(_inlineHint),
-                            style: GoogleFonts.dmSans(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: NytoColors.cream.withValues(alpha: 0.55),
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 22),
-                      Text(
-                        'When invite links ship, friends will open the link, finish signup, and land on this same table.',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12.5,
-                          height: 1.45,
-                          color: NytoColors.cream.withValues(alpha: 0.38),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(28, 8, 28, 16 + bottomInset),
-                  child: NytoPrimaryButton(
-                    label: 'Continue to payment',
-                    enabled: _canContinue,
-                    onPressed: _canContinue ? _toPayment : null,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+  Future<void> _toPayment() async {
+    if (_navigating) return;
+    setState(() => _navigating = true);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PaymentScreen(
+          table: t,
+          seatCount: widget.seatCount,
+          bookingId: widget.bookingId,
+          seatSubtotal: widget.seatSubtotal,
+          gst: widget.gst,
+          total: widget.total,
+          holdExpiresAt: widget.holdExpiresAt,
+        ),
       ),
     );
+    if (mounted) setState(() => _navigating = false);
   }
-}
-
-class _InviteOptionCard extends StatelessWidget {
-  const _InviteOptionCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.trailing,
-    required this.selected,
-    required this.onTap,
-    required this.semanticsLabel,
-    this.busy = false,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final IconData trailing;
-  final bool selected;
-  final bool busy;
-  final VoidCallback? onTap;
-  final String semanticsLabel;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: semanticsLabel,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(18),
-          splashColor: NytoColors.cta.withValues(alpha: 0.08),
-          highlightColor: Colors.transparent,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: const Cubic(0.16, 1, 0.3, 1),
-            child: NytoGlass.panel(
-              selected: selected,
-              borderRadius: 18,
-              padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    Widget reveal(int i, Widget child) =>
+        reduceMotion ? child : NytoReveal(index: i, child: child);
+
+    return Scaffold(
+      backgroundColor: NytoColors.ground,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                NytoSpace.gutter - 2,
+                NytoSpace.xxs,
+                NytoSpace.gutter,
+                0,
+              ),
               child: Row(
                 children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: NytoColors.cta.withValues(
-                        alpha: selected ? 0.22 : 0.14,
+                  const NytoBackButton(),
+                  const Spacer(),
+                  if (widget.holdExpiresAt != null)
+                    SeatHoldTimer(expiresAt: widget.holdExpiresAt!),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NytoSpace.gutter,
+                  NytoSpace.md,
+                  NytoSpace.gutter,
+                  NytoSpace.xl,
+                ),
+                children: [
+                  reveal(
+                    0,
+                    NytoScreenTitle(
+                      eyebrow: 'Optional',
+                      title: _group
+                          ? 'Let your group know.'
+                          : 'Know someone who’d love this?',
+                      subtitle: _group
+                          ? 'You’re holding ${widget.seatCount} seats '
+                              'together. Send them the details.'
+                          : 'Send them a note about the night. Same-table '
+                              'invite links aren’t available yet.',
+                    ),
+                  ),
+                  const SizedBox(height: NytoSpace.xl),
+                  reveal(
+                    1,
+                    NytoCard(
+                      padding: const EdgeInsets.all(NytoSpace.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.chat_bubble_outline_rounded,
+                                size: 16,
+                                color: NytoColors.muted,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                'YOUR MESSAGE',
+                                style: NytoText.eyebrow,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: NytoSpace.sm),
+                          Text(_message, style: NytoText.body),
+                        ],
                       ),
                     ),
-                    child: busy
-                        ? const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: NytoColors.ctaSoft,
-                            ),
-                          )
-                        : Icon(icon, color: NytoColors.ctaSoft, size: 22),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: NytoSpace.md),
+                  reveal(
+                    2,
+                    Row(
                       children: [
-                        Text(
-                          title,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w700,
-                            color: NytoColors.cream,
+                        Expanded(
+                          child: NytoButton.secondary(
+                            label: 'Share',
+                            icon: Icons.ios_share_rounded,
+                            size: NytoButtonSize.medium,
+                            loading: _sharing,
+                            onPressed: _share,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12.5,
-                            color: NytoColors.cream.withValues(alpha: 0.5),
+                        const SizedBox(width: NytoSpace.sm),
+                        Expanded(
+                          child: NytoButton.secondary(
+                            label: _copied ? 'Copied' : 'Copy',
+                            icon: _copied
+                                ? Icons.check_rounded
+                                : Icons.copy_rounded,
+                            size: NytoButtonSize.medium,
+                            onPressed: _copy,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: selected
-                        ? Icon(
-                            Icons.check_circle_rounded,
-                            key: const ValueKey('check'),
-                            color: NytoColors.ctaSoft,
-                            size: 22,
-                          )
-                        : Icon(
-                            trailing,
-                            key: const ValueKey('chevron'),
-                            color: NytoColors.cream.withValues(alpha: 0.32),
-                            size: 22,
-                          ),
+                  const SizedBox(height: NytoSpace.lg),
+                  reveal(
+                    3,
+                    Text(
+                      _group
+                          ? 'Your seats are paid for in one go on the next '
+                              'step. Friends don’t need to book separately.'
+                          : 'You can skip this — it doesn’t change your '
+                              'booking.',
+                      style: NytoText.footnote,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Secondary decision — not a peer of the share/copy cards.
-class _SkipInviteAction extends StatelessWidget {
-  const _SkipInviteAction({
-    required this.selected,
-    required this.onTap,
-  });
-
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Skip invite for now',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: selected
-                  ? NytoColors.cta.withValues(alpha: 0.35)
-                  : Colors.transparent,
-            ),
-            color: selected
-                ? NytoColors.cta.withValues(alpha: 0.08)
-                : Colors.transparent,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected) ...[
-                Icon(
-                  Icons.check_rounded,
-                  size: 16,
-                  color: NytoColors.ctaSoft.withValues(alpha: 0.9),
-                ),
-                const SizedBox(width: 6),
-              ],
-              Text(
-                'Skip invite for now',
-                style: GoogleFonts.dmSans(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  color: selected
-                      ? NytoColors.cream.withValues(alpha: 0.85)
-                      : NytoColors.cream.withValues(alpha: 0.48),
-                ),
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                NytoSpace.gutter,
+                NytoSpace.sm,
+                NytoSpace.gutter,
+                NytoSpace.sm + (bottom > 0 ? bottom : NytoSpace.xs),
               ),
-            ],
-          ),
+              decoration: const BoxDecoration(
+                color: NytoColors.surfaceElevated,
+                border: Border(top: BorderSide(color: NytoColors.border)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          NytoFormat.inr(widget.total),
+                          style: NytoText.figure,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${widget.seatCount} '
+                          '${widget.seatCount == 1 ? 'seat' : 'seats'} · '
+                          'incl. GST',
+                          style: NytoText.caption.copyWith(
+                            color: NytoColors.subtext,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: NytoSpace.md),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 220),
+                    child: NytoButton(
+                      label: 'Continue to pay',
+                      expand: false,
+                      loading: _navigating,
+                      onPressed: _toPayment,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

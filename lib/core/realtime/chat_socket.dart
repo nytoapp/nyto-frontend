@@ -10,9 +10,22 @@ class ChatSocket {
 
   static io.Socket? get socket => _socket;
 
-  static Future<io.Socket> connect() async {
+  static Future<io.Socket>? _connecting;
+
+  /// One shared socket. Reuses a live or still-connecting socket and
+  /// collapses concurrent calls, so screens never open duplicates.
+  static Future<io.Socket> connect() {
     final existing = _socket;
-    if (existing != null && existing.connected) return existing;
+    if (existing != null && (existing.connected || existing.active)) {
+      return Future.value(existing);
+    }
+    return _connecting ??= _open().whenComplete(() => _connecting = null);
+  }
+
+  static Future<io.Socket> _open() async {
+    // A dead socket (e.g. stale token) is replaced, not leaked.
+    _socket?.dispose();
+    _socket = null;
 
     final token = (await apiClient.currentTokens())?.accessToken;
     if (token == null || token.isEmpty) {

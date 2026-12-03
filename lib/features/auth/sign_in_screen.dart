@@ -1,67 +1,62 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/auth/auth_failure.dart';
-import 'package:nyto_app/core/auth/auth_repository.dart';
 import 'package:nyto_app/core/auth/auth_user.dart';
-import 'package:nyto_app/core/auth/providers/google_auth.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
 import 'package:nyto_app/features/onboarding/onboarding_flow.dart';
-import 'package:nyto_app/features/onboarding/widgets/google_g_logo.dart';
+import 'package:nyto_app/features/onboarding/steps/auth_step.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_choice_panel.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_controller.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_flow_state.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_otp_panel.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_primary_button.dart';
+import 'package:nyto_app/features/onboarding/widgets/country_code_sheet.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
-/// Returning-user entry — email + OTP.
+/// Returning-guest entry. Same hub as sign-up — phone or email code, or a
+/// social account — so whichever way someone joined, they can get back in.
 class SignInScreen extends StatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.controller});
+
+  /// Injected in tests; otherwise the screen owns its own controller.
+  final AuthController? controller;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
 }
 
 class _SignInScreenState extends State<SignInScreen> {
-  final _emailController = TextEditingController();
-  final _otpController = TextEditingController();
-  final _emailFocus = FocusNode();
-  final _otpFocus = FocusNode();
+  late final AuthController _auth;
+  late final bool _ownsController;
+  bool _entered = false;
 
-  /// null = choose method, 'email' = email OTP only, 'google' = Google only.
-  String? _mode;
+  bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
 
-  bool _otpSent = false;
-  bool _loading = false;
-  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.controller == null;
+    _auth = (widget.controller ?? AuthController())
+      ..addListener(_onAuthChanged);
+  }
 
   @override
   void dispose() {
-    _emailController.dispose();
-    _otpController.dispose();
-    _emailFocus.dispose();
-    _otpFocus.dispose();
+    _auth.removeListener(_onAuthChanged);
+    if (_ownsController) _auth.dispose();
     super.dispose();
   }
 
-  bool get _emailValid {
-    final e = _emailController.text.trim();
-    return RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e);
-  }
-
-  /// Reports a failure, treating user cancellation as a silent no-op.
-  void _handleFailure(Object error) {
+  void _onAuthChanged() {
     if (!mounted) return;
-    final failure = describeAuthError(error);
-    setState(() {
-      _loading = false;
-      _error = failure.isCancellation ? null : failure.message;
-    });
-  }
-
-  void _goHome() {
-    if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
-      (_) => false,
-    );
+    setState(() {});
+    final user = _auth.user;
+    if (user == null || _entered) return;
+    // A returning guest picked the account themselves — no confirm step.
+    if (_auth.state.stage == AuthStage.otpVerify ||
+        _auth.state.stage == AuthStage.confirm) {
+      _entered = true;
+      _enterApp(user);
+    }
   }
 
   /// Same gate as splash — incomplete profiles resume post-auth onboarding.
@@ -76,391 +71,61 @@ class _SignInScreenState extends State<SignInScreen> {
       );
       return;
     }
-    _goHome();
+    Navigator.of(context).pushAndRemoveUntil(
+      onboardingRoute(const HomeScreen()),
+      (_) => false,
+    );
   }
 
-  Future<void> _sendOtp() async {
-    if (_loading) return;
-    if (!_emailValid) {
-      setState(() => _error = 'Enter a valid email address.');
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      await authRepository.requestEmailCode(_emailController.text.trim());
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _otpSent = true;
-      });
-      _otpFocus.requestFocus();
-    } catch (error) {
-      _handleFailure(error);
-    }
-  }
-
-  Future<void> _verifyOtp() async {
-    if (_loading) return;
-    final otp = _otpController.text.trim();
-    if (otp.length != 6) {
-      setState(() => _error = 'Enter the 6-digit code.');
-      return;
-    }
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final user = await authRepository.verifyEmailCode(
-        email: _emailController.text.trim(),
-        code: otp,
-      );
-      _enterApp(user);
-    } catch (error) {
-      _otpController.clear();
-      _handleFailure(error);
-    }
-  }
-
-  Future<void> _googleSignIn() async {
-    if (_loading) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final idToken = await NytoGoogleAuth.signIn();
-      if (!mounted) return;
-      final user = await authRepository.signInWithGoogle(idToken);
-      _enterApp(user);
-    } catch (error) {
-      _handleFailure(error);
-    }
-  }
-
-  void _chooseEmail() {
-    setState(() {
-      _mode = 'email';
-      _otpSent = false;
-      _loading = false;
-      _error = null;
-      _otpController.clear();
-    });
-    Future.microtask(_emailFocus.requestFocus);
-  }
-
-  Future<void> _chooseGoogle() async {
-    setState(() {
-      _mode = 'google';
-      _otpSent = false;
-      _loading = false;
-      _error = null;
-      _otpController.clear();
-    });
-    await _googleSignIn();
+  Future<void> _pickCountry() async {
+    final picked = await showCountryCodeSheet(context, selected: _auth.country);
+    if (picked != null && mounted) _auth.setCountry(picked);
   }
 
   void _onBack() {
-    if (_mode != null) {
-      setState(() {
-        _mode = null;
-        _otpSent = false;
-        _loading = false;
-        _error = null;
-        _otpController.clear();
-      });
-      return;
-    }
-    Navigator.pop(context);
+    if (!_auth.goBack()) Navigator.of(context).maybePop();
   }
 
   @override
   Widget build(BuildContext context) {
+    final state = _auth.state;
+    final onCode = state.stage == AuthStage.otpVerify;
+    final verifying = state.busy == AuthBusy.verifyingCode;
+
     return PopScope(
-      canPop: _mode == null,
+      canPop: state.stage == AuthStage.choice && !state.isLocked,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _onBack();
+        if (!didPop) _auth.goBack();
       },
-      child: Scaffold(
-      backgroundColor: NytoColors.bg,
-      appBar: AppBar(
-        backgroundColor: NytoColors.bg,
-        elevation: 0,
-        leading: IconButton(
-          onPressed: _onBack,
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          color: NytoColors.cream,
+      child: OnboardingScaffold(
+        step: 0,
+        totalSteps: 1,
+        showProgress: false,
+        resizeForKeyboard: true,
+        onBack: _onBack,
+        footer: onCode
+            ? AuthFooterButton(
+                label: 'Sign in',
+                loading: verifying || (_entered && _auth.user != null),
+                enabled: _auth.canSubmitCode,
+                onPressed: _auth.canSubmitCode ? _auth.verifyCode : null,
+              )
+            : null,
+        child: AuthStageSwitcher(
+          stage: onCode ? AuthStage.otpVerify : AuthStage.choice,
+          child: onCode
+              ? AuthOtpPanel(auth: _auth)
+              : AuthChoicePanel(
+                  auth: _auth,
+                  isIos: _isIos,
+                  onPickCountry: _pickCountry,
+                  eyebrow: 'Welcome back',
+                  title: 'Good to see you again',
+                  subtitle: 'Sign in the way you joined — number, email or '
+                      'account.',
+                ),
         ),
       ),
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Welcome back',
-                      style: GoogleFonts.dmSerifDisplay(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w500,
-                        color: NytoColors.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Sign in with the email on your NYTO account.',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        height: 1.4,
-                        color: NytoColors.cream.withValues(alpha: 0.55),
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    if (_mode == null) ...[
-                      SizedBox(
-                        height: 54,
-                        child: OutlinedButton(
-                          onPressed: _loading ? null : _chooseGoogle,
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: NytoColors.cream.withValues(alpha: 0.18),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const GoogleGLogo(size: 20),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Continue with Google',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: NytoColors.cream,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Divider(
-                              color: NytoColors.cream.withValues(alpha: 0.12),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              'or',
-                              style: GoogleFonts.dmSans(
-                                color: NytoColors.cream.withValues(alpha: 0.4),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Divider(
-                              color: NytoColors.cream.withValues(alpha: 0.12),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        height: 54,
-                        child: FilledButton(
-                          onPressed: _loading ? null : _chooseEmail,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: NytoColors.cta,
-                            disabledBackgroundColor: NytoColors.ctaDisabled,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Text(
-                            'Continue with email',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (_mode == 'google') ...[
-                      SizedBox(
-                        height: 54,
-                        child: OutlinedButton(
-                          onPressed: _loading ? null : _googleSignIn,
-                          style: OutlinedButton.styleFrom(
-                            side: BorderSide(
-                              color: NytoColors.cream.withValues(alpha: 0.18),
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const GoogleGLogo(size: 20),
-                              const SizedBox(width: 10),
-                              Text(
-                                'Continue with Google',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  color: NytoColors.cream,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (_mode == 'email') ...[
-                      Text(
-                        'EMAIL',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 1.2,
-                          color: NytoColors.cream.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _emailController,
-                        focusNode: _emailFocus,
-                        enabled: !_otpSent && !_loading,
-                        keyboardType: TextInputType.emailAddress,
-                        style: GoogleFonts.dmSans(color: NytoColors.cream),
-                        cursorColor: NytoColors.ctaSoft,
-                        decoration: InputDecoration(
-                          hintText: 'you@gmail.com',
-                          hintStyle: GoogleFonts.dmSans(
-                            color: NytoColors.cream.withValues(alpha: 0.28),
-                          ),
-                          filled: true,
-                          fillColor: NytoColors.cream.withValues(alpha: 0.05),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                        onChanged: (_) => setState(() => _error = null),
-                      ),
-                      if (_otpSent) ...[
-                        const SizedBox(height: 18),
-                        Text(
-                          'OTP',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 1.2,
-                            color: NytoColors.cream.withValues(alpha: 0.45),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _otpController,
-                          focusNode: _otpFocus,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(6),
-                          ],
-                          style: GoogleFonts.dmSans(
-                            color: NytoColors.cream,
-                            letterSpacing: 4,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          cursorColor: NytoColors.ctaSoft,
-                          decoration: InputDecoration(
-                            hintText: '6-digit code',
-                            hintStyle: GoogleFonts.dmSans(
-                              color: NytoColors.cream.withValues(alpha: 0.28),
-                              letterSpacing: 0,
-                            ),
-                            filled: true,
-                            fillColor: NytoColors.cream.withValues(alpha: 0.05),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          onChanged: (_) => setState(() => _error = null),
-                        ),
-                      ],
-                    ],
-                    if (_error != null) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        _error!,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          color: const Color(0xFFE57373),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            if (_mode == 'email')
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
-                child: SizedBox(
-                  height: 54,
-                  child: FilledButton(
-                    onPressed: _loading
-                        ? null
-                        : (_otpSent ? _verifyOtp : _sendOtp),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: NytoColors.cta,
-                      disabledBackgroundColor: NytoColors.ctaDisabled,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ),
-                    child: _loading
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(
-                            _otpSent ? 'Sign in' : 'Send code',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    ),
     );
   }
 }

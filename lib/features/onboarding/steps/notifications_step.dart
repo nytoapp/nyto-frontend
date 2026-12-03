@@ -1,11 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
+/// Last step — explains what updates are for before asking.
 class NotificationsStep extends StatefulWidget {
   const NotificationsStep({
     super.key,
@@ -20,188 +18,156 @@ class NotificationsStep extends StatefulWidget {
   State<NotificationsStep> createState() => _NotificationsStepState();
 }
 
-class _NotificationsStepState extends State<NotificationsStep>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
+class _NotificationsStepState extends State<NotificationsStep> {
+  /// Which choice is finishing — the profile sync can take a moment, and a
+  /// second tap must not push Home twice.
+  bool? _finishingWith;
 
-  @override
-  void initState() {
-    super.initState();
-    _pulse = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2200),
-    )..repeat();
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  void _enable() {
-    widget.data.notificationsEnabled = true;
+  void _finish(bool enabled) {
+    if (_finishingWith != null) return;
+    setState(() => _finishingWith = enabled);
+    widget.data.notificationsEnabled = enabled;
     widget.onFinish();
   }
 
-  void _later() {
-    widget.data.notificationsEnabled = false;
-    widget.onFinish();
-  }
+  static const _reasons = <({IconData icon, String title, String body})>[
+    (
+      icon: Icons.event_seat_rounded,
+      title: 'Your seat is confirmed',
+      body: 'Know the moment your table is set.',
+    ),
+    (
+      icon: Icons.chat_bubble_outline_rounded,
+      title: 'Your table chat opens',
+      body: 'Say hello before you sit down.',
+    ),
+    (
+      icon: Icons.schedule_rounded,
+      title: 'A reminder before you go',
+      body: 'Time, place and who to ask for.',
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
+    final busy = _finishingWith != null;
+
     return OnboardingScaffold(
       step: 11,
       totalSteps: OnboardingData.totalSteps,
       footer: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
           NytoPrimaryButton(
-            label: 'Turn on updates',
-            onPressed: _enable,
+            label: 'Keep me posted',
+            loading: _finishingWith == true,
+            enabled: !busy,
+            onPressed: () => _finish(true),
           ),
-          const SizedBox(height: 4),
-          NytoGhostButton(
-            label: 'Maybe later',
-            onPressed: _later,
+          const SizedBox(height: NytoSpace.xxs),
+          IgnorePointer(
+            ignoring: busy,
+            child: NytoGhostButton(
+              label: 'Not now',
+              onPressed: () => _finish(false),
+            ),
           ),
         ],
       ),
-      child: Column(
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: NytoSpace.xl),
         children: [
-          const SizedBox(height: 24),
-          AnimatedBuilder(
-            animation: _pulse,
-            builder: (context, _) {
-              final t = _pulse.value;
-              final scale = 1 + math.sin(t * math.pi * 2) * 0.04;
-              return Transform.scale(
-                scale: scale,
-                child: Container(
-                  width: 96,
-                  height: 96,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        NytoColors.brandViolet.withValues(alpha: 0.9),
-                        NytoColors.brandPink.withValues(alpha: 0.85),
-                      ],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: NytoColors.cta.withValues(alpha: 0.22),
-                        blurRadius: 18,
-                        spreadRadius: 0,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.notifications_active_rounded,
-                    color: Colors.white,
-                    size: 40,
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 32),
-          Text(
+          const OnboardingTitle(
             'Don’t miss your table',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.dmSerifDisplay(
-              fontSize: 28,
-              fontWeight: FontWeight.w500,
-              color: NytoColors.cream,
-              height: 1.15,
+            subtitle:
+                'We only send what helps you show up. Mute anytime in settings.',
+          ),
+          const SizedBox(height: NytoSpace.xl),
+          const NytoReveal(index: 2, child: _NotificationPreview()),
+          const SizedBox(height: NytoSpace.xl),
+          for (var i = 0; i < _reasons.length; i++)
+            NytoReveal(
+              index: i + 3,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: NytoSpace.md),
+                child: Row(
+                  children: [
+                    NytoIconTile(icon: _reasons[i].icon, accent: true),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(_reasons[i].title, style: NytoText.bodyStrong),
+                          const SizedBox(height: 2),
+                          Text(_reasons[i].body, style: NytoText.footnote),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Seat reveals, chat opens, and night-of reminders — you can mute anytime.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
-              fontSize: 15,
-              height: 1.45,
-              color: NytoColors.cream.withValues(alpha: 0.55),
-            ),
-          ),
-          const SizedBox(height: 28),
-          _PreviewCard(
-            title: 'Your table is set',
-            body: 'Friday · 8:00 PM · Hyderabad',
-            tint: NytoColors.brandViolet,
-          ),
-          const SizedBox(height: 10),
-          _PreviewCard(
-            title: 'Chat unlocked',
-            body: 'Say hi before you sit down',
-            tint: NytoColors.brandMagenta,
-          ),
         ],
       ),
     );
   }
 }
 
-class _PreviewCard extends StatelessWidget {
-  const _PreviewCard({
-    required this.title,
-    required this.body,
-    required this.tint,
-  });
-
-  final String title;
-  final String body;
-  final Color tint;
+/// A lock-screen style card showing what one update looks like.
+class _NotificationPreview extends StatelessWidget {
+  const _NotificationPreview();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: NytoColors.cream.withValues(alpha: 0.05),
-        border: Border.all(color: tint.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: tint.withValues(alpha: 0.35),
-            ),
-            child: Icon(Icons.restaurant_rounded, color: tint, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.dmSans(
-                    fontWeight: FontWeight.w700,
-                    color: NytoColors.cream,
-                    fontSize: 14,
-                  ),
+    return Semantics(
+      label: 'Example notification: Your table is set. Friday, 8 PM. '
+          'Five others are joining you.',
+      excludeSemantics: true,
+      child: NytoCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: NytoColors.primaryCta,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'N',
+                style: NytoText.title3.copyWith(
+                  color: NytoColors.onPrimaryCta,
+                  fontSize: 18,
                 ),
-                Text(
-                  body,
-                  style: GoogleFonts.dmSans(
-                    color: NytoColors.cream.withValues(alpha: 0.5),
-                    fontSize: 12.5,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: NytoSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text('NYTO', style: NytoText.label),
+                      const Spacer(),
+                      Text('now', style: NytoText.caption),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text('Your table is set', style: NytoText.bodyStrong),
+                  Text(
+                    'Friday · 8:00 PM. Five others are joining you.',
+                    style: NytoText.footnote,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

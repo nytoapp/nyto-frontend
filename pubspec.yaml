@@ -92,7 +92,12 @@ flutter:
     - assets/brand/google_g.svg
     - assets/brand/facebook_logo.svg
     - assets/brand/apple_logo.svg
-    - assets/video/
+    # Only the four welcome clips ship. The other files in assets/video are
+    # unused 4K sources (~235 MB) and must not be bundled.
+    - assets/video/welcome_01.mp4
+    - assets/video/welcome_02.mp4
+    - assets/video/welcome_03.mp4
+    - assets/video/welcome_04.mp4
     - assets/menu/videos/
 
   # An image asset can refer to one or more resolution-specific "variants", see

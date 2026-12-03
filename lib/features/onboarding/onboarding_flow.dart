@@ -210,10 +210,8 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
             FirstNameStep(
               data: _data,
               allowBack: true,
-              onContinue: () {
-                _saveFirstName();
-                _openAge();
-              },
+              // FirstNameStep already saved the name before calling back.
+              onContinue: _openAge,
             ),
           ),
         )

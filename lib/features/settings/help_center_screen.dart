@@ -1,214 +1,210 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/settings/help_topic_screen.dart';
 import 'package:nyto_app/features/settings/open_ticket_sheet.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
-class HelpCenterScreen extends StatelessWidget {
+/// Help Center: search across every answer, browse topics, or message the
+/// team (creates a real support ticket).
+class HelpCenterScreen extends StatefulWidget {
   const HelpCenterScreen({super.key});
 
-  static const _topics = <({IconData icon, Color tint, String title})>[
-    (
-      icon: Icons.door_front_door_outlined,
-      tint: Color(0xFF3D9B6E),
-      title: 'Getting started',
-    ),
-    (
-      icon: Icons.event_available_outlined,
-      tint: NytoColors.cta,
-      title: 'Events & reservations',
-    ),
-    (
-      icon: Icons.person_outline_rounded,
-      tint: NytoColors.gold,
-      title: 'Your account & app',
-    ),
-    (
-      icon: Icons.lock_outline_rounded,
-      tint: NytoColors.danger,
-      title: 'Safety & security',
-    ),
-    (
-      icon: Icons.handshake_outlined,
-      tint: NytoColors.orange,
-      title: 'Partnerships',
-    ),
-  ];
+  @override
+  State<HelpCenterScreen> createState() => _HelpCenterScreenState();
+}
+
+class _HelpCenterScreenState extends State<HelpCenterScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String get _query => _search.text.trim().toLowerCase();
+
+  List<({String topic, HelpArticle article})> get _hits {
+    final q = _query;
+    if (q.isEmpty) return const [];
+    return [
+      for (final t in HelpTopics.all)
+        for (final a in HelpTopics.articlesFor(t.title))
+          if (a.heading.toLowerCase().contains(q) ||
+              a.body.toLowerCase().contains(q) ||
+              t.title.toLowerCase().contains(q))
+            (topic: t.title, article: a),
+    ];
+  }
+
+  void _openTopic(String title, {String? highlight}) {
+    FocusScope.of(context).unfocus();
+    openSettingsPage<void>(
+      context,
+      HelpTopicScreen(
+        title: title,
+        articles: HelpTopics.articlesFor(title),
+        highlight: highlight,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final searching = _query.isNotEmpty;
+    final hits = _hits;
+
     return SettingsPageScaffold(
       title: 'Help Center',
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-        children: [
-          NytoGlass.panel(
-            borderRadius: 22,
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'FAQS & HELP',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 1.3,
-                    color: NytoColors.cream.withValues(alpha: 0.4),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'What can we\nassist you with?',
-                  style: GoogleFonts.dmSerifDisplay(
-                    fontSize: 26,
-                    height: 1.15,
-                    color: NytoColors.cream,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Search common answers, or open a topic below.',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: NytoColors.cream.withValues(alpha: 0.48),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  style: GoogleFonts.dmSans(
-                    color: NytoColors.cream,
-                    fontSize: 14,
-                  ),
-                  cursorColor: NytoColors.ctaSoft,
-                  decoration: InputDecoration(
-                    hintText: 'Find the answers…',
-                    hintStyle: GoogleFonts.dmSans(
-                      color: NytoColors.cream.withValues(alpha: 0.35),
-                    ),
-                    prefixIcon: Icon(
-                      Icons.search_rounded,
-                      color: NytoColors.cream.withValues(alpha: 0.4),
-                    ),
-                    filled: true,
-                    fillColor: Colors.black.withValues(alpha: 0.25),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: BorderSide(
-                        color: NytoColors.cream.withValues(alpha: 0.1),
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(999),
-                      borderSide: const BorderSide(
-                        color: NytoColors.ctaSoft,
-                        width: 1.2,
-                      ),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                ),
-              ],
-            ),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(
+            NytoSpace.gutter,
+            NytoSpace.xs,
+            NytoSpace.gutter,
+            NytoSpace.xxl,
           ),
-          const SizedBox(height: 18),
-          for (final t in _topics) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: NytoGlass.panel(
-                borderRadius: 16,
-                padding: EdgeInsets.zero,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: () => openSettingsPage(
-                      context,
-                      HelpTopicScreen(
-                        title: t.title,
-                        articles: HelpTopics.articlesFor(t.title),
-                      ),
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: t.tint.withValues(alpha: 0.22),
-                            ),
-                            child: Icon(t.icon, size: 20, color: t.tint),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              t.title,
-                              style: GoogleFonts.dmSans(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: NytoColors.cream,
-                              ),
-                            ),
-                          ),
-                          Icon(
-                            Icons.north_east_rounded,
-                            size: 18,
-                            color: NytoColors.cream.withValues(alpha: 0.35),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
+          children: [
+            const SettingsIntro(
+              title: 'How can we help?',
+              body: 'Search the answers, or pick a topic.',
+            ),
+            TextField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+              textInputAction: TextInputAction.search,
+              style: NytoText.body,
+              decoration: InputDecoration(
+                hintText: 'Search help',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: searching
+                    ? IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.close_rounded, size: 20),
+                        onPressed: () => setState(_search.clear),
+                      )
+                    : null,
               ),
             ),
-          ],
-          const SizedBox(height: 8),
-          NytoGlass.panel(
-            borderRadius: 20,
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.mail_outline_rounded,
-                  size: 28,
-                  color: NytoColors.ctaSoft,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Create a ticket',
-                  style: GoogleFonts.dmSerifDisplay(
-                    fontSize: 22,
-                    color: NytoColors.cream,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Couldn’t find an answer? Send us a note and we’ll get back soon.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: NytoColors.cream.withValues(alpha: 0.5),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SettingsPrimaryButton(
-                  label: 'Open ticket',
-                  onPressed: () => showOpenTicketSheet(context),
-                ),
-              ],
+            const SizedBox(height: NytoSpace.xl),
+            AnimatedSwitcher(
+              duration: settingsMotion(
+                context,
+                const Duration(milliseconds: 180),
+              ),
+              switchInCurve: Curves.easeOutCubic,
+              child: searching
+                  ? _buildResults(hits)
+                  : _buildTopics(),
             ),
+            const SizedBox(height: NytoSpace.section),
+            _ContactCard(onTap: () => showOpenTicketSheet(context)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopics() {
+    return Column(
+      key: const ValueKey('topics'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SettingsSectionLabel('Topics'),
+        SettingsGlassGroup(
+          children: [
+            for (final t in HelpTopics.all)
+              SettingsNavRow(
+                icon: t.icon,
+                label: t.title,
+                subtitle: HelpTopics.summaryFor(t.title),
+                onTap: () => _openTopic(t.title),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildResults(List<({String topic, HelpArticle article})> hits) {
+    if (hits.isEmpty) {
+      return Padding(
+        key: const ValueKey('empty'),
+        padding: const EdgeInsets.symmetric(vertical: NytoSpace.lg),
+        child: NytoEmptyState(
+          icon: Icons.search_off_rounded,
+          title: 'No answers for “${_search.text.trim()}”',
+          message: 'Try a shorter word, or message the team below.',
+          secondaryLabel: 'Clear search',
+          onSecondary: () => setState(_search.clear),
+        ),
+      );
+    }
+    return Column(
+      key: const ValueKey('results'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SettingsSectionLabel(
+          hits.length == 1 ? '1 answer' : '${hits.length} answers',
+        ),
+        SettingsGlassGroup(
+          children: [
+            for (final h in hits)
+              SettingsNavRow(
+                icon: Icons.article_outlined,
+                label: h.article.heading,
+                subtitle: h.topic,
+                onTap: () => _openTopic(h.topic, highlight: h.article.heading),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ContactCard extends StatelessWidget {
+  const _ContactCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return NytoCard(
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.xl,
+        NytoSpace.xl,
+        NytoSpace.xl,
+        NytoSpace.xl,
+      ),
+      child: Column(
+        children: [
+          const NytoIconTile(
+            icon: Icons.chat_bubble_outline_rounded,
+            size: 48,
+            accent: true,
+          ),
+          const SizedBox(height: NytoSpace.md),
+          Text(
+            'Still need a hand?',
+            textAlign: TextAlign.center,
+            style: NytoText.title3,
+          ),
+          const SizedBox(height: NytoSpace.xs),
+          Text(
+            'Message the NYTO team. A person reads every note and will get '
+            'back to you.',
+            textAlign: TextAlign.center,
+            style: NytoText.callout,
+          ),
+          const SizedBox(height: NytoSpace.lg),
+          NytoButton(
+            label: 'Contact NYTO',
+            icon: Icons.edit_outlined,
+            onPressed: onTap,
           ),
         ],
       ),

@@ -1,12 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
-/// Dark brand shell — deliberately different from cream “dating app” onboarding.
+/// Linen shell shared by every onboarding, auth and verification step:
+/// back button + progress on top, one question in the middle, one ink pill
+/// pinned at the bottom.
 class OnboardingScaffold extends StatelessWidget {
   const OnboardingScaffold({
     super.key,
@@ -27,121 +25,152 @@ class OnboardingScaffold extends StatelessWidget {
   final Widget? footer;
   final bool showProgress;
   final bool resizeForKeyboard;
+
   /// When false, the leading control is an invisible spacer (auth boundary).
   final bool showBack;
 
   @override
   Widget build(BuildContext context) {
+    final total = totalSteps <= 0 ? 1 : totalSteps;
+    final progress = (step / total).clamp(0.0, 1.0);
+    final previous = ((step - 1) / total).clamp(0.0, 1.0);
+    // Verification reuses this shell past the last onboarding step.
+    final shownStep = step.clamp(0, total);
+    final bottomSafe = MediaQuery.paddingOf(context).bottom;
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
         systemNavigationBarColor: NytoColors.ground,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: NytoColors.brandInk,
+        backgroundColor: NytoColors.ground,
         resizeToAvoidBottomInset: resizeForKeyboard,
-        body: Stack(
-          children: [
-            const NytoAmbientField(intense: true),
-            SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 20, 0),
-                    child: Row(
-                      children: [
-                        if (showBack)
-                          IconButton(
-                            onPressed:
-                                onBack ?? () => Navigator.of(context).maybePop(),
-                            icon: const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 18,
-                            ),
-                            color: NytoColors.cream.withValues(alpha: 0.9),
-                          )
-                        else
-                          const SizedBox(width: 48, height: 48),
-                        Expanded(
-                          child: showProgress
-                              ? OnboardingProgressBar(
-                                  progress: step / totalSteps,
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        if (showProgress) ...[
-                          const SizedBox(width: 12),
-                          Text(
-                            '$step/$totalSteps',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: NytoColors.cream.withValues(alpha: 0.45),
-                              letterSpacing: 0.6,
-                            ),
-                          ),
-                        ] else
-                          const SizedBox(width: 48),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                      child: child,
-                    ),
-                  ),
-                  if (footer != null)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        24,
-                        8,
-                        24,
-                        resizeForKeyboard
-                            ? 12 +
-                                MediaQuery.paddingOf(context).bottom.clamp(0, 12)
-                            : 20,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: 56,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 24, 0),
+                  child: Row(
+                    children: [
+                      if (showBack)
+                        NytoBackButton(onPressed: onBack)
+                      else
+                        const SizedBox(width: 44, height: 44),
+                      const SizedBox(width: NytoSpace.sm),
+                      Expanded(
+                        child: showProgress
+                            ? Semantics(
+                                label: 'Step $shownStep of $total',
+                                child: OnboardingProgressBar(
+                                  progress: progress,
+                                  from: previous,
+                                ),
+                              )
+                            : const SizedBox.shrink(),
                       ),
-                      child: footer!,
-                    ),
-                ],
+                      const SizedBox(width: NytoSpace.sm),
+                      SizedBox(
+                        width: 40,
+                        child: showProgress
+                            ? ExcludeSemantics(
+                                child: Text(
+                                  '$shownStep/$total',
+                                  textAlign: TextAlign.right,
+                                  style: NytoText.mono.copyWith(
+                                    fontSize: 12,
+                                    color: NytoColors.muted,
+                                  ),
+                                ),
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(24, NytoSpace.md, 24, 0),
+                  child: child,
+                ),
+              ),
+              if (footer != null)
+                DecoratedBox(
+                  decoration: const BoxDecoration(color: NytoColors.ground),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      24,
+                      NytoSpace.sm,
+                      24,
+                      keyboardUp && resizeForKeyboard
+                          ? NytoSpace.sm
+                          : NytoSpace.md + bottomSafe,
+                    ),
+                    child: footer!,
+                  ),
+                )
+              else
+                SizedBox(height: bottomSafe),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// Hairline progress track with a forest fill. When [from] is given the fill
+/// eases from the previous step's position so each page feels like a step
+/// forward rather than a jump.
 class OnboardingProgressBar extends StatelessWidget {
-  const OnboardingProgressBar({super.key, required this.progress});
+  const OnboardingProgressBar({super.key, required this.progress, this.from});
 
   final double progress;
+  final double? from;
 
   @override
   Widget build(BuildContext context) {
+    final target = progress.clamp(0.04, 1.0);
+    final start = (from ?? progress).clamp(0.04, 1.0);
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
+    // No `from`: the caller drives the value itself (e.g. per frame).
+    if (from == null || reduce) return _track(target);
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: start, end: target),
+      duration: const Duration(milliseconds: 520),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, _) => _track(value),
+    );
+  }
+
+  Widget _track(double value) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(99),
+      borderRadius: BorderRadius.circular(NytoRadius.pill),
       child: SizedBox(
-        height: 3,
+        height: 4,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ColoredBox(color: NytoColors.cream.withValues(alpha: 0.1)),
+            const ColoredBox(color: NytoColors.surfaceHighlight),
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
-              widthFactor: progress.clamp(0.08, 1),
+              widthFactor: value.clamp(0.0, 1.0),
               child: const DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      NytoColors.cta,
-                      NytoColors.ctaSoft,
-                    ],
+                  color: NytoColors.cta,
+                  borderRadius: BorderRadius.all(
+                    Radius.circular(NytoRadius.pill),
                   ),
                 ),
               ),
@@ -153,35 +182,44 @@ class OnboardingProgressBar extends StatelessWidget {
   }
 }
 
+/// Big serif question + one line of supporting copy. Enters with a soft
+/// staggered rise.
 class OnboardingTitle extends StatelessWidget {
-  const OnboardingTitle(this.text, {super.key, this.subtitle});
+  const OnboardingTitle(this.text, {super.key, this.subtitle, this.eyebrow});
 
   final String text;
   final String? subtitle;
+
+  /// Optional small caps line above the title.
+  final String? eyebrow;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          text,
-          style: GoogleFonts.dmSerifDisplay(
-            fontSize: 30,
-            fontWeight: FontWeight.w500,
-            height: 1.15,
-            letterSpacing: -0.4,
-            color: NytoColors.cream,
+        if (eyebrow != null) ...[
+          NytoReveal(
+            child: Text(
+              eyebrow!.toUpperCase(),
+              style: NytoText.eyebrow.copyWith(color: NytoColors.cta),
+            ),
+          ),
+          const SizedBox(height: NytoSpace.sm),
+        ],
+        NytoReveal(
+          child: Semantics(
+            header: true,
+            child: Text(text, style: NytoText.title1),
           ),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: 10),
-          Text(
-            subtitle!,
-            style: GoogleFonts.dmSans(
-              fontSize: 15,
-              height: 1.45,
-              color: NytoColors.cream.withValues(alpha: 0.55),
+          const SizedBox(height: NytoSpace.sm),
+          NytoReveal(
+            index: 1,
+            child: Text(
+              subtitle!,
+              style: NytoText.body.copyWith(color: NytoColors.subtext),
             ),
           ),
         ],
@@ -190,68 +228,38 @@ class OnboardingTitle extends StatelessWidget {
   }
 }
 
+/// The one ink pill per screen.
 class NytoPrimaryButton extends StatelessWidget {
   const NytoPrimaryButton({
     super.key,
     required this.label,
     required this.onPressed,
     this.enabled = true,
+    this.loading = false,
+    this.icon,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final bool enabled;
 
+  /// Spinner in place of the label; taps are blocked.
+  final bool loading;
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
     final active = enabled && onPressed != null;
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 220),
-      opacity: active ? 1 : 0.45,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: active
-              ? () {
-                  HapticFeedback.lightImpact();
-                  onPressed?.call();
-                }
-              : null,
-          borderRadius: BorderRadius.circular(28),
-          child: Ink(
-            height: 56,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              color: active ? NytoColors.primaryCta : NytoColors.surfaceSoft,
-              border: active ? null : Border.all(color: NytoColors.border),
-              boxShadow: active
-                  ? [
-                      BoxShadow(
-                        color: NytoColors.primaryCta.withValues(alpha: 0.16),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: Center(
-              child: Text(
-                label,
-                style: GoogleFonts.dmSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.2,
-                  color: active ? NytoColors.onPrimaryCta : NytoColors.muted,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return NytoButton(
+      label: label,
+      icon: icon,
+      loading: loading,
+      onPressed: active ? onPressed : null,
     );
   }
 }
 
+/// Quiet secondary action under the primary pill ("Maybe later").
 class NytoGhostButton extends StatelessWidget {
   const NytoGhostButton({
     super.key,
@@ -264,125 +272,62 @@ class NytoGhostButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
-      onPressed: onPressed,
-      child: Text(
-        label,
-        style: GoogleFonts.dmSans(
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-          color: NytoColors.cream.withValues(alpha: 0.55),
-          decoration: TextDecoration.underline,
-          decorationColor: NytoColors.cream.withValues(alpha: 0.35),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: NytoPressable(
+        onTap: onPressed,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: Text(
+              label,
+              style: NytoText.button.copyWith(
+                fontSize: 15,
+                color: NytoColors.subtext,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Premium NYTO page turn — parallax slide, soft scale, brand veil flash.
+/// Onboarding page turn — calm fade with a short rise (motion spec 7.7).
 Route<T> onboardingRoute<T>(Widget page) {
   return PageRouteBuilder<T>(
     pageBuilder: (_, __, ___) => page,
-    transitionDuration: const Duration(milliseconds: 720),
-    reverseTransitionDuration: const Duration(milliseconds: 560),
-    opaque: true,
-    barrierColor: NytoColors.brandInk,
+    transitionDuration: const Duration(milliseconds: 340),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
     transitionsBuilder: (context, animation, secondaryAnimation, child) {
-      return _NytoPageTransition(
-        animation: animation,
-        secondaryAnimation: secondaryAnimation,
-        child: child,
+      if (MediaQuery.disableAnimationsOf(context)) {
+        return FadeTransition(opacity: animation, child: child);
+      }
+      final enter = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      final leave = CurvedAnimation(
+        parent: secondaryAnimation,
+        curve: Curves.easeOutCubic,
+      );
+      return FadeTransition(
+        opacity: enter,
+        child: SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.03),
+            end: Offset.zero,
+          ).animate(enter),
+          child: FadeTransition(
+            opacity: Tween<double>(begin: 1, end: 0.6).animate(leave),
+            child: child,
+          ),
+        ),
       );
     },
   );
 }
-
-class _NytoPageTransition extends StatelessWidget {
-  const _NytoPageTransition({
-    required this.animation,
-    required this.secondaryAnimation,
-    required this.child,
-  });
-
-  final Animation<double> animation;
-  final Animation<double> secondaryAnimation;
-  final Widget child;
-
-  static const _enterCurve = Cubic(0.16, 1.0, 0.3, 1.0);
-  static const _exitCurve = Cubic(0.55, 0.0, 0.45, 1.0);
-
-  @override
-  Widget build(BuildContext context) {
-    final enter = CurvedAnimation(
-      parent: animation,
-      curve: _enterCurve,
-      reverseCurve: _exitCurve,
-    );
-    final cover = CurvedAnimation(
-      parent: secondaryAnimation,
-      curve: _exitCurve,
-    );
-
-    return AnimatedBuilder(
-      animation: Listenable.merge([enter, cover]),
-      builder: (context, _) {
-        final t = enter.value;
-        final c = cover.value;
-
-        // Enter from the right with lift; leave left + shrink when covered.
-        final dx = (1 - t) * 72.0 + c * -48.0;
-        final dy = (1 - t) * 18.0 + c * 8.0;
-        final scale = 0.90 + (0.10 * t) - (0.05 * c);
-        final opacity = (t * (1.0 - c * 0.65)).clamp(0.0, 1.0);
-
-        // Brand veil peaks in the middle of the turn.
-        final veil = (t < 1 && t > 0)
-            ? (math.sin(t * math.pi) * (1.0 - c * 0.5)).clamp(0.0, 1.0)
-            : (c > 0 && c < 1)
-                ? math.sin(c * math.pi) * 0.55
-                : 0.0;
-
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Opacity(
-              opacity: opacity,
-              child: Transform.translate(
-                offset: Offset(dx, dy),
-                child: Transform.scale(
-                  scale: scale,
-                  alignment: Alignment.center,
-                  child: child,
-                ),
-              ),
-            ),
-            if (veil > 0.02)
-              IgnorePointer(
-                child: Opacity(
-                  opacity: veil * 0.55,
-                  child: const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          Color(0x005B4BFF),
-                          Color(0x225B4BFF),
-                          Color(0x18EC4899),
-                          Color(0x005B4BFF),
-                        ],
-                        stops: [0.0, 0.35, 0.65, 1.0],
-                      ),
-                    ),
-                    child: SizedBox.expand(),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-

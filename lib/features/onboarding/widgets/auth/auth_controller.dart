@@ -68,8 +68,28 @@ class AuthController extends ChangeNotifier {
   String _code = '';
   String get code => _code;
 
+  /// The server allows this many wrong tries per code.
+  static const maxCodeAttempts = 5;
+
+  AuthChannel _channel = AuthChannel.phone;
+
+  /// Whether the code goes to a phone (SMS) or an inbox.
+  AuthChannel get channel => _channel;
+
+  String _email = '';
+  String get email => _email;
+
+  /// Wrong codes entered against the live challenge.
+  int _failedAttempts = 0;
+  int get failedAttempts => _failedAttempts;
+  int get attemptsLeft =>
+      (maxCodeAttempts - _failedAttempts).clamp(0, maxCodeAttempts);
+
   /// E.164 number the live OTP challenge was issued for.
   String? _challengePhone;
+
+  /// Email address the live OTP challenge was issued for.
+  String? _challengeEmail;
 
   AuthUser? _user;
   AuthUser? get user => _user;
@@ -84,6 +104,21 @@ class AuthController extends ChangeNotifier {
   PhoneInput get phoneInput => PhoneNumbers.validate(_phoneRaw, _country);
 
   bool get canSubmitPhone => phoneInput.isValid && _state.canInteract;
+
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
+
+  bool get isEmailValid => _emailPattern.hasMatch(_email);
+
+  bool get canSubmitEmail => isEmailValid && _state.canInteract;
+
+  /// Send is allowed for whichever channel is active.
+  bool get canSubmitContact =>
+      _channel == AuthChannel.email ? canSubmitEmail : canSubmitPhone;
+
+  /// Where the live code was sent, for the OTP screen.
+  String get destinationLabel => _channel == AuthChannel.email
+      ? (_challengeEmail ?? _email)
+      : '${_country.dial} $_phoneRaw';
 
   bool get isCodeComplete => _code.length == 6;
 
@@ -136,6 +171,8 @@ class AuthController extends ChangeNotifier {
         unawaited(_cancelSmsListener());
         _code = '';
         _challengePhone = null;
+        _challengeEmail = null;
+        _failedAttempts = 0;
         _stopCountdown();
         _emit(
           _state.copyWith(
@@ -169,8 +206,29 @@ class AuthController extends ChangeNotifier {
     _stopCountdown();
     _code = '';
     _challengePhone = null;
+    _challengeEmail = null;
+    _failedAttempts = 0;
     _user = null;
     _emit(AuthFlowState.initial);
+  }
+
+  /// Switch between phone and email on the choice screen.
+  void useChannel(AuthChannel channel) {
+    if (channel == _channel) return;
+    if (!_state.canInteract) return;
+    if (_state.stage != AuthStage.choice &&
+        _state.stage != AuthStage.phoneInput) {
+      return;
+    }
+    _channel = channel;
+    _emit(_state.copyWith(clearError: true));
+  }
+
+  void setEmail(String raw) {
+    final next = raw.replaceAll(RegExp(r'\s'), '');
+    if (next == _email && _state.error == null) return;
+    _email = next;
+    _emit(_state.copyWith(clearError: true));
   }
 
   void setCountry(CountryDial country) {
@@ -248,6 +306,7 @@ class AuthController extends ChangeNotifier {
 
   Future<void> _deliverCode({required bool isResend}) async {
     if (!_state.canInteract) return;
+    if (_channel == AuthChannel.email) return _deliverEmailCode(isResend);
 
     final input = phoneInput;
     // The button is already disabled, but never trust the UI alone.
@@ -276,6 +335,8 @@ class AuthController extends ChangeNotifier {
       if (!_isCurrent(generation)) return;
 
       _challengePhone = e164;
+      _challengeEmail = null;
+      _failedAttempts = 0;
       if (!isResend) _code = '';
 
       _emit(
@@ -299,6 +360,46 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  Future<void> _deliverEmailCode(bool isResend) async {
+    if (!isEmailValid) {
+      _emit(_state.copyWith(error: 'Enter a valid email address.'));
+      return;
+    }
+
+    final generation = _begin();
+    final address = _email;
+    _emit(
+      _state.copyWith(
+        busy: isResend ? AuthBusy.resendingCode : AuthBusy.sendingCode,
+        clearError: true,
+      ),
+    );
+
+    try {
+      final challenge = await _repo.requestEmailCode(address);
+      if (!_isCurrent(generation)) return;
+
+      _challengeEmail = address;
+      _challengePhone = null;
+      _failedAttempts = 0;
+      if (!isResend) _code = '';
+
+      _emit(
+        _state.copyWith(
+          stage: AuthStage.otpVerify,
+          busy: AuthBusy.none,
+          clearError: true,
+          maskedDestination: challenge.maskedDestination,
+          resendAvailableAt: DateTime.now().add(challenge.resendAfter),
+          autofillActive: false,
+        ),
+      );
+      _startCountdown();
+    } catch (error) {
+      _fail(generation, error);
+    }
+  }
+
   /// Applies an OS-retrieved code once OTP entry is actually on screen. The
   /// listener starts earlier than this so no message is missed.
   Future<void> _applyRetrievedCode(
@@ -318,7 +419,9 @@ class AuthController extends ChangeNotifier {
     if (!isCodeComplete) return;
 
     final e164 = _challengePhone;
-    if (e164 == null) {
+    final emailAddress = _challengeEmail;
+    final viaEmail = _channel == AuthChannel.email;
+    if ((viaEmail && emailAddress == null) || (!viaEmail && e164 == null)) {
       _emit(_state.copyWith(error: 'Request a new code to continue.'));
       return;
     }
@@ -328,7 +431,9 @@ class AuthController extends ChangeNotifier {
     _emit(_state.copyWith(busy: AuthBusy.verifyingCode, clearError: true));
 
     try {
-      final user = await _repo.verifyPhoneCode(e164: e164, code: submitted);
+      final user = viaEmail
+          ? await _repo.verifyEmailCode(email: emailAddress!, code: submitted)
+          : await _repo.verifyPhoneCode(e164: e164!, code: submitted);
       if (!_isCurrent(generation)) return;
 
       unawaited(_cancelSmsListener());
@@ -345,6 +450,12 @@ class AuthController extends ChangeNotifier {
       if (!_isCurrent(generation)) return;
       // Clear a rejected code so the field is ready for another try.
       _code = '';
+      final kind = describeAuthError(error).kind;
+      if (kind == AuthFailureKind.invalidCode) {
+        _failedAttempts++;
+      } else if (kind == AuthFailureKind.tooManyAttempts) {
+        _failedAttempts = maxCodeAttempts;
+      }
       _fail(generation, error);
     }
   }

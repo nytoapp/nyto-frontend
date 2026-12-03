@@ -3,6 +3,9 @@ enum AuthStage { choice, phoneInput, otpVerify, confirm }
 
 enum AuthProviderKind { phone, google, apple, facebook }
 
+/// Where a one-time code is sent.
+enum AuthChannel { phone, email }
+
 /// Work the *app* is doing. Exactly one at a time, so no two loaders can
 /// contradict each other.
 ///

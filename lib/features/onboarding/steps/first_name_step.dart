@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/profile/profile_name.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
@@ -17,6 +16,7 @@ class FirstNameStep extends StatefulWidget {
 
   final OnboardingData data;
   final VoidCallback onContinue;
+
   /// False at the post-auth root — Back must not invent an auth history.
   final bool allowBack;
 
@@ -33,7 +33,8 @@ class _FirstNameStepState extends State<FirstNameStep> {
   @override
   void initState() {
     super.initState();
-    _name = TextEditingController(text: widget.data.firstName);
+    final initial = ProfileName.real(widget.data.firstName) ?? '';
+    _name = TextEditingController(text: initial);
   }
 
   @override
@@ -43,7 +44,9 @@ class _FirstNameStepState extends State<FirstNameStep> {
     super.dispose();
   }
 
-  bool get _ok => _name.text.trim().length >= 2 && !_saving;
+  bool get _valid => _name.text.trim().length >= 2;
+
+  bool get _ok => _valid && !_saving;
 
   Future<void> _go() async {
     if (!_ok) return;
@@ -59,11 +62,12 @@ class _FirstNameStepState extends State<FirstNameStep> {
       widget.data.firstName = saved;
       if (!mounted) return;
       widget.onContinue();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = 'Could not save your name. Try again.';
-      });
+      final message = error is ApiException && error.message.trim().isNotEmpty
+          ? error.message.trim()
+          : 'We couldn’t save your name. Check your connection and try again.';
+      setState(() => _error = message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -89,108 +93,125 @@ class _FirstNameStepState extends State<FirstNameStep> {
       showBack: widget.allowBack,
       resizeForKeyboard: true,
       footer: NytoPrimaryButton(
-        label: _saving ? 'Saving…' : 'Continue',
-        enabled: _ok,
+        label: 'Continue',
+        loading: _saving,
+        enabled: _valid,
         onPressed: _ok ? _go : null,
       ),
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: NytoSpace.md),
         children: [
           const OnboardingTitle(
-            'What should we call you?',
-            subtitle: 'Just your first name — how it shows on your table card.',
+            'What’s your first name?',
+            subtitle: 'It’s how you’ll appear to the people at your table.',
           ),
-          const SizedBox(height: 24),
-          // Crisp elevated input card
-          NytoGlass.panel(
-            borderRadius: 20,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+          const SizedBox(height: NytoSpace.xl),
+          NytoReveal(
+            index: 2,
             child: TextField(
               controller: _name,
               focusNode: _focus,
               autofocus: true,
+              enabled: !_saving,
               textCapitalization: TextCapitalization.words,
               textInputAction: TextInputAction.done,
+              autofillHints: const [AutofillHints.givenName],
               inputFormatters: [
                 LengthLimitingTextInputFormatter(32),
                 FilteringTextInputFormatter.allow(
                   RegExp(r"[A-Za-zÀ-ÖØ-öø-ÿ' -]"),
                 ),
               ],
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _go(),
-              style: GoogleFonts.dmSans(
-                color: NytoColors.headline,
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: NytoText.title3.copyWith(fontSize: 22),
               cursorColor: NytoColors.cta,
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                labelText: 'First name',
-                labelStyle: GoogleFonts.dmSans(
-                  color: NytoColors.muted,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                ),
-                hintText: 'e.g. Aarav, Priya, Sai',
-                hintStyle: GoogleFonts.dmSans(
-                  color: NytoColors.muted.withValues(alpha: 0.6),
-                  fontSize: 18,
+              decoration: const InputDecoration(
+                hintText: 'First name',
+                contentPadding: EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 18,
                 ),
               ),
             ),
           ),
           const SizedBox(height: 10),
-          Text(
-            _error ?? 'At least 2 letters. You can change this anytime.',
-            style: GoogleFonts.dmSans(
-              fontSize: 12.5,
-              color: _error != null ? NytoColors.danger : NytoColors.muted,
+          if (_error != null)
+            NytoErrorBanner(
+              title: 'Name not saved',
+              message: _error!,
+              onRetry: _ok ? _go : null,
+            )
+          else
+            Text(
+              preview.isNotEmpty && !_valid
+                  ? 'At least 2 letters.'
+                  : 'You can change this later in your profile.',
+              style: NytoText.caption,
             ),
-          ),
-          const SizedBox(height: 18),
-          // Subtle, breathable live greeting (never overflows with keyboard)
+          const SizedBox(height: NytoSpace.lg),
           AnimatedSwitcher(
             duration: const Duration(milliseconds: 220),
-            child: preview.length >= 2
-                ? Container(
-                    key: const ValueKey('greeting'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: NytoColors.ctaTint,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.waving_hand_rounded,
-                          size: 18,
-                          color: NytoColors.cta,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Nice to meet you, $preview.',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.dmSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color: NytoColors.headline,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
+            switchInCurve: Curves.easeOutCubic,
+            child: _valid
+                ? _TableCardPreview(key: const ValueKey('card'), name: preview)
                 : const SizedBox.shrink(key: ValueKey('empty')),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// How the name reads on a seat card — shows why we ask.
+class _TableCardPreview extends StatelessWidget {
+  const _TableCardPreview({super.key, required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.characters.first.toUpperCase();
+    return Semantics(
+      label: 'Preview: $name at the table',
+      excludeSemantics: true,
+      child: NytoCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                color: NytoColors.ctaTint,
+                shape: BoxShape.circle,
+              ),
+              child: Text(
+                initial,
+                style: NytoText.title3.copyWith(color: NytoColors.ctaDeep),
+              ),
+            ),
+            const SizedBox(width: NytoSpace.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: NytoText.bodyStrong,
+                  ),
+                  const SizedBox(height: 2),
+                  Text('Seat 3 · Dinner for six', style: NytoText.caption),
+                ],
+              ),
+            ),
+            const NytoTag('Preview', tone: NytoTagTone.outline, dense: true),
+          ],
+        ),
       ),
     );
   }

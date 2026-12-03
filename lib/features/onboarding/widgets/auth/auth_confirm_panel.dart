@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_header.dart';
-import 'package:nyto_app/features/onboarding/widgets/auth/auth_tokens.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/facebook_logo_mark.dart';
+import 'package:nyto_app/features/onboarding/widgets/google_g_logo.dart';
 
 /// Shown after a social provider signed the user in, so they can confirm which
 /// account NYTO will use before continuing.
@@ -20,93 +20,123 @@ class AuthConfirmPanel extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onSwitch;
 
+  Widget _providerMark() => switch (provider) {
+        'Apple' => const AppleLogoMark(size: 14, color: Colors.white),
+        'Facebook' => const FacebookLogoMark(size: 16),
+        _ => const GoogleGLogo(size: 14),
+      };
+
   @override
   Widget build(BuildContext context) {
-    final isApple = provider == 'Apple';
+    final initial = label.trim().isNotEmpty ? label.trim()[0].toUpperCase() : '?';
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const AuthEditorialHeader(
-          eyebrow: 'Confirmed',
-          title: 'You’re almost in',
-          subtitle: 'We’ll use this account for your NYTO seat.',
-        ),
-        const SizedBox(height: AuthTokens.space32),
-        Container(
-          padding: const EdgeInsets.all(AuthTokens.space20),
-          decoration: BoxDecoration(
-            color: AuthTokens.surfaceElevated.withValues(alpha: 0.88),
-            borderRadius: BorderRadius.circular(AuthTokens.radiusXl),
-            border: Border.all(color: AuthTokens.surfaceBorder),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: NytoSpace.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AuthEditorialHeader(
+            eyebrow: 'Signed in',
+            title: 'Is this you?',
+            subtitle: 'We’ll use this account for your NYTO seat.',
           ),
-          child: Row(
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isApple
-                      ? Colors.white
-                      : NytoColors.cta.withValues(alpha: 0.18),
-                  border: Border.all(
-                    color: isApple
-                        ? Colors.white.withValues(alpha: 0.2)
-                        : NytoColors.cta.withValues(alpha: 0.35),
-                  ),
-                ),
-                child: isApple
-                    ? const AppleLogoMark(size: 26, color: Colors.black)
-                    : Text(
-                        label.isNotEmpty ? label[0].toUpperCase() : '?',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                          color: NytoColors.cream,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: AuthTokens.space16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          const SizedBox(height: NytoSpace.xl),
+          NytoReveal(
+            index: 2,
+            child: Semantics(
+              label: '$provider account, $label',
+              excludeSemantics: true,
+              child: NytoCard(
+                padding: const EdgeInsets.all(NytoSpace.md),
+                child: Row(
                   children: [
-                    Text(
-                      provider,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12,
-                        color: NytoColors.cream.withValues(alpha: 0.45),
+                    Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: NytoColors.ctaTint,
+                          ),
+                          child: Text(
+                            initial,
+                            style: NytoText.title2.copyWith(
+                              color: NytoColors.ctaDeep,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: provider == 'Apple'
+                                  ? Colors.black
+                                  : NytoColors.surfaceElevated,
+                              border: Border.all(
+                                color: NytoColors.surfaceElevated,
+                                width: 2,
+                              ),
+                            ),
+                            child: _providerMark(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(width: NytoSpace.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            label.isEmpty ? '$provider account' : label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: NytoText.bodyStrong,
+                          ),
+                          const SizedBox(height: 2),
+                          Text('via $provider', style: NytoText.footnote),
+                        ],
                       ),
                     ),
-                    Text(
-                      label,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: NytoColors.cream,
-                      ),
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      color: NytoColors.cta,
+                      size: 22,
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AuthTokens.space16),
-        TextButton(
-          onPressed: onSwitch,
-          child: Text(
-            'Switch $provider account',
-            style: GoogleFonts.dmSans(
-              color: NytoColors.ctaSoft,
-              fontWeight: FontWeight.w600,
             ),
           ),
-        ),
-        AuthBackLink(label: 'Other sign-in options', onTap: onBack),
-      ],
+          const SizedBox(height: NytoSpace.md),
+          Row(
+            children: [
+              NytoButton.text(
+                label: provider == 'Google'
+                    ? 'Use another Google account'
+                    : 'Use another account',
+                onPressed: onSwitch,
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              NytoButton.text(
+                label: 'Other ways to sign in',
+                onPressed: onBack,
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

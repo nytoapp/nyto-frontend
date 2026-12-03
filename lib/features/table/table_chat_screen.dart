@@ -1,49 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/chat_api.dart';
+import 'package:nyto_app/core/api/nyto_api.dart';
+import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/realtime/chat_socket.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/features/chat/chat_ui.dart';
 import 'package:nyto_app/features/chat/direct_chat_screen.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
 
 class _Member {
   const _Member({
     required this.id,
-    required this.initial,
     required this.name,
-    required this.color,
     this.isYou = false,
   });
 
   final String id;
-  final String initial;
   final String name;
-  final Color color;
   final bool isYou;
 }
 
-class _ChatMessage {
-  _ChatMessage({
-    required this.id,
-    required this.senderId,
-    required this.senderName,
-    required this.text,
-    required this.createdAt,
-    this.isYou = false,
-    this.isSystem = false,
-  });
-
-  final String id;
-  final String senderId;
-  final String senderName;
-  final String text;
-  final DateTime createdAt;
-  final bool isYou;
-  final bool isSystem;
-}
-
-/// Real table group chat — HTTP history + Socket.IO live updates.
+/// Table group chat — HTTP history (paged) + Socket.IO live updates,
+/// optimistic sends with client ids, icebreakers from the table.
 class TableChatScreen extends StatefulWidget {
   const TableChatScreen({
     super.key,
@@ -63,44 +43,57 @@ class TableChatScreen extends StatefulWidget {
 }
 
 class _TableChatScreenState extends State<TableChatScreen> {
-  static const _palette = [
-    NytoColors.gold,
-    Color(0xFF3D5C48),
-    Color(0xFF5C4638),
-    Color(0xFF8A7358),
-    Color(0xFF2F4F3E),
-    NytoColors.cta,
-  ];
-
   final _controller = TextEditingController();
-  final _scrollController = ScrollController();
-  final _messages = <_ChatMessage>[];
-  final _seenIds = <String>{};
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
+  final _thread = ChatThread();
 
   List<_Member> _members = [];
+  List<String> _icebreakers = [];
   int _capacity = 6;
   bool _loading = true;
-  bool _sending = false;
   bool _canSend = true;
+  bool _showPrompts = false;
   String _chatState = 'ACTIVE';
   DateTime? _eventEndsAt;
+  DateTime? _chatClosesAt;
   String? _error;
   String? _myUserId;
-  io.Socket? _socket;
+  String? _nextCursor;
+  bool _loadingOlder = false;
+  ChatLiveLink? _link;
 
   @override
   void initState() {
     super.initState();
     _bootstrap();
+    _loadIcebreakers();
   }
 
   @override
   void dispose() {
-    ChatSocket.leaveTable(widget.tableId);
-    _socket?.off('message.created');
+    _markSeen();
+    _link?.dispose();
     _controller.dispose();
-    _scrollController.dispose();
+    _focus.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  // ── Data ─────────────────────────────────────────────────────────────────
+
+  ChatLine _line(Map<String, dynamic> json, {bool live = false}) =>
+      ChatLine.fromJson(
+        json,
+        isMine: (id) => _myUserId != null && id == _myUserId,
+        live: live,
+      );
+
+  Iterable<ChatLine> _parse(Object? rows) sync* {
+    if (rows is! List) return;
+    for (final row in rows) {
+      if (row is Map) yield _line(row.cast<String, dynamic>());
+    }
   }
 
   Future<void> _bootstrap() async {
@@ -109,212 +102,246 @@ class _TableChatScreenState extends State<TableChatScreen> {
       _error = null;
     });
     try {
-      final meta = await chatApi.tableConversation(widget.tableId);
-      final conversation = meta['conversation'] as Map<String, dynamic>?;
+      final results = await Future.wait([
+        chatApi.tableConversation(widget.tableId),
+        chatApi.messages(widget.tableId),
+      ]);
+      final conversation = results[0]['conversation'] as Map<String, dynamic>?;
       final chat = conversation?['chat'] as Map?;
-      final membersRaw = conversation?['members'];
       final members = <_Member>[];
-      if (membersRaw is List) {
-        for (var i = 0; i < membersRaw.length; i++) {
-          final m = membersRaw[i] as Map;
+      final raw = conversation?['members'];
+      if (raw is List) {
+        for (var i = 0; i < raw.length; i++) {
+          final m = raw[i];
+          if (m is! Map) continue;
           final isYou = m['isYou'] == true;
-          if (isYou) _myUserId = m['id'] as String?;
+          final id = m['id'] as String? ?? '$i';
+          if (isYou) _myUserId = id;
           members.add(
             _Member(
-              id: m['id'] as String? ?? '$i',
-              initial: m['initial'] as String? ?? '?',
-              name: isYou ? 'You' : (m['firstName'] as String? ?? 'Guest'),
-              color: _palette[i % _palette.length],
+              id: id,
+              name: (m['firstName'] as String?)?.trim().isNotEmpty == true
+                  ? (m['firstName'] as String).trim()
+                  : 'Guest',
               isYou: isYou,
             ),
           );
         }
       }
+      // "You" first, then everyone in the order they joined.
+      members.sort((a, b) => a.isYou == b.isYou ? 0 : (a.isYou ? -1 : 1));
 
-      final hist = await chatApi.messages(widget.tableId);
-      final rows = hist['messages'];
-      final msgs = <_ChatMessage>[];
-      if (rows is List) {
-        for (final row in rows) {
-          if (row is! Map) continue;
-          final msg = _fromApi(row.cast<String, dynamic>());
-          if (_seenIds.add(msg.id)) msgs.add(msg);
-        }
-      }
-
+      final history = results[1];
       if (!mounted) return;
       setState(() {
         _members = members;
         _capacity = conversation?['capacity'] as int? ?? 6;
-        _messages
-          ..clear()
-          ..addAll(msgs);
-        if (_messages.isEmpty) {
-          _messages.add(
-            _ChatMessage(
-              id: 'system-empty',
-              senderId: 'system',
-              senderName: 'System',
-              text: "You're here — say hi. Others appear as they book.",
-              createdAt: DateTime.now(),
-              isSystem: true,
-            ),
-          );
-        }
         _canSend = chat?['canSend'] == true;
         _chatState = chat?['state'] as String? ?? 'ACTIVE';
-        _eventEndsAt = DateTime.tryParse(chat?['eventEndsAt'] as String? ?? '')
-            ?.toLocal();
+        _eventEndsAt = ChatTime.parse(chat?['eventEndsAt']);
+        _chatClosesAt = ChatTime.parse(chat?['chatClosesAt']);
+        _thread.replaceAll(_parse(history['messages']));
+        _nextCursor = history['nextCursor'] as String?;
         _loading = false;
       });
-      _scrollToBottom();
-      await _connectSocket();
+      _markSeen();
+      if (_link == null) _connect();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.message;
         _loading = false;
       });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _error = 'The chat took too long to load. Check your connection.';
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not open chat. Is the server running?';
+        _error = 'Couldn’t open this chat. Check your connection and try '
+            'again.';
         _loading = false;
       });
     }
   }
 
-  Future<void> _connectSocket() async {
+  /// Icebreakers live on the public table record. Optional: the chat works
+  /// without them.
+  Future<void> _loadIcebreakers() async {
     try {
-      final socket = await ChatSocket.connect();
-      _socket = socket;
-      ChatSocket.joinTable(widget.tableId);
-      socket.off('message.created');
-      socket.on('message.created', (data) {
-        if (data is! Map) return;
-        final payload = data['payload'];
-        if (payload is! Map) return;
-        final message = payload['message'];
-        if (message is! Map) return;
+      final json = await tablesApi.getById(widget.tableId);
+      final table = json['table'];
+      final list = table is Map ? table['icebreakers'] : null;
+      if (list is! List || !mounted) return;
+      setState(() {
+        _icebreakers = list
+            .whereType<String>()
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+      });
+    } catch (_) {}
+  }
+
+  void _connect() {
+    final link = ChatLiveLink(
+      join: () => ChatSocket.joinTable(widget.tableId),
+      leave: () => ChatSocket.leaveTable(widget.tableId),
+      onMessage: (message, payload) {
         if (message['tableId'] != widget.tableId) return;
-        _ingest(message.cast<String, dynamic>());
+        _merge(_line(message, live: true));
+      },
+      onResync: _resync,
+    );
+    _link = link;
+    link.start();
+    setState(() {});
+  }
+
+  /// After a dropped connection: pull the latest page and merge what we
+  /// missed.
+  Future<void> _resync() async {
+    try {
+      final hist = await chatApi.messages(widget.tableId);
+      if (!mounted) return;
+      var changed = false;
+      for (final l in _parse(hist['messages'])) {
+        changed = _thread.upsert(l) || changed;
+      }
+      if (changed) setState(() {});
+      _markSeen();
+    } catch (_) {}
+  }
+
+  Future<void> _loadOlder() async {
+    final cursor = _nextCursor;
+    if (cursor == null || _loadingOlder || _loading) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final hist = await chatApi.messages(widget.tableId, cursor: cursor);
+      if (!mounted) return;
+      setState(() {
+        _thread.prepend(_parse(hist['messages']));
+        _nextCursor = hist['nextCursor'] as String?;
       });
     } catch (_) {
-      // History still works over HTTP if socket fails.
+      // Leave the cursor so scrolling up retries.
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
     }
   }
 
-  _ChatMessage _fromApi(Map<String, dynamic> json) {
-    final sender = json['sender'];
-    final senderMap = sender is Map ? sender.cast<String, dynamic>() : null;
-    final senderId = senderMap?['id'] as String? ?? '';
-    final name = senderMap?['firstName'] as String? ?? 'Guest';
-    final isYou = senderId.isNotEmpty && senderId == _myUserId;
-    final created = DateTime.tryParse(json['createdAt'] as String? ?? '') ??
-        DateTime.now();
-    return _ChatMessage(
-      id: json['id'] as String? ?? created.microsecondsSinceEpoch.toString(),
-      senderId: senderId,
-      senderName: isYou ? 'You' : name,
-      text: json['body'] as String? ?? '',
-      createdAt: created.toLocal(),
-      isYou: isYou,
-    );
-  }
-
-  void _ingest(Map<String, dynamic> json) {
-    final msg = _fromApi(json);
-    if (!_seenIds.add(msg.id)) return;
+  void _merge(ChatLine line) {
     if (!mounted) return;
+    if (_thread.upsert(line)) {
+      setState(() {});
+      _markSeen();
+    }
+  }
+
+  void _markSeen() =>
+      ChatReadMarks.markSeen('table', widget.tableId, _thread.lastServerAt);
+
+  // ── Sending ──────────────────────────────────────────────────────────────
+
+  Future<void> _send([ChatLine? retry]) async {
+    if (!_canSend) return;
+    final text = retry?.text ?? _controller.text.trim();
+    if (text.isEmpty) return;
+    final cid = retry?.clientId ?? newClientMessageId('c');
+
     setState(() {
-      _messages.removeWhere((m) => m.isSystem && m.id == 'system-empty');
-      _messages.add(msg);
+      if (retry == null) {
+        _controller.clear();
+        _showPrompts = false;
+        final now = DateTime.now();
+        _thread.addPending(
+          ChatLine(
+            id: cid,
+            clientId: cid,
+            senderId: _myUserId ?? 'me',
+            senderName: 'You',
+            text: text,
+            createdAt: now,
+            isYou: true,
+            state: ChatSendState.sending,
+            arrivedAt: now,
+          ),
+        );
+      } else {
+        _thread.setState(cid, ChatSendState.sending);
+      }
     });
-    _scrollToBottom();
-  }
+    _toLatest();
 
-  String _timeLabel(DateTime dt) {
-    final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final m = dt.minute.toString().padLeft(2, '0');
-    final ap = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:$m $ap';
-  }
-
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty || _sending || !_canSend) return;
-    setState(() => _sending = true);
-    final clientId =
-        'c_${DateTime.now().microsecondsSinceEpoch}_${text.hashCode}';
     try {
       final res = await chatApi.sendMessage(
         tableId: widget.tableId,
         body: text,
-        clientMessageId: clientId,
+        clientMessageId: cid,
       );
       final message = res['message'];
       if (message is Map) {
-        _ingest(message.cast<String, dynamic>());
+        _merge(_line(message.cast<String, dynamic>()));
+      } else if (mounted) {
+        setState(() => _thread.setState(cid, ChatSendState.failed));
       }
-      _controller.clear();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: NytoColors.surface,
-        ),
-      );
-      if (e.statusCode == 403) {
-        setState(() {
+      setState(() {
+        _thread.setState(cid, ChatSendState.failed);
+        if (e.statusCode == 403) {
           _canSend = false;
           _chatState = 'DISABLED';
-        });
-      }
+        }
+      });
+      showNytoToast(context, e.message, error: true);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Could not send. Try again.'),
-          backgroundColor: NytoColors.surface,
-        ),
+      setState(() => _thread.setState(cid, ChatSendState.failed));
+      showNytoToast(
+        context,
+        'Message not sent. Check your connection and tap it to retry.',
+        error: true,
       );
-    } finally {
-      if (mounted) setState(() => _sending = false);
     }
   }
 
-  void _scrollToBottom() {
+  void _toLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
+      if (!_scroll.hasClients || _scroll.offset < 1) return;
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
       );
     });
   }
 
-  Color _colorFor(String senderId) {
-    for (final m in _members) {
-      if (m.id == senderId) return m.color;
-    }
-    return NytoColors.surface;
+  void _usePrompt(String prompt) {
+    _controller.value = TextEditingValue(
+      text: prompt,
+      selection: TextSelection.collapsed(offset: prompt.length),
+    );
+    setState(() => _showPrompts = false);
+    _focus.requestFocus();
   }
 
-  bool get _meetupEnded {
+  // ── People ───────────────────────────────────────────────────────────────
+
+  bool get _nightOver {
     final ends = _eventEndsAt;
-    if (ends == null) return false;
-    return !DateTime.now().isBefore(ends);
+    return ends != null && !DateTime.now().isBefore(ends);
   }
 
   Future<void> _openDirect(_Member member) async {
-    if (!_meetupEnded) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Private chat opens after the night, if they accept'),
-          backgroundColor: NytoColors.surface,
-        ),
+    if (!_nightOver) {
+      showNytoToast(
+        context,
+        'Private chats open after the night, if they accept.',
       );
       return;
     }
@@ -336,415 +363,592 @@ class _TableChatScreenState extends State<TableChatScreen> {
         ),
       );
     } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
-      );
+      if (mounted) showNytoToast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showNytoToast(
+          context,
+          'Couldn’t open a private chat. Try again.',
+          error: true,
+        );
+      }
     }
   }
 
-  String _initialFor(String senderId, String name) {
-    for (final m in _members) {
-      if (m.id == senderId) return m.initial;
+  void _memberActions(_Member m) {
+    showChatActions(
+      context,
+      title: m.name,
+      subtitle: 'At your table · ${widget.venueName}',
+      leading: ChatAvatar(name: m.name, seed: m.id, size: 44),
+      actions: [
+        ChatSheetAction(
+          icon: Icons.chat_bubble_outline_rounded,
+          label: 'Message privately',
+          detail: _nightOver
+              ? 'Sends a request. You can chat once they accept.'
+              : 'Opens after the night, if they accept.',
+          onTap: () => _openDirect(m),
+        ),
+        ChatSheetAction(
+          icon: Icons.flag_outlined,
+          label: 'Report ${m.name}',
+          detail: 'Goes to the NYTO team, not to them.',
+          onTap: () => reportChatUser(
+            context,
+            userId: m.id,
+            name: m.name,
+            where: 'Table chat ${widget.tableId} · ${widget.venueName}',
+          ),
+        ),
+        ChatSheetAction(
+          icon: Icons.block_rounded,
+          label: 'Block ${m.name}',
+          destructive: true,
+          onTap: () => blockChatUser(context, userId: m.id, name: m.name),
+        ),
+      ],
+    );
+  }
+
+  void _showTable() {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => _TableSheet(
+        venue: widget.venueName,
+        when: _when,
+        members: _members,
+        capacity: _capacity,
+        nightOver: _nightOver,
+        onMember: (m) {
+          Navigator.pop(ctx);
+          _memberActions(m);
+        },
+      ),
+    );
+  }
+
+  // ── Build ────────────────────────────────────────────────────────────────
+
+  String get _when => [
+        if (widget.dayLabel.isNotEmpty) widget.dayLabel,
+        if (widget.timeLabel.isNotEmpty) widget.timeLabel,
+      ].join(' · ');
+
+  String _closesLabel(DateTime d) {
+    final now = DateTime.now();
+    final time = ChatTime.clock(d);
+    if (ChatTime.sameDay(d, now)) return time;
+    if (ChatTime.sameDay(d, now.add(const Duration(days: 1)))) {
+      return '$time tomorrow';
     }
-    return name.isEmpty ? '?' : name[0].toUpperCase();
+    return '$time on ${NytoFormat.dayDate(d)}';
+  }
+
+  String get _subtitle {
+    final parts = [
+      if (_when.isNotEmpty) _when,
+      if (!_loading && _error == null)
+        '${_members.length} of $_capacity seated',
+    ];
+    return parts.isEmpty ? 'Table chat' : parts.join(' · ');
   }
 
   @override
   Widget build(BuildContext context) {
+    final ready = !_loading && _error == null;
     return Scaffold(
-      backgroundColor: NytoColors.bg,
+      backgroundColor: NytoColors.ground,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            _buildHeader(),
-            if (!_loading && _error == null) _buildMemberStrip(),
-            Divider(
-              height: 1,
-              color: NytoColors.cream.withValues(alpha: 0.08),
-            ),
-            if (!_canSend)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: NytoColors.cta.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  'This table chat has ended. You can still message participants individually.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.35,
-                    color: NytoColors.ctaSoft,
+            ChatHeader(
+              title: widget.venueName,
+              subtitle: _subtitle,
+              avatar: ChatGroupAvatar(
+                label: widget.venueName,
+                size: 40,
+                muted: _chatState == 'DISABLED',
+              ),
+              link: _link?.state,
+              onTitleTap: ready ? _showTable : null,
+              actions: [
+                if (ready)
+                  NytoIconButton(
+                    icon: Icons.people_alt_outlined,
+                    tooltip: 'Your table',
+                    onPressed: _showTable,
                   ),
-                ),
-              ),
-            Expanded(child: _buildBody()),
-            if (_canSend) _buildComposer(),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              child: Text(
-                _chatState == 'DISABLED'
-                    ? 'Read-only · Table chat ended'
-                    : 'Private to this table',
-                style: GoogleFonts.dmSans(
-                  fontSize: 11,
-                  color: NytoColors.creamMuted,
-                ),
-              ),
+              ],
             ),
+            if (_link != null) ChatLinkBanner(link: _link!.state),
+            Expanded(child: _body()),
+            if (ready) _footer(),
+            if (!ready)
+              SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildBody() {
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: NytoColors.ctaSoft),
-      );
-    }
+  Widget _body() {
+    if (_loading) return const ChatThreadSkeleton();
     if (_error != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.dmSans(
-                  color: NytoColors.cream.withValues(alpha: 0.7),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: _bootstrap,
-                child: Text(
-                  'Retry',
-                  style: GoogleFonts.dmSans(
-                    fontWeight: FontWeight.w700,
-                    color: NytoColors.ctaSoft,
-                  ),
-                ),
-              ),
-            ],
+      return ListView(
+        padding: const EdgeInsets.all(NytoSpace.gutter),
+        children: [
+          NytoErrorBanner(
+            title: 'Couldn’t open your table chat',
+            message: _error!,
+            onRetry: _bootstrap,
           ),
-        ),
+        ],
       );
     }
-
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      itemCount: _messages.length,
-      itemBuilder: (_, i) => _buildMessage(i),
+    return ChatMessageList(
+      controller: _scroll,
+      lines: _thread.lines,
+      group: true,
+      onRetry: (l) => _send(l),
+      onSender: (l) {
+        for (final m in _members) {
+          if (m.id == l.senderId) return _memberActions(m);
+        }
+        _memberActions(_Member(id: l.senderId, name: l.senderName));
+      },
+      loadingOlder: _loadingOlder,
+      onNearTop: _nextCursor == null ? null : _loadOlder,
+      top: _nextCursor == null ? _intro() : null,
     );
   }
 
-  Widget _buildHeader() {
-    final when = [
-      if (widget.dayLabel.isNotEmpty) widget.dayLabel,
-      if (widget.timeLabel.isNotEmpty) widget.timeLabel,
-    ].join(' · ');
+  /// Sits above the first message: who's here, what this chat is, prompts.
+  Widget _intro() {
+    final helper = !_canSend
+        ? 'This chat has closed. You can still ask people from your table '
+            'for a private chat.'
+        : _nightOver
+            ? 'The night’s over. Tap someone to ask for a private chat.'
+            : 'Just for your table. Private chats open after the night, if '
+                'both of you want.';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: Icon(
-              Icons.arrow_back_ios_new,
-              size: 18,
-              color: NytoColors.cream.withValues(alpha: 0.85),
+      padding: const EdgeInsets.fromLTRB(4, NytoSpace.xs, 4, NytoSpace.md),
+      child: NytoCard(
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.md,
+          NytoSpace.lg,
+          NytoSpace.md,
+          NytoSpace.md,
+        ),
+        child: Column(
+          children: [
+            ChatGroupAvatar(
+              label: widget.venueName,
+              size: 60,
+              muted: !_canSend,
             ),
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  widget.venueName,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: NytoColors.cream,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  when.isEmpty ? 'Table group · Private' : when,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 12,
-                    color: NytoColors.creamMuted,
-                  ),
-                ),
-              ],
+            const SizedBox(height: NytoSpace.sm),
+            Text(
+              widget.venueName,
+              textAlign: TextAlign.center,
+              style: NytoText.title3,
             ),
-          ),
-        ],
+            if (_when.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(_when, style: NytoText.footnote),
+            ],
+            const SizedBox(height: NytoSpace.md),
+            _MemberStrip(
+              members: _members,
+              capacity: _capacity,
+              onMember: _memberActions,
+            ),
+            const SizedBox(height: NytoSpace.sm),
+            Text(helper, textAlign: TextAlign.center, style: NytoText.footnote),
+            if (_canSend && _icebreakers.isNotEmpty) ...[
+              const SizedBox(height: NytoSpace.lg),
+              const NytoDivider(),
+              const SizedBox(height: NytoSpace.md),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'CONVERSATION STARTERS',
+                  style: NytoText.eyebrow,
+                ),
+              ),
+              const SizedBox(height: NytoSpace.xs),
+              for (final p in _icebreakers.take(4))
+                Padding(
+                  padding: const EdgeInsets.only(top: NytoSpace.xs),
+                  child: _PromptTile(text: p, onTap: () => _usePrompt(p)),
+                ),
+            ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMemberStrip() {
-    if (_members.length <= 1) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-        child: Text(
-          'Waiting for your table · ${_members.length} of $_capacity seated',
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            color: NytoColors.cream.withValues(alpha: 0.5),
+  Widget _footer() {
+    if (!_canSend) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: NytoSpace.sm),
+          child: ChatNotice(
+            icon: Icons.lock_outline_rounded,
+            text: 'This table chat has closed. You can still message people '
+                'from your table privately.',
+            actionLabel: 'Your table',
+            onAction: _showTable,
           ),
         ),
       );
     }
+
+    final closes = _chatClosesAt;
+    final grace = _chatState == 'GRACE_PERIOD' && closes != null;
+    final hasPrompts = _icebreakers.isNotEmpty;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(
-          height: 78,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: _members.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 14),
-            itemBuilder: (_, index) {
-              final m = _members[index];
-              return GestureDetector(
-                onTap: m.isYou ? null : () => _openDirect(m),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: m.color.withValues(alpha: 0.35),
-                        shape: BoxShape.circle,
-                        border: m.isYou
-                            ? Border.all(color: NytoColors.ctaSoft, width: 1.5)
-                            : null,
-                      ),
-                      child: Text(
-                        m.initial,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: NytoColors.cream,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      m.name,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        color: m.isYou
-                            ? NytoColors.ctaSoft
-                            : NytoColors.creamMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
+        if (grace)
+          ChatNotice(
+            icon: Icons.schedule_rounded,
+            text: 'This chat stays open until ${_closesLabel(closes)}.',
           ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          alignment: Alignment.bottomCenter,
+          child: _showPrompts && hasPrompts
+              ? _PromptRail(prompts: _icebreakers, onPick: _usePrompt)
+              : const SizedBox(width: double.infinity),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-          child: Text(
-            _meetupEnded
-                ? 'Tap a person to request a private chat.'
-                : 'Private chat opens after the night, if they accept.',
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              color: NytoColors.cream.withValues(alpha: 0.45),
-            ),
-          ),
+        ChatComposer(
+          controller: _controller,
+          focusNode: _focus,
+          hint: 'Message your table',
+          onSend: _send,
+          leading: hasPrompts
+              ? Semantics(
+                  button: true,
+                  toggled: _showPrompts,
+                  label: 'Conversation starters',
+                  excludeSemantics: true,
+                  child: NytoPressable(
+                    onTap: () => setState(() => _showPrompts = !_showPrompts),
+                    child: SizedBox(
+                      width: 44,
+                      height: 46,
+                      child: Icon(
+                        Icons.lightbulb_outline_rounded,
+                        size: 21,
+                        color: _showPrompts
+                            ? NytoColors.cta
+                            : NytoColors.subtext,
+                      ),
+                    ),
+                  ),
+                )
+              : null,
         ),
       ],
     );
   }
+}
 
-  Widget _buildMessage(int index) {
-    final msg = _messages[index];
-    if (msg.isSystem) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 16),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: NytoColors.cta.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              msg.text,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                color: NytoColors.ctaSoft,
-              ),
-            ),
-          ),
-        ),
-      );
-    }
+// ═══════════════════════════════════════════════════════════════════════════
+// Pieces
+// ═══════════════════════════════════════════════════════════════════════════
 
-    final isYou = msg.isYou;
-    final showHeader = !isYou &&
-        (index == 0 ||
-            _messages[index - 1].isSystem ||
-            _messages[index - 1].senderId != msg.senderId);
+class _MemberStrip extends StatelessWidget {
+  const _MemberStrip({
+    required this.members,
+    required this.capacity,
+    required this.onMember,
+  });
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment:
-            isYou ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          if (showHeader)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _colorFor(msg.senderId).withValues(alpha: 0.35),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      _initialFor(msg.senderId, msg.senderName),
-                      style: GoogleFonts.dmSans(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        color: NytoColors.cream,
+  final List<_Member> members;
+  final int capacity;
+  final void Function(_Member) onMember;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = (capacity - members.length).clamp(0, 12);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: NytoSpace.xs,
+      runSpacing: NytoSpace.sm,
+      children: [
+        for (final m in members)
+          Semantics(
+            button: !m.isYou,
+            label: m.isYou ? 'You' : '${m.name}. Options',
+            excludeSemantics: true,
+            child: NytoPressable(
+              onTap: m.isYou ? null : () => onMember(m),
+              child: SizedBox(
+                width: 56,
+                child: Column(
+                  children: [
+                    ChatAvatar(name: m.name, seed: m.id, size: 44),
+                    const SizedBox(height: 4),
+                    Text(
+                      m.isYou ? 'You' : m.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: NytoText.caption.copyWith(
+                        color: m.isYou ? NytoColors.cta : NytoColors.subtext,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    msg.senderName,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: NytoColors.creamMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Container(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              gradient: isYou
-                  ? const LinearGradient(
-                      colors: [NytoColors.ctaDeep, NytoColors.cta],
-                    )
-                  : null,
-              color: isYou ? null : NytoColors.surface,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              msg.text,
-              style: GoogleFonts.dmSans(
-                fontSize: 14,
-                height: 1.4,
-                color: NytoColors.cream,
+                  ],
+                ),
               ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            _timeLabel(msg.createdAt),
-            style: GoogleFonts.dmSans(
-              fontSize: 11,
-              color: NytoColors.creamMuted,
+        for (var i = 0; i < open; i++)
+          SizedBox(
+            width: 56,
+            child: Column(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: NytoColors.borderStrong),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text('Open', style: NytoText.caption),
+              ],
             ),
           ),
-        ],
+      ],
+    );
+  }
+}
+
+class _PromptTile extends StatelessWidget {
+  const _PromptTile({required this.text, required this.onTap});
+
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Use prompt: $text',
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        scale: 0.985,
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
+          decoration: BoxDecoration(
+            color: NytoColors.ground,
+            borderRadius: BorderRadius.circular(NytoRadius.input),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  text,
+                  style: NytoText.callout.copyWith(color: NytoColors.headline),
+                ),
+              ),
+              const SizedBox(width: NytoSpace.xs),
+              const Icon(
+                Icons.north_west_rounded,
+                size: 16,
+                color: NytoColors.cta,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
+}
 
-  Widget _buildComposer() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              enabled: !_sending,
-              style: GoogleFonts.dmSans(
-                fontSize: 15,
-                color: NytoColors.cream,
-              ),
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: 'Message your table…',
-                hintStyle: GoogleFonts.dmSans(
-                  color: NytoColors.creamMuted,
+class _PromptRail extends StatelessWidget {
+  const _PromptRail({required this.prompts, required this.onPick});
+
+  final List<String> prompts;
+  final ValueChanged<String> onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 60,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.sm,
+          NytoSpace.xs,
+          NytoSpace.sm,
+          0,
+        ),
+        itemCount: prompts.length,
+        separatorBuilder: (_, __) => const SizedBox(width: NytoSpace.xs),
+        itemBuilder: (_, i) {
+          final p = prompts[i];
+          return Semantics(
+            button: true,
+            label: 'Use prompt: $p',
+            excludeSemantics: true,
+            child: NytoPressable(
+              onTap: () => onPick(p),
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 260),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: NytoColors.surfaceElevated,
+                  borderRadius: BorderRadius.circular(NytoRadius.pill),
+                  border: Border.all(color: NytoColors.border),
                 ),
-                filled: true,
-                fillColor: NytoColors.surface,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+                child: Text(
+                  p,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: NytoText.label.copyWith(height: 1.25),
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Material(
-            color: NytoColors.cta,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _sending ? null : _send,
-              child: SizedBox(
-                width: 46,
-                height: 46,
-                child: _sending
-                    ? const Padding(
-                        padding: EdgeInsets.all(12),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: NytoColors.cream,
-                        ),
-                      )
-                    : const Icon(
-                        Icons.send_rounded,
-                        size: 20,
-                        color: NytoColors.cream,
-                      ),
               ),
             ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TableSheet extends StatelessWidget {
+  const _TableSheet({
+    required this.venue,
+    required this.when,
+    required this.members,
+    required this.capacity,
+    required this.nightOver,
+    required this.onMember,
+  });
+
+  final String venue;
+  final String when;
+  final List<_Member> members;
+  final int capacity;
+  final bool nightOver;
+  final ValueChanged<_Member> onMember;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.75,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(
+            NytoSpace.gutter,
+            0,
+            NytoSpace.gutter,
+            NytoSpace.md,
           ),
-        ],
+          children: [
+            Text('Your table', style: NytoText.title3),
+            const SizedBox(height: 2),
+            Text(
+              [venue, if (when.isNotEmpty) when].join(' · '),
+              style: NytoText.footnote,
+            ),
+            const SizedBox(height: NytoSpace.sm),
+            Row(
+              children: [
+                NytoSeatDots(capacity: capacity, taken: members.length),
+                const SizedBox(width: NytoSpace.xs),
+                Text(
+                  '${members.length} of $capacity seated',
+                  style: NytoText.caption,
+                ),
+              ],
+            ),
+            const SizedBox(height: NytoSpace.md),
+            for (var i = 0; i < members.length; i++) ...[
+              if (i > 0) const NytoDivider(indent: 56),
+              _MemberRow(
+                member: members[i],
+                nightOver: nightOver,
+                onTap: members[i].isYou ? null : () => onMember(members[i]),
+              ),
+            ],
+            const SizedBox(height: NytoSpace.md),
+            Text(
+              nightOver
+                  ? 'Tap someone to ask for a private chat, report or block.'
+                  : 'Private chats open after the night, if both of you '
+                      'want. You can report or block anyone, any time.',
+              style: NytoText.caption,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({
+    required this.member,
+    required this.nightOver,
+    required this.onTap,
+  });
+
+  final _Member member;
+  final bool nightOver;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: onTap != null,
+      label: member.isYou ? 'You' : '${member.name}. Options',
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        scale: 0.99,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Row(
+            children: [
+              ChatAvatar(name: member.name, seed: member.id, size: 44),
+              const SizedBox(width: NytoSpace.sm),
+              Expanded(
+                child: Text(
+                  member.isYou ? '${member.name} (you)' : member.name,
+                  style: NytoText.bodyStrong,
+                ),
+              ),
+              if (!member.isYou)
+                const Icon(
+                  Icons.more_horiz_rounded,
+                  color: NytoColors.muted,
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
+/// Step 1 — what someone wants out of NYTO. Up to two.
 class GoalsStep extends StatefulWidget {
   const GoalsStep({super.key, required this.data, required this.onContinue});
 
@@ -17,55 +16,34 @@ class GoalsStep extends StatefulWidget {
 }
 
 class _GoalsStepState extends State<GoalsStep> {
+  static const _max = 2;
+
   void _toggle(String id) {
-    setState(() {
-      if (widget.data.goals.contains(id)) {
-        widget.data.goals.remove(id);
-      } else if (widget.data.goals.length < 2) {
-        HapticFeedback.selectionClick();
-        widget.data.goals.add(id);
-      }
-    });
+    final goals = widget.data.goals;
+    if (goals.contains(id)) {
+      setState(() => goals.remove(id));
+      return;
+    }
+    if (goals.length >= _max) {
+      HapticFeedback.lightImpact();
+      showNytoToast(context, 'Two is the limit. Tap one to swap it out.');
+      return;
+    }
+    setState(() => goals.add(id));
   }
 
-  static ({IconData icon, Color bg, Color fg}) _styleFor(String id) {
-    switch (id) {
-      case 'discover':
-        return (
-          icon: Icons.explore_rounded,
-          bg: NytoColors.ctaTint,
-          fg: NytoColors.cta,
-        );
-      case 'meet':
-        return (
-          icon: Icons.auto_awesome_rounded,
-          bg: const Color(0xFFFFEBF0),
-          fg: const Color(0xFFE11D48),
-        );
-      case 'join':
-        return (
-          icon: Icons.groups_rounded,
-          bg: const Color(0xFFE6F7F0),
-          fg: NytoColors.moss,
-        );
-      case 'build':
-        return (
-          icon: Icons.workspace_premium_rounded,
-          bg: const Color(0xFFFEF3C7),
-          fg: NytoColors.gold,
-        );
-      default:
-        return (
-          icon: Icons.casino_rounded,
-          bg: const Color(0xFFF3E8FF),
-          fg: const Color(0xFF9333EA),
-        );
-    }
-  }
+  static IconData _iconFor(String id) => switch (id) {
+        'discover' => Icons.explore_rounded,
+        'meet' => Icons.handshake_rounded,
+        'join' => Icons.groups_rounded,
+        'build' => Icons.flag_rounded,
+        _ => Icons.shuffle_rounded,
+      };
 
   @override
   Widget build(BuildContext context) {
-    final canContinue = widget.data.goals.isNotEmpty;
+    final count = widget.data.goals.length;
+    final canContinue = count > 0;
 
     return OnboardingScaffold(
       step: 1,
@@ -79,29 +57,28 @@ class _GoalsStepState extends State<GoalsStep> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const OnboardingTitle(
-            'How do you want to NYTO?',
-            subtitle: 'Pick up to two. You can always change this later.',
+            'What brings you to NYTO?',
+            subtitle: 'Pick up to two. You can change this later.',
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: NytoSpace.xl),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: NytoSpace.md),
               itemCount: OnboardingOptions.goals.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 9),
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, i) {
                 final g = OnboardingOptions.goals[i];
                 final selected = widget.data.goals.contains(g.id);
-                final locked = !selected && widget.data.goals.length >= 2;
-                final style = _styleFor(g.id);
-                return _GoalTile(
-                  label: g.label,
-                  hint: g.hint,
-                  icon: style.icon,
-                  iconBg: style.bg,
-                  iconFg: style.fg,
-                  selected: selected,
-                  locked: locked,
-                  onTap: locked ? null : () => _toggle(g.id),
+                return NytoReveal(
+                  index: i + 2,
+                  child: _GoalTile(
+                    label: g.label,
+                    hint: g.hint,
+                    icon: _iconFor(g.id),
+                    selected: selected,
+                    dimmed: !selected && count >= _max,
+                    onTap: () => _toggle(g.id),
+                  ),
                 );
               },
             ),
@@ -117,104 +94,105 @@ class _GoalTile extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.icon,
-    required this.iconBg,
-    required this.iconFg,
     required this.selected,
-    required this.locked,
+    required this.dimmed,
     required this.onTap,
   });
 
   final String label;
   final String hint;
   final IconData icon;
-  final Color iconBg;
-  final Color iconFg;
   final bool selected;
-  final bool locked;
-  final VoidCallback? onTap;
+  final bool dimmed;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 200),
-      opacity: locked ? 0.42 : 1,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$label. $hint',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        opacity: dimmed ? 0.5 : 1,
+        child: NytoCard(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(20),
-          child: NytoGlass.panel(
-            selected: selected,
-            borderRadius: 18,
-            padding: const EdgeInsets.fromLTRB(12, 11, 14, 11),
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: selected ? NytoColors.cta : iconBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: selected ? Colors.white : iconFg,
-                  ),
+          selected: selected,
+          flat: true,
+          padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),
+          child: Row(
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOutCubic,
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? NytoColors.surfaceElevated
+                      : NytoColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        label,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                          color: NytoColors.headline,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        hint,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          height: 1.35,
-                          color: NytoColors.subtext,
-                        ),
-                      ),
-                    ],
-                  ),
+                child: Icon(
+                  icon,
+                  size: 21,
+                  color: selected ? NytoColors.cta : NytoColors.headline,
                 ),
-                const SizedBox(width: 10),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: selected ? NytoColors.cta : Colors.transparent,
-                    border: Border.all(
-                      color: selected
-                          ? NytoColors.cta
-                          : NytoColors.borderStrong,
-                      width: 1.6,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: NytoText.headline.copyWith(
+                        fontSize: 16,
+                        color:
+                            selected ? NytoColors.ctaDeep : NytoColors.headline,
+                      ),
                     ),
-                  ),
-                  child: selected
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 15,
-                          color: Colors.white,
-                        )
-                      : null,
+                    const SizedBox(height: 2),
+                    Text(hint, style: NytoText.footnote),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: NytoSpace.sm),
+              _CheckDot(selected: selected),
+            ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _CheckDot extends StatelessWidget {
+  const _CheckDot({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      width: 24,
+      height: 24,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: selected ? NytoColors.cta : Colors.transparent,
+        border: Border.all(
+          color: selected ? NytoColors.cta : NytoColors.borderStrong,
+          width: 1.5,
+        ),
+      ),
+      child: selected
+          ? const Icon(Icons.check_rounded, size: 15, color: Colors.white)
+          : null,
     );
   }
 }

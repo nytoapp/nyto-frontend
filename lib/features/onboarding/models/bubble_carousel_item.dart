@@ -17,7 +17,7 @@ class BubbleCarouselItem {
   final IconData icon;
 }
 
-/// Two bubble fill states — focused hero vs side/unfocused (NYTO ice-blue).
+/// Two bubble fill states — focused forest orb vs quiet linen side bubbles.
 abstract final class BubbleCarouselTokens {
   static const focusedGradient = [
     NytoColors.ctaSoft,
@@ -25,7 +25,13 @@ abstract final class BubbleCarouselTokens {
   ];
 
   static const unfocusedGradient = [
-    NytoColors.border,
     NytoColors.surfaceElevated,
+    NytoColors.surfaceSoft,
+  ];
+
+  /// Off-centre bubbles that are already picked.
+  static const selectedGradient = [
+    NytoColors.ctaTint,
+    NytoColors.ctaTint,
   ];
 }

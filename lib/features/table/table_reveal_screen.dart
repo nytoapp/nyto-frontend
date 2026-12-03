@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/table/table_chat_screen.dart';
+import 'package:nyto_app/features/table/table_detail_screen.dart'
+    show dietaryLabel, parseMenuCourses;
 
-/// Table reveal (~24h before) — live mates/menu/countdown from `/bookings/:id/reveal`.
+/// Table reveal — live tablemates, menu and countdown from
+/// `/bookings/:id/reveal`. First names unlock 24 hours before the night.
 class TableRevealScreen extends StatefulWidget {
   const TableRevealScreen({
     super.key,
@@ -24,12 +27,14 @@ class TableRevealScreen extends StatefulWidget {
 }
 
 class _TableRevealScreenState extends State<TableRevealScreen> {
-  Duration _remaining = Duration.zero;
   Timer? _timer;
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _reveal;
-  bool _pressed = false;
+
+  /// Start time — from `startsAt`, else derived from `msUntilStart` at load.
+  DateTime? _startsAt;
+  Duration _remaining = Duration.zero;
 
   @override
   void initState() {
@@ -49,411 +54,568 @@ class _TableRevealScreenState extends State<TableRevealScreen> {
       _error = null;
     });
     try {
-      final res = await bookingsApi.reveal(widget.bookingId);
+      final res = await bookingsApi
+          .reveal(widget.bookingId)
+          .timeout(const Duration(seconds: 10));
       final reveal = res['reveal'];
       if (reveal is! Map<String, dynamic>) {
-        throw Exception('Reveal payload missing');
+        throw StateError('The reveal details are missing from the response.');
       }
       final ms = (reveal['msUntilStart'] as num?)?.toInt() ?? 0;
+      final starts = DateTime.tryParse('${reveal['startsAt']}')?.toLocal() ??
+          DateTime.now().add(Duration(milliseconds: ms));
       if (!mounted) return;
       setState(() {
         _reveal = reveal;
-        _remaining = Duration(milliseconds: ms.clamp(0, 1 << 31));
+        _startsAt = starts;
+        _remaining = _compute();
         _loading = false;
       });
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
-        if (_remaining.inSeconds <= 0) return;
-        setState(() => _remaining -= const Duration(seconds: 1));
+        final next = _compute();
+        if (next == _remaining) return;
+        setState(() => _remaining = next);
       });
+    } on TimeoutException {
+      _fail('The request timed out. Check your connection and try again.');
     } catch (err) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = err.toString().replaceFirst('Exception: ', '');
-      });
+      _fail(
+        err
+            .toString()
+            .replaceFirst(RegExp(r'^(Exception|Bad state):\s*'), '')
+            .trim(),
+      );
     }
   }
 
-  String get _countdown {
-    final h = _remaining.inHours.toString().padLeft(2, '0');
-    final m = (_remaining.inMinutes % 60).toString().padLeft(2, '0');
-    final s = (_remaining.inSeconds % 60).toString().padLeft(2, '0');
-    return '$h:$m:$s';
+  void _fail(String message) {
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _error = message.isEmpty ? 'Something went wrong.' : message;
+    });
   }
 
-  String? get _tableId =>
-      (_reveal?['tableId'] as String?) ?? widget.tableId;
+  Duration _compute() {
+    final s = _startsAt;
+    if (s == null) return Duration.zero;
+    final d = s.difference(DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  // ── Derived ───────────────────────────────────────────────────────────
+
+  String? get _tableId => (_reveal?['tableId'] as String?) ?? widget.tableId;
 
   bool get _revealed => _reveal?['revealed'] == true;
 
-  List<String> get _mates {
+  List<({String name, String detail})> get _mates {
     final raw = _reveal?['mates'];
     if (raw is! List) return const [];
-    return raw
-        .map((e) {
-          if (e is Map && e['label'] is String) return e['label'] as String;
-          return null;
-        })
-        .whereType<String>()
-        .toList();
-  }
-
-  List<String> get _courses {
-    final menu = _reveal?['menu'];
-    if (menu is! Map) return const [];
-    final courses = menu['courses'];
-    if (courses is! List) return const [];
-    return courses.whereType<String>().toList();
-  }
-
-  String get _venueTitle {
-    final venue = _reveal?['venue'];
-    if (venue is Map && venue['name'] is String) {
-      return venue['name'] as String;
+    final out = <({String name, String detail})>[];
+    for (final e in raw) {
+      if (e is! Map || e['label'] is! String) continue;
+      final parts = (e['label'] as String).split(' · ');
+      out.add((
+        name: parts.first.trim(),
+        detail: parts.length > 1 ? parts.sublist(1).join(' · ').trim() : '',
+      ));
     }
-    return widget.venueName;
+    return out;
   }
+
+  Map<String, dynamic>? get _menu {
+    final m = _reveal?['menu'];
+    return m is Map<String, dynamic> ? m : null;
+  }
+
+  Map<String, dynamic>? get _venue {
+    final v = _reveal?['venue'];
+    return v is Map<String, dynamic> ? v : null;
+  }
+
+  String get _venueTitle => (_venue?['name'] as String?) ?? widget.venueName;
 
   String get _venueSub {
-    final venue = _reveal?['venue'];
-    if (venue is! Map) return '';
-    final area = venue['area'] as String? ?? '';
-    final city = venue['city'] as String? ?? '';
-    return [area, city].where((s) => s.trim().isNotEmpty).join(' · ');
+    final v = _venue;
+    if (v == null) return '';
+    return [v['area'], v['city']]
+        .whereType<String>()
+        .where((s) => s.trim().isNotEmpty)
+        .join(', ');
   }
 
-  String get _statusBadge =>
-      (_reveal?['bookingStatus'] as String?) ?? 'CONFIRMED';
+  String get _statusLabel => switch (_reveal?['bookingStatus']) {
+        'PENDING_PAYMENT' => 'Awaiting payment',
+        'ATTENDED' => 'Checked in',
+        'CANCELLED' => 'Cancelled',
+        'NO_SHOW' => 'No show',
+        _ => 'Confirmed',
+      };
+
+  bool get _canChat {
+    final status = _reveal?['bookingStatus'];
+    final id = _tableId;
+    return id != null &&
+        id.isNotEmpty &&
+        (status == null || status == 'CONFIRMED' || status == 'ATTENDED');
+  }
+
+  String get _unlockLabel {
+    final at = DateTime.tryParse('${_reveal?['revealOpensAt']}')?.toLocal();
+    if (at == null) return 'First names unlock 24 hours before dinner.';
+    final time = MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(at));
+    return 'First names unlock ${NytoFormat.dayDate(at)} at $time.';
+  }
 
   void _openChat() {
     final id = _tableId;
     if (id == null || id.isEmpty) return;
+    final s = _startsAt;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => TableChatScreen(
           tableId: id,
           venueName: _venueTitle,
+          dayLabel: s == null ? '' : NytoFormat.dayDate(s),
+          timeLabel: s == null
+              ? ''
+              : MaterialLocalizations.of(context)
+                  .formatTimeOfDay(TimeOfDay.fromDateTime(s)),
         ),
       ),
     );
   }
 
+  // ── Build ─────────────────────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final showChat = !_loading && _error == null && _canChat;
+
+    final Widget body;
+    if (_loading) {
+      body = const _RevealSkeleton(key: ValueKey('loading'));
+    } else if (_error != null) {
+      body = Center(
+        key: const ValueKey('error'),
+        child: NytoEmptyState(
+          icon: Icons.cloud_off_rounded,
+          title: 'Couldn’t load your table',
+          message: _error!,
+          actionLabel: 'Try again',
+          onAction: _load,
+        ),
+      );
+    } else {
+      body = _content(context);
+    }
+
     return Scaffold(
-      backgroundColor: NytoColors.bg,
+      backgroundColor: NytoColors.ground,
       body: SafeArea(
+        bottom: false,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-              child: Row(
-                children: [
-                  Text(
-                    'NYTO',
-                    style: GoogleFonts.dmSerifDisplay(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: NytoColors.orange,
-                      letterSpacing: 3.5,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'TABLE REVEAL',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 1.2,
-                      color: NytoColors.creamMuted,
-                    ),
-                  ),
-                  const Spacer(),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        _remaining.inSeconds > 0 ? 'STARTS IN' : 'STARTED',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 10,
-                          letterSpacing: 1.1,
-                          color: NytoColors.creamMuted,
-                        ),
-                      ),
-                      Text(
-                        _countdown,
-                        style: GoogleFonts.jetBrainsMono(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: NytoColors.cream,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                NytoSpace.gutter - 2,
+                NytoSpace.xxs,
+                NytoSpace.gutter,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: NytoBackButton(),
               ),
             ),
             Expanded(
-              child: _loading
-                  ? const Center(
-                      child: CircularProgressIndicator(color: NytoColors.cta),
-                    )
-                  : _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  _error!,
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.dmSans(
-                                    color: NytoColors.creamMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                TextButton(
-                                  onPressed: _load,
-                                  child: const Text('Retry'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _revealed
-                                    ? 'Your table is ready.'
-                                    : 'Reveal opens closer to dinner.',
-                                style: GoogleFonts.dmSerifDisplay(
-                                  fontSize: 32,
-                                  fontWeight: FontWeight.w400,
-                                  color: NytoColors.cream,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Text(
-                                _revealed
-                                    ? 'Strangers at one fixed menu.'
-                                    : 'Mates unlock within 24 hours of start.',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 14,
-                                  color: NytoColors.creamMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              Text(
-                                'VENUE',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.4,
-                                  color: NytoColors.creamMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(18),
-                                decoration: BoxDecoration(
-                                  color: NytoColors.surface,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                    color: NytoColors.cream
-                                        .withValues(alpha: 0.08),
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            _venueTitle,
-                                            style: GoogleFonts.dmSerifDisplay(
-                                              fontSize: 24,
-                                              color: NytoColors.cream,
-                                            ),
-                                          ),
-                                        ),
-                                        Text(
-                                          _statusBadge,
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.8,
-                                            color: const Color(0xFFC8D9CE),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (_venueSub.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _venueSub,
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 13,
-                                          color: NytoColors.creamMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(height: 28),
-                              Text(
-                                'FIXED MENU',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.4,
-                                  color: NytoColors.creamMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              if (_courses.isEmpty)
-                                Text(
-                                  (_reveal?['menu'] is Map
-                                          ? (_reveal!['menu']
-                                              as Map)['name'] as String?
-                                          : null) ??
-                                      'Menu details land with the kitchen package.',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 14,
-                                    color: NytoColors.creamMuted,
-                                  ),
-                                )
-                              else
-                                ...List.generate(_courses.length, (i) {
-                                  final line = _courses[i];
-                                  return Padding(
-                                    padding: EdgeInsets.only(
-                                      bottom:
-                                          i == _courses.length - 1 ? 0 : 12,
-                                    ),
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Container(
-                                          width: 3,
-                                          height: 40,
-                                          margin: const EdgeInsets.only(
-                                            right: 14,
-                                            top: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: NytoColors.orange
-                                                .withValues(
-                                              alpha: i == 0 ? 1 : 0.4,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(2),
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            line,
-                                            style: GoogleFonts.dmSans(
-                                              fontSize: 14,
-                                              height: 1.35,
-                                              color: NytoColors.cream,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }),
-                              const SizedBox(height: 28),
-                              Text(
-                                'TABLEMATES',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.4,
-                                  color: NytoColors.creamMuted,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              if (!_revealed)
-                                Text(
-                                  'Names unlock inside the 24-hour window.',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 14,
-                                    color: NytoColors.creamMuted,
-                                  ),
-                                )
-                              else if (_mates.isEmpty)
-                                Text(
-                                  'You’re first at this table — more seats may fill.',
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 14,
-                                    color: NytoColors.creamMuted,
-                                  ),
-                                )
-                              else
-                                ..._mates.map(
-                                  (m) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 10),
-                                    child: Text(
-                                      m,
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: NytoColors.cream,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: body,
+              ),
             ),
-            if (_tableId != null && _revealed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                child: GestureDetector(
-                  onTapDown: (_) => setState(() => _pressed = true),
-                  onTapUp: (_) {
-                    setState(() => _pressed = false);
-                    _openChat();
-                  },
-                  onTapCancel: () => setState(() => _pressed = false),
-                  child: AnimatedScale(
-                    scale: _pressed ? 0.98 : 1,
-                    duration: const Duration(milliseconds: 120),
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: NytoColors.cta,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        'Open table chat',
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
+            if (showChat)
+              Container(
+                padding: EdgeInsets.fromLTRB(
+                  NytoSpace.gutter,
+                  NytoSpace.sm,
+                  NytoSpace.gutter,
+                  NytoSpace.sm + (bottom > 0 ? bottom : NytoSpace.xs),
+                ),
+                decoration: const BoxDecoration(
+                  color: NytoColors.surfaceElevated,
+                  border: Border(top: BorderSide(color: NytoColors.border)),
+                ),
+                child: NytoButton(
+                  label: 'Open table chat',
+                  icon: Icons.chat_bubble_outline_rounded,
+                  onPressed: _openChat,
                 ),
               ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    Widget reveal(int i, Widget child) =>
+        reduceMotion ? child : NytoReveal(index: i, child: child);
+    final mates = _mates;
+    final menu = _menu;
+    final courses = parseMenuCourses(
+      menu?['courses'] is List
+          ? (menu!['courses'] as List).whereType<String>().join('\n')
+          : null,
+    );
+    final diet = dietaryLabel(menu?['dietaryType'] as String?);
+    final address = (_venue?['address'] as String?)?.trim();
+
+    return ListView(
+      key: const ValueKey('content'),
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.gutter,
+        NytoSpace.md,
+        NytoSpace.gutter,
+        NytoSpace.xl,
+      ),
+      children: [
+        reveal(
+          0,
+          NytoScreenTitle(
+            eyebrow: 'Table reveal',
+            title: _revealed ? 'Meet your table.' : 'Your table is coming together.',
+            subtitle: _revealed
+                ? 'The people joining you, by first name.'
+                : _unlockLabel,
+          ),
+        ),
+        const SizedBox(height: NytoSpace.xl),
+        reveal(
+          1,
+          _CountdownHero(
+            remaining: _remaining,
+            venue: _venueTitle,
+            venueSub: _venueSub,
+            status: _statusLabel,
+          ),
+        ),
+        const SizedBox(height: NytoSpace.section),
+        reveal(
+          2,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              NytoSectionHeader(
+                title: 'Tablemates',
+                subtitle: _revealed && mates.isNotEmpty
+                    ? '${mates.length} joining you'
+                    : null,
+              ),
+              const SizedBox(height: NytoSpace.sm),
+              if (!_revealed)
+                _LockedNote(text: _unlockLabel)
+              else if (mates.isEmpty)
+                NytoCard(
+                  padding: const EdgeInsets.all(NytoSpace.lg),
+                  child: Row(
+                    children: [
+                      const NytoIconTile(
+                        icon: Icons.event_seat_outlined,
+                        accent: true,
+                      ),
+                      const SizedBox(width: NytoSpace.sm),
+                      Expanded(
+                        child: Text(
+                          'You’re the first one here. Open seats can still '
+                          'fill before the night.',
+                          style: NytoText.callout,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                NytoCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: NytoSpace.md,
+                    vertical: NytoSpace.xxs,
+                  ),
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < mates.length; i++) ...[
+                        if (i > 0) const NytoDivider(indent: 52),
+                        _MateRow(name: mates[i].name, detail: mates[i].detail),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: NytoSpace.section),
+        reveal(
+          3,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              NytoSectionHeader(
+                title: 'The menu',
+                subtitle: (menu?['name'] as String?)?.trim(),
+              ),
+              const SizedBox(height: NytoSpace.sm),
+              NytoCard(
+                padding: const EdgeInsets.all(NytoSpace.lg),
+                child: courses.isEmpty
+                    ? Text(
+                        'The kitchen hasn’t shared the courses yet. They’ll '
+                        'appear here once it does.',
+                        style: NytoText.callout,
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (diet != null) ...[
+                            NytoTag(
+                              diet.$1,
+                              icon: diet.$2,
+                              tone: NytoTagTone.accent,
+                            ),
+                            const SizedBox(height: NytoSpace.md),
+                          ],
+                          for (var i = 0; i < courses.length; i++) ...[
+                            if (i > 0) const SizedBox(height: NytoSpace.md),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (courses[i].label.isNotEmpty) ...[
+                                  Text(
+                                    courses[i].label.toUpperCase(),
+                                    style: NytoText.eyebrow.copyWith(
+                                      color: NytoColors.cta,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
+                                Text(courses[i].dishes, style: NytoText.body),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+        if (address != null && address.isNotEmpty) ...[
+          const SizedBox(height: NytoSpace.section),
+          reveal(
+            4,
+            NytoCard(
+              padding: const EdgeInsets.all(NytoSpace.md),
+              child: NytoInfoRow(
+                icon: Icons.place_outlined,
+                label: 'Address',
+                value: address,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Pieces
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _CountdownHero extends StatelessWidget {
+  const _CountdownHero({
+    required this.remaining,
+    required this.venue,
+    required this.venueSub,
+    required this.status,
+  });
+
+  final Duration remaining;
+  final String venue;
+  final String venueSub;
+  final String status;
+
+  String get _value {
+    final r = remaining;
+    if (r.inDays > 0) {
+      return '${r.inDays}d ${r.inHours % 24}h ${r.inMinutes % 60}m';
+    }
+    final h = r.inHours.toString().padLeft(2, '0');
+    final m = (r.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (r.inSeconds % 60).toString().padLeft(2, '0');
+    return '$h:$m:$s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final started = remaining == Duration.zero;
+    final white70 = Colors.white.withValues(alpha: 0.7);
+    return Container(
+      padding: const EdgeInsets.all(NytoSpace.lg),
+      decoration: BoxDecoration(
+        gradient: NytoGradients.cinematic,
+        borderRadius: BorderRadius.circular(NytoRadius.hero),
+        boxShadow: NytoShadow.hero,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                started ? 'UNDERWAY' : 'STARTS IN',
+                style: NytoText.eyebrow.copyWith(color: white70),
+              ),
+              const Spacer(),
+              NytoTag(
+                status,
+                tone: NytoTagTone.onDark,
+                icon: Icons.check_rounded,
+                dense: true,
+              ),
+            ],
+          ),
+          const SizedBox(height: NytoSpace.sm),
+          Semantics(
+            label: started ? 'The night has started' : 'Starts in $_value',
+            excludeSemantics: true,
+            child: Text(
+              started ? 'Enjoy the night.' : _value,
+              style: started
+                  ? NytoText.title1.copyWith(color: Colors.white)
+                  : NytoText.code.copyWith(
+                      fontSize: 30,
+                      letterSpacing: 1.5,
+                      color: Colors.white,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+            ),
+          ),
+          const SizedBox(height: NytoSpace.lg),
+          const NytoDivider(onDark: true),
+          const SizedBox(height: NytoSpace.md),
+          Text(venue, style: NytoText.title3.copyWith(color: Colors.white)),
+          if (venueSub.isNotEmpty) ...[
+            const SizedBox(height: 2),
+            Text(venueSub, style: NytoText.footnote.copyWith(color: white70)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MateRow extends StatelessWidget {
+  const _MateRow({required this.name, required this.detail});
+
+  final String name;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: NytoSpace.sm),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: NytoColors.ctaTint,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              initial,
+              style: NytoText.title3.copyWith(
+                fontSize: 18,
+                color: NytoColors.ctaDeep,
+              ),
+            ),
+          ),
+          const SizedBox(width: NytoSpace.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: NytoText.bodyStrong),
+                if (detail.isNotEmpty)
+                  Text(detail, style: NytoText.caption),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LockedNote extends StatelessWidget {
+  const _LockedNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return NytoCard(
+      padding: const EdgeInsets.all(NytoSpace.lg),
+      child: Row(
+        children: [
+          const NytoIconTile(icon: Icons.lock_clock_outlined),
+          const SizedBox(width: NytoSpace.sm),
+          Expanded(child: Text(text, style: NytoText.callout)),
+        ],
+      ),
+    );
+  }
+}
+
+class _RevealSkeleton extends StatelessWidget {
+  const _RevealSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.gutter,
+        NytoSpace.md,
+        NytoSpace.gutter,
+        NytoSpace.xl,
+      ),
+      children: const [
+        NytoSkeleton(width: 90, height: 11),
+        SizedBox(height: NytoSpace.xs),
+        NytoSkeleton(width: 240, height: 30),
+        SizedBox(height: NytoSpace.xs),
+        NytoSkeleton(width: 200, height: 14),
+        SizedBox(height: NytoSpace.xl),
+        NytoSkeleton(height: 190, radius: NytoRadius.hero),
+        SizedBox(height: NytoSpace.section),
+        NytoSkeleton(width: 120, height: 20),
+        SizedBox(height: NytoSpace.sm),
+        NytoSkeleton(height: 120, radius: NytoRadius.card),
+        SizedBox(height: NytoSpace.section),
+        NytoSkeleton(width: 100, height: 20),
+        SizedBox(height: NytoSpace.sm),
+        NytoSkeleton(height: 140, radius: NytoRadius.card),
+      ],
     );
   }
 }

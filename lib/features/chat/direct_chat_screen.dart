@@ -1,28 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/chat_api.dart';
 import 'package:nyto_app/core/realtime/chat_socket.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:socket_io_client/socket_io_client.dart' as io;
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/features/chat/chat_ui.dart';
 
-class _Msg {
-  _Msg({
-    required this.id,
-    required this.senderId,
-    required this.text,
-    required this.createdAt,
-    required this.isYou,
-  });
-
-  final String id;
-  final String senderId;
-  final String text;
-  final DateTime createdAt;
-  final bool isYou;
-}
-
-/// 1-to-1 chat + incoming request accept/decline + block.
+/// 1-to-1 chat: message requests (accept / decline), live updates,
+/// optimistic sends with client ids, report and block.
 class DirectChatScreen extends StatefulWidget {
   const DirectChatScreen({
     super.key,
@@ -43,31 +29,60 @@ class DirectChatScreen extends StatefulWidget {
 
 class _DirectChatScreenState extends State<DirectChatScreen> {
   final _controller = TextEditingController();
-  final _scrollController = ScrollController();
-  final _messages = <_Msg>[];
-  final _seenIds = <String>{};
+  final _focus = FocusNode();
+  final _scroll = ScrollController();
+  final _thread = ChatThread();
 
   bool _loading = true;
-  bool _sending = false;
-  bool _incomingRequest = false;
+  bool _incoming = false;
+  bool _accepting = false;
+  bool _declining = false;
   String? _error;
   String _status = 'PENDING';
-  io.Socket? _socket;
+  String? _nextCursor;
+  bool _loadingOlder = false;
+  ChatLiveLink? _link;
+
+  String get _name =>
+      widget.peerName.trim().isEmpty ? 'Guest' : widget.peerName.trim();
 
   @override
   void initState() {
     super.initState();
-    _incomingRequest = widget.incomingRequest;
+    _incoming = widget.incomingRequest;
     _bootstrap();
   }
 
   @override
   void dispose() {
-    ChatSocket.leaveDm(widget.threadId);
-    _socket?.off('message.created');
+    _markSeen();
+    _link?.dispose();
     _controller.dispose();
-    _scrollController.dispose();
+    _focus.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  // ── Data ─────────────────────────────────────────────────────────────────
+
+  ChatLine _line(Map<String, dynamic> json, {bool live = false}) =>
+      ChatLine.fromJson(
+        json,
+        isMine: (id) => id != widget.peerUserId,
+        live: live,
+      );
+
+  Iterable<ChatLine> _parse(Object? rows) sync* {
+    if (rows is! List) return;
+    for (final row in rows) {
+      if (row is Map) yield _line(row.cast<String, dynamic>());
+    }
+  }
+
+  void _applyMeta(Map<String, dynamic>? conversation) {
+    _status = conversation?['status'] as String? ?? 'PENDING';
+    _incoming =
+        _status == 'PENDING' && conversation?['initiatedByMe'] != true;
   }
 
   Future<void> _bootstrap() async {
@@ -76,305 +91,325 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
       _error = null;
     });
     try {
-      final meta = await chatApi.directThread(widget.threadId);
-      final conversation = meta['conversation'] as Map<String, dynamic>?;
-      _status = conversation?['status'] as String? ?? 'PENDING';
-      _incomingRequest =
-          _status == 'PENDING' && conversation?['initiatedByMe'] != true;
-
-      final hist = await chatApi.directMessages(widget.threadId);
-      final rows = hist['messages'];
-      final msgs = <_Msg>[];
-      if (rows is List) {
-        for (final row in rows) {
-          if (row is! Map) continue;
-          final msg = _fromApi(row.cast<String, dynamic>());
-          if (_seenIds.add(msg.id)) msgs.add(msg);
-        }
-      }
+      final results = await Future.wait([
+        chatApi.directThread(widget.threadId),
+        chatApi.directMessages(widget.threadId),
+      ]);
+      final hist = results[1];
       if (!mounted) return;
       setState(() {
-        _messages
-          ..clear()
-          ..addAll(msgs);
+        _applyMeta(results[0]['conversation'] as Map<String, dynamic>?);
+        _thread.replaceAll(_parse(hist['messages']));
+        _nextCursor = hist['nextCursor'] as String?;
         _loading = false;
       });
-      _scrollToBottom();
-      await _connectSocket();
+      _markSeen();
+      if (_link == null) _connect();
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e.message;
         _loading = false;
       });
+    } on TimeoutException {
+      if (!mounted) return;
+      setState(() {
+        _error = 'The chat took too long to load. Check your connection.';
+        _loading = false;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'Could not open chat.';
+        _error = 'Couldn’t open this chat. Check your connection and try '
+            'again.';
         _loading = false;
       });
     }
   }
 
-  Future<void> _connectSocket() async {
-    try {
-      final socket = await ChatSocket.connect();
-      _socket = socket;
-      ChatSocket.joinDm(widget.threadId);
-      socket.off('message.created');
-      socket.on('message.created', (data) {
-        if (data is! Map) return;
-        final payload = data['payload'];
-        if (payload is! Map) return;
+  void _connect() {
+    final link = ChatLiveLink(
+      join: () => ChatSocket.joinDm(widget.threadId),
+      leave: () => ChatSocket.leaveDm(widget.threadId),
+      onMessage: (message, payload) {
         if (payload['kind'] == 'TABLE') return;
-        final message = payload['message'];
-        if (message is! Map) return;
-        final threadId = message['threadId'] as String?;
-        if (threadId != widget.threadId) return;
-        _ingest(message.cast<String, dynamic>());
-      });
+        if (message['threadId'] != widget.threadId) return;
+        _merge(_line(message, live: true));
+      },
+      onResync: _resync,
+      extraEvents: {
+        'direct.updated': (data) {
+          if (data is Map && data['threadId'] == widget.threadId) _refreshMeta();
+        },
+      },
+    );
+    _link = link;
+    link.start();
+    setState(() {});
+  }
+
+  Future<void> _refreshMeta() async {
+    try {
+      final meta = await chatApi.directThread(widget.threadId);
+      if (!mounted) return;
+      setState(
+        () => _applyMeta(meta['conversation'] as Map<String, dynamic>?),
+      );
     } catch (_) {}
   }
 
-  _Msg _fromApi(Map<String, dynamic> json) {
-    final sender = json['sender'];
-    final senderMap = sender is Map ? sender.cast<String, dynamic>() : null;
-    final senderId = senderMap?['id'] as String? ?? '';
-    final isYou = senderId.isNotEmpty && senderId != widget.peerUserId;
-    final created =
-        DateTime.tryParse(json['createdAt'] as String? ?? '') ?? DateTime.now();
-    return _Msg(
-      id: json['id'] as String? ?? created.microsecondsSinceEpoch.toString(),
-      senderId: senderId,
-      text: json['body'] as String? ?? '',
-      createdAt: created.toLocal(),
-      isYou: isYou,
-    );
+  Future<void> _resync() async {
+    unawaited(_refreshMeta());
+    try {
+      final hist = await chatApi.directMessages(widget.threadId);
+      if (!mounted) return;
+      var changed = false;
+      for (final l in _parse(hist['messages'])) {
+        changed = _thread.upsert(l) || changed;
+      }
+      if (changed) setState(() {});
+      _markSeen();
+    } catch (_) {}
   }
 
-  void _ingest(Map<String, dynamic> json) {
-    final msg = _fromApi(json);
-    if (!_seenIds.add(msg.id)) return;
+  Future<void> _loadOlder() async {
+    final cursor = _nextCursor;
+    if (cursor == null || _loadingOlder || _loading) return;
+    setState(() => _loadingOlder = true);
+    try {
+      final hist =
+          await chatApi.directMessages(widget.threadId, cursor: cursor);
+      if (!mounted) return;
+      setState(() {
+        _thread.prepend(_parse(hist['messages']));
+        _nextCursor = hist['nextCursor'] as String?;
+      });
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loadingOlder = false);
+    }
+  }
+
+  void _merge(ChatLine line) {
     if (!mounted) return;
-    setState(() => _messages.add(msg));
-    _scrollToBottom();
+    if (_thread.upsert(line)) {
+      setState(() {
+        // They can only write after accepting — so my request is accepted.
+        if (!line.isYou && _status == 'PENDING' && !_incoming) {
+          _status = 'ACTIVE';
+        }
+      });
+      _markSeen();
+    }
   }
 
-  String _timeLabel(DateTime dt) {
-    final h = dt.hour % 12 == 0 ? 12 : dt.hour % 12;
-    final m = dt.minute.toString().padLeft(2, '0');
-    final ap = dt.hour >= 12 ? 'PM' : 'AM';
-    return '$h:$m $ap';
-  }
+  void _markSeen() =>
+      ChatReadMarks.markSeen('dm', widget.threadId, _thread.lastServerAt);
 
-  Future<void> _send() async {
-    final text = _controller.text.trim();
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    final clientId =
-        'd_${DateTime.now().microsecondsSinceEpoch}_${text.hashCode}';
+  bool get _hasMine => _thread.lines
+      .any((l) => l.isYou && l.state != ChatSendState.failed);
+
+  // ── Actions ──────────────────────────────────────────────────────────────
+
+  Future<void> _send([ChatLine? retry]) async {
+    final text = retry?.text ?? _controller.text.trim();
+    if (text.isEmpty) return;
+    final cid = retry?.clientId ?? newClientMessageId('d');
+
+    setState(() {
+      if (retry == null) {
+        _controller.clear();
+        final now = DateTime.now();
+        _thread.addPending(
+          ChatLine(
+            id: cid,
+            clientId: cid,
+            senderId: 'me',
+            senderName: 'You',
+            text: text,
+            createdAt: now,
+            isYou: true,
+            state: ChatSendState.sending,
+            arrivedAt: now,
+          ),
+        );
+      } else {
+        _thread.setState(cid, ChatSendState.sending);
+      }
+    });
+    _toLatest();
+
     try {
       final res = await chatApi.sendDirectMessage(
         threadId: widget.threadId,
         body: text,
-        clientMessageId: clientId,
+        clientMessageId: cid,
       );
       final message = res['message'];
       if (message is Map) {
-        _ingest(message.cast<String, dynamic>());
-      }
-      _controller.clear();
-      if (_incomingRequest) {
-        setState(() {
-          _incomingRequest = false;
-          _status = 'ACTIVE';
-        });
+        _merge(_line(message.cast<String, dynamic>()));
+      } else if (mounted) {
+        setState(() => _thread.setState(cid, ChatSendState.failed));
       }
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
-      );
-    } finally {
-      if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _accept() async {
-    try {
-      await chatApi.acceptDirect(widget.threadId);
+      setState(() => _thread.setState(cid, ChatSendState.failed));
+      showNytoToast(context, e.message, error: true);
+      if (e.statusCode == 403) unawaited(_refreshMeta());
+    } catch (_) {
       if (!mounted) return;
-      setState(() {
-        _incomingRequest = false;
-        _status = 'ACTIVE';
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
+      setState(() => _thread.setState(cid, ChatSendState.failed));
+      showNytoToast(
+        context,
+        'Message not sent. Check your connection and tap it to retry.',
+        error: true,
       );
     }
   }
 
-  Future<void> _decline() async {
-    try {
-      await chatApi.declineDirect(widget.threadId);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
-      );
-    }
-  }
-
-  Future<void> _block() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: NytoColors.surface,
-        title: Text(
-          'Block ${widget.peerName}?',
-          style: GoogleFonts.dmSans(color: NytoColors.cream),
-        ),
-        content: Text(
-          'They won’t be able to message you.',
-          style: GoogleFonts.dmSans(
-            color: NytoColors.cream.withValues(alpha: 0.7),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              'Block',
-              style: GoogleFonts.dmSans(color: NytoColors.ctaSoft),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await chatApi.blockUser(widget.peerUserId);
-      if (!mounted) return;
-      Navigator.of(context).pop();
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: NytoColors.primaryCta),
-      );
-    }
-  }
-
-  void _scrollToBottom() {
+  void _toLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
+      if (!_scroll.hasClients || _scroll.offset < 1) return;
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
       );
     });
   }
 
+  Future<void> _accept() async {
+    if (_accepting) return;
+    setState(() => _accepting = true);
+    try {
+      await chatApi.acceptDirect(widget.threadId);
+      if (!mounted) return;
+      setState(() {
+        _incoming = false;
+        _status = 'ACTIVE';
+      });
+      showNytoToast(context, 'You and $_name can chat now');
+      _focus.requestFocus();
+    } on ApiException catch (e) {
+      if (mounted) showNytoToast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showNytoToast(context, 'Couldn’t accept right now. Try again.',
+            error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _accepting = false);
+    }
+  }
+
+  Future<void> _decline() async {
+    if (_declining) return;
+    final ok = await confirmChatAction(
+      context,
+      title: 'Decline $_name’s request?',
+      message: 'The request is removed from your inbox and you won’t be able '
+          'to reply in this chat.',
+      confirmLabel: 'Decline',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _declining = true);
+    try {
+      await chatApi.declineDirect(widget.threadId);
+      if (!mounted) return;
+      showNytoToast(context, 'Request declined');
+      Navigator.of(context).pop();
+    } on ApiException catch (e) {
+      if (mounted) showNytoToast(context, e.message, error: true);
+    } catch (_) {
+      if (mounted) {
+        showNytoToast(context, 'Couldn’t decline right now. Try again.',
+            error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _declining = false);
+    }
+  }
+
+  Future<void> _block() async {
+    final blocked =
+        await blockChatUser(context, userId: widget.peerUserId, name: _name);
+    if (blocked && mounted) Navigator.of(context).pop();
+  }
+
+  void _report() => reportChatUser(
+        context,
+        userId: widget.peerUserId,
+        name: _name,
+        where: 'Private chat ${widget.threadId}',
+      );
+
+  void _showActions() {
+    showChatActions(
+      context,
+      title: _name,
+      subtitle: 'Private chat · from a NYTO table',
+      leading: ChatAvatar(name: _name, seed: widget.peerUserId, size: 44),
+      actions: [
+        ChatSheetAction(
+          icon: Icons.flag_outlined,
+          label: 'Report $_name',
+          detail: 'Goes to the NYTO team, not to them.',
+          onTap: _report,
+        ),
+        ChatSheetAction(
+          icon: Icons.block_rounded,
+          label: 'Block $_name',
+          detail: 'They won’t be able to message you.',
+          destructive: true,
+          onTap: _block,
+        ),
+      ],
+    );
+  }
+
+  // ── Build ────────────────────────────────────────────────────────────────
+
+  String get _subtitle {
+    if (_loading) return 'Private chat';
+    if (_incoming) return 'Message request';
+    return switch (_status) {
+      'ACTIVE' => 'Private chat',
+      'DECLINED' => 'Chat closed',
+      _ => _hasMine ? 'Request sent · waiting for $_name' : 'New private chat',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final ready = !_loading && _error == null;
     return Scaffold(
-      backgroundColor: NytoColors.bg,
+      backgroundColor: NytoColors.ground,
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new,
-                      size: 18,
-                      color: NytoColors.cream.withValues(alpha: 0.85),
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.peerName,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: NytoColors.cream,
-                          ),
-                        ),
-                        Text(
-                          _incomingRequest
-                              ? 'Message request'
-                              : _status == 'PENDING'
-                                  ? 'Request sent'
-                                  : 'Private',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            color: NytoColors.creamMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: _block,
-                    tooltip: 'Block',
-                    icon: Icon(
-                      Icons.block,
-                      color: NytoColors.cream.withValues(alpha: 0.65),
-                    ),
-                  ),
-                ],
+            ChatHeader(
+              title: _name,
+              subtitle: _subtitle,
+              avatar: ChatAvatar(
+                name: _name,
+                seed: widget.peerUserId,
+                size: 40,
               ),
+              link: _link?.state,
+              actions: [
+                NytoIconButton(
+                  icon: Icons.more_horiz_rounded,
+                  tooltip: 'Report or block',
+                  onPressed: _showActions,
+                ),
+              ],
             ),
-            Divider(
-              height: 1,
-              color: NytoColors.cream.withValues(alpha: 0.08),
-            ),
+            if (_link != null) ChatLinkBanner(link: _link!.state),
             Expanded(child: _body()),
-            if (_incomingRequest) _requestBar(),
-            if (!_incomingRequest && _status == 'ACTIVE') _composer(),
-            if (!_incomingRequest && _status == 'PENDING')
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-                child: Text(
-                  _messages.any((m) => m.isYou)
-                      ? 'Request sent. They need to accept.'
-                      : 'Send one message. They have to accept before you can chat.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.4,
-                    color: NytoColors.creamMuted,
-                  ),
-                ),
-              ),
-            if (!_incomingRequest &&
-                _status == 'PENDING' &&
-                !_messages.any((m) => m.isYou))
-              _composer(),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10, top: 4),
-              child: Text(
-                'Private · from a NYTO table',
-                style: GoogleFonts.dmSans(
-                  fontSize: 11,
-                  color: NytoColors.creamMuted,
-                ),
-              ),
-            ),
+            if (ready) _footer(),
+            if (!ready)
+              SizedBox(height: MediaQuery.paddingOf(context).bottom),
           ],
         ),
       ),
@@ -382,182 +417,155 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   }
 
   Widget _body() {
-    if (_loading) {
-      return const Center(
-        child: CircularProgressIndicator(color: NytoColors.ctaSoft),
-      );
-    }
+    if (_loading) return const ChatThreadSkeleton();
     if (_error != null) {
-      return Center(
-        child: Text(
-          _error!,
-          style: GoogleFonts.dmSans(
-            color: NytoColors.cream.withValues(alpha: 0.7),
+      return ListView(
+        padding: const EdgeInsets.all(NytoSpace.gutter),
+        children: [
+          NytoErrorBanner(
+            title: 'Couldn’t open this chat',
+            message: _error!,
+            onRetry: _bootstrap,
           ),
-        ),
+        ],
       );
     }
-    if (_messages.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(28),
-          child: Text(
-            'Say hi. They’ll get a message request.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
-              color: NytoColors.cream.withValues(alpha: 0.5),
-            ),
-          ),
-        ),
-      );
-    }
-    return ListView.builder(
-      controller: _scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      itemCount: _messages.length,
-      itemBuilder: (_, i) {
-        final msg = _messages[i];
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Align(
-            alignment: msg.isYou ? Alignment.centerRight : Alignment.centerLeft,
-            child: Column(
-              crossAxisAlignment:
-                  msg.isYou ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-              children: [
-                Container(
-                  constraints: BoxConstraints(
-                    maxWidth: MediaQuery.sizeOf(context).width * 0.78,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: msg.isYou
-                        ? const LinearGradient(
-                            colors: [NytoColors.ctaDeep, NytoColors.cta],
-                          )
-                        : null,
-                    color: msg.isYou ? null : NytoColors.surface,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Text(
-                    msg.text,
-                    style: GoogleFonts.dmSans(
-                      fontSize: 14,
-                      height: 1.4,
-                      color: NytoColors.cream,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  _timeLabel(msg.createdAt),
-                  style: GoogleFonts.dmSans(
-                    fontSize: 11,
-                    color: NytoColors.creamMuted,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    return ChatMessageList(
+      controller: _scroll,
+      lines: _thread.lines,
+      onRetry: (l) => _send(l),
+      loadingOlder: _loadingOlder,
+      onNearTop: _nextCursor == null ? null : _loadOlder,
+      top: _nextCursor == null ? _intro() : null,
     );
   }
 
-  Widget _requestBar() {
+  Widget _intro() {
+    final line = _incoming
+        ? '$_name sat at a table with you and would like to keep talking.'
+        : _thread.isEmpty && _status == 'PENDING'
+            ? 'You shared a table. Say hello — your first message goes to '
+                '$_name as a request.'
+            : 'You shared a NYTO table. Only the two of you can see this '
+                'chat.';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.lg,
+        NytoSpace.lg,
+        NytoSpace.lg,
+        NytoSpace.md,
+      ),
       child: Column(
         children: [
-          Text(
-            '${widget.peerName} wants to chat. Accept to reply.',
-            textAlign: TextAlign.center,
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              color: NytoColors.cream.withValues(alpha: 0.65),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _decline,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: NytoColors.cream,
-                    side: BorderSide(
-                      color: NytoColors.cream.withValues(alpha: 0.25),
-                    ),
-                  ),
-                  child: const Text('Decline'),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _accept,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: NytoColors.cta,
-                    foregroundColor: NytoColors.cream,
-                  ),
-                  child: const Text('Accept'),
-                ),
-              ),
-            ],
-          ),
+          ChatAvatar(name: _name, seed: widget.peerUserId, size: 64),
+          const SizedBox(height: NytoSpace.sm),
+          Text(_name, style: NytoText.title3),
+          const SizedBox(height: NytoSpace.xxs),
+          Text(line, textAlign: TextAlign.center, style: NytoText.footnote),
         ],
       ),
     );
   }
 
-  Widget _composer() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              enabled: !_sending,
-              style: GoogleFonts.dmSans(fontSize: 15, color: NytoColors.cream),
-              minLines: 1,
-              maxLines: 4,
-              textInputAction: TextInputAction.send,
-              onSubmitted: (_) => _send(),
-              decoration: InputDecoration(
-                hintText: 'Message…',
-                hintStyle: GoogleFonts.dmSans(color: NytoColors.creamMuted),
-                filled: true,
-                fillColor: NytoColors.surface,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
+  Widget _footer() {
+    if (_incoming) return _requestPanel();
+    if (_status == 'DECLINED') {
+      return const SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.only(bottom: NytoSpace.sm),
+          child: ChatNotice(
+            icon: Icons.lock_outline_rounded,
+            text: 'This chat is closed.',
+          ),
+        ),
+      );
+    }
+    if (_status == 'PENDING' && _hasMine) {
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: NytoSpace.sm),
+          child: ChatNotice(
+            icon: Icons.hourglass_empty_rounded,
+            text: 'Request sent. You can keep talking once $_name accepts.',
+          ),
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_status == 'PENDING')
+          ChatNotice(
+            icon: Icons.mark_chat_read_outlined,
+            text: 'Your first message goes as a request. $_name can accept '
+                'or decline.',
+          ),
+        ChatComposer(
+          controller: _controller,
+          focusNode: _focus,
+          hint: _status == 'PENDING' ? 'Say hello to $_name' : 'Message',
+          onSend: _send,
+        ),
+      ],
+    );
+  }
+
+  Widget _requestPanel() {
+    return Container(
+      decoration: const BoxDecoration(
+        color: NytoColors.surfaceElevated,
+        border: Border(top: BorderSide(color: NytoColors.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.gutter,
+        NytoSpace.md,
+        NytoSpace.gutter,
+        NytoSpace.xs,
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text('$_name wants to keep talking', style: NytoText.bodyStrong),
+            const SizedBox(height: 2),
+            Text(
+              'Accept to reply. Decline removes the request from your inbox.',
+              style: NytoText.footnote,
+            ),
+            const SizedBox(height: NytoSpace.md),
+            Row(
+              children: [
+                Expanded(
+                  child: NytoButton.secondary(
+                    label: 'Decline',
+                    size: NytoButtonSize.medium,
+                    loading: _declining,
+                    onPressed: _accepting ? null : _decline,
+                  ),
                 ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
+                const SizedBox(width: NytoSpace.sm),
+                Expanded(
+                  child: NytoButton(
+                    label: 'Accept',
+                    size: NytoButtonSize.medium,
+                    loading: _accepting,
+                    onPressed: _declining ? null : _accept,
+                  ),
                 ),
+              ],
+            ),
+            Center(
+              child: NytoButton.text(
+                label: 'Report or block',
+                onPressed: _showActions,
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Material(
-            color: NytoColors.cta,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _sending ? null : _send,
-              child: const SizedBox(
-                width: 46,
-                height: 46,
-                child: Icon(Icons.send_rounded, size: 20, color: NytoColors.cream),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,42 +1,63 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:flutter/services.dart';
+import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/features/settings/settings_chrome.dart';
 
-/// Guest Help Center → live `POST /support`.
-Future<void> showOpenTicketSheet(BuildContext context) async {
+/// Contact NYTO → live `POST /support` (a guest SupportTicket).
+///
+/// [category] pre-selects one of BOOKING, PAYMENT, DOOR, NIGHT, FEEDBACK,
+/// OTHER. API errors are shown verbatim; success is a real confirmation with
+/// the ticket reference.
+Future<void> showOpenTicketSheet(
+  BuildContext context, {
+  String category = 'OTHER',
+  String? subject,
+}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: NytoColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (ctx) => _OpenTicketSheet(
+      initialCategory: category,
+      initialSubject: subject,
     ),
-    builder: (ctx) => const _OpenTicketSheet(),
   );
 }
 
 class _OpenTicketSheet extends StatefulWidget {
-  const _OpenTicketSheet();
+  const _OpenTicketSheet({required this.initialCategory, this.initialSubject});
+
+  final String initialCategory;
+  final String? initialSubject;
 
   @override
   State<_OpenTicketSheet> createState() => _OpenTicketSheetState();
 }
 
 class _OpenTicketSheetState extends State<_OpenTicketSheet> {
-  final _subject = TextEditingController();
+  late final _subject = TextEditingController(text: widget.initialSubject);
   final _message = TextEditingController();
-  String _category = 'OTHER';
+  late String _category = _categories.any((c) => c.$1 == widget.initialCategory)
+      ? widget.initialCategory
+      : 'OTHER';
   bool _busy = false;
   String? _error;
+  bool _subjectMissing = false;
+  bool _messageMissing = false;
 
-  static const _categories = <(String, String)>[
-    ('BOOKING', 'Booking'),
-    ('PAYMENT', 'Payment'),
-    ('DOOR', 'Check-in / door'),
-    ('NIGHT', 'Night experience'),
-    ('FEEDBACK', 'Feedback'),
-    ('OTHER', 'Other'),
+  /// Set once the ticket exists — swaps the form for the success view.
+  String? _reference;
+
+  static const _categories = <(String, String, IconData)>[
+    ('BOOKING', 'Booking', Icons.event_seat_outlined),
+    ('PAYMENT', 'Payment', Icons.payments_outlined),
+    ('DOOR', 'Check-in', Icons.qr_code_2_rounded),
+    ('NIGHT', 'The night', Icons.restaurant_outlined),
+    ('FEEDBACK', 'Feedback', Icons.lightbulb_outline_rounded),
+    ('OTHER', 'Something else', Icons.more_horiz_rounded),
   ];
 
   @override
@@ -49,28 +70,37 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
   Future<void> _submit() async {
     final subject = _subject.text.trim();
     final message = _message.text.trim();
-    if (subject.isEmpty || message.isEmpty) {
-      setState(() => _error = 'Subject and details are required.');
-      return;
-    }
     setState(() {
-      _busy = true;
+      _subjectMissing = subject.isEmpty;
+      _messageMissing = message.isEmpty;
       _error = null;
     });
+    if (subject.isEmpty || message.isEmpty) return;
+
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
     try {
-      await supportApi.createTicket(
+      final json = await supportApi.createTicket(
         subject: subject,
         category: _category,
         message: message,
       );
       if (!mounted) return;
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ticket sent — NYTO will follow up.'),
-          backgroundColor: NytoColors.surface,
-        ),
-      );
+      final ticket = json['ticket'];
+      final id = ticket is Map ? '${ticket['id'] ?? ''}' : '';
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _busy = false;
+        _reference = id.length >= 6
+            ? id.substring(id.length - 6).toUpperCase()
+            : (id.isEmpty ? '' : id.toUpperCase());
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = e.message;
+      });
     } catch (err) {
       if (!mounted) return;
       setState(() {
@@ -83,131 +113,188 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
   @override
   Widget build(BuildContext context) {
     final inset = MediaQuery.viewInsetsOf(context).bottom;
+    return AnimatedPadding(
+      duration: settingsMotion(context, const Duration(milliseconds: 180)),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: inset),
+      child: AnimatedSwitcher(
+        duration: settingsMotion(context, const Duration(milliseconds: 220)),
+        switchInCurve: Curves.easeOutCubic,
+        child: _reference != null
+            ? _SentView(
+                key: const ValueKey('sent'),
+                reference: _reference!,
+                onDone: () => Navigator.of(context).pop(),
+              )
+            : _buildForm(),
+      ),
+    );
+  }
+
+  Widget _buildForm() {
+    return SingleChildScrollView(
+      key: const ValueKey('form'),
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.xl,
+        0,
+        NytoSpace.xl,
+        NytoSpace.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            header: true,
+            child: Text('Contact NYTO', style: NytoText.title2),
+          ),
+          const SizedBox(height: NytoSpace.xs),
+          Text(
+            'Tell us what’s going on. A person on the NYTO team reads every '
+            'message.',
+            style: NytoText.callout,
+          ),
+          const SizedBox(height: NytoSpace.xl),
+          Text('What’s it about?', style: NytoText.label),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: NytoSpace.xs,
+            runSpacing: NytoSpace.xs,
+            children: [
+              for (final c in _categories)
+                NytoChip(
+                  label: c.$2,
+                  icon: c.$3,
+                  selected: _category == c.$1,
+                  onTap: _busy ? null : () => setState(() => _category = c.$1),
+                ),
+            ],
+          ),
+          const SizedBox(height: NytoSpace.xl),
+          TextField(
+            controller: _subject,
+            enabled: !_busy,
+            maxLength: 160,
+            textCapitalization: TextCapitalization.sentences,
+            textInputAction: TextInputAction.next,
+            style: NytoText.body,
+            onChanged: (_) {
+              if (_subjectMissing) setState(() => _subjectMissing = false);
+            },
+            decoration: InputDecoration(
+              labelText: 'Subject',
+              hintText: 'A few words',
+              counterText: '',
+              errorText: _subjectMissing ? 'Add a subject.' : null,
+            ),
+          ),
+          const SizedBox(height: NytoSpace.sm),
+          TextField(
+            controller: _message,
+            enabled: !_busy,
+            minLines: 4,
+            maxLines: 8,
+            maxLength: 2000,
+            textCapitalization: TextCapitalization.sentences,
+            style: NytoText.body,
+            onChanged: (_) {
+              if (_messageMissing) setState(() => _messageMissing = false);
+            },
+            decoration: InputDecoration(
+              labelText: 'Details',
+              hintText: 'What happened, and when?',
+              alignLabelWithHint: true,
+              errorText: _messageMissing ? 'Tell us a little more.' : null,
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: NytoSpace.sm),
+            NytoErrorBanner(
+              title: 'Message not sent',
+              message: _error!,
+              onDismiss: () => setState(() => _error = null),
+            ),
+          ],
+          const SizedBox(height: NytoSpace.lg),
+          NytoButton(
+            label: _busy ? 'Sending' : 'Send message',
+            loading: _busy,
+            onPressed: _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SentView extends StatelessWidget {
+  const _SentView({super.key, required this.reference, required this.onDone});
+
+  final String reference;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + inset),
-      child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.xl,
+        NytoSpace.xs,
+        NytoSpace.xl,
+        NytoSpace.xl,
+      ),
+      child: Semantics(
+        liveRegion: true,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
+            Container(
+              width: 64,
+              height: 64,
+              decoration: const BoxDecoration(
+                color: NytoColors.ctaTint,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                size: 32,
+                color: NytoColors.cta,
+              ),
+            ),
+            const SizedBox(height: NytoSpace.lg),
+            Text(
+              'Message sent',
+              textAlign: TextAlign.center,
+              style: NytoText.title2,
+            ),
+            const SizedBox(height: NytoSpace.xs),
+            Text(
+              'The NYTO team has it and will get back to you.',
+              textAlign: TextAlign.center,
+              style: NytoText.callout,
+            ),
+            if (reference.isNotEmpty) ...[
+              const SizedBox(height: NytoSpace.lg),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: NytoSpace.md,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
-                  color: NytoColors.cream.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(99),
+                  color: NytoColors.surfaceSoft,
+                  borderRadius: BorderRadius.circular(NytoRadius.sm),
                 ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Open a ticket',
-              style: GoogleFonts.dmSerifDisplay(
-                fontSize: 24,
-                color: NytoColors.cream,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Goes to NYTO ops — same inbox as venue Contact NYTO.',
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                color: NytoColors.cream.withValues(alpha: 0.55),
-              ),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              'Category',
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: NytoColors.creamMuted,
-              ),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              // ignore: deprecated_member_use
-              value: _category,
-              dropdownColor: NytoColors.surface,
-              style: GoogleFonts.dmSans(color: NytoColors.cream),
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: NytoColors.bg,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-              items: [
-                for (final c in _categories)
-                  DropdownMenuItem(value: c.$1, child: Text(c.$2)),
-              ],
-              onChanged: _busy
-                  ? null
-                  : (v) {
-                      if (v != null) setState(() => _category = v);
-                    },
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _subject,
-              enabled: !_busy,
-              style: GoogleFonts.dmSans(color: NytoColors.cream),
-              decoration: InputDecoration(
-                labelText: 'Subject',
-                labelStyle: GoogleFonts.dmSans(color: NytoColors.creamMuted),
-                filled: true,
-                fillColor: NytoColors.bg,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _message,
-              enabled: !_busy,
-              maxLines: 4,
-              style: GoogleFonts.dmSans(color: NytoColors.cream),
-              decoration: InputDecoration(
-                labelText: 'Details',
-                labelStyle: GoogleFonts.dmSans(color: NytoColors.creamMuted),
-                filled: true,
-                fillColor: NytoColors.bg,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                _error!,
-                style: GoogleFonts.dmSans(
-                  fontSize: 13,
-                  color: const Color(0xFFE57373),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Reference', style: NytoText.footnote),
+                    const SizedBox(width: 10),
+                    Text(reference, style: NytoText.mono),
+                  ],
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _busy ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: NytoColors.cta,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: Text(
-                _busy ? 'Sending…' : 'Send to NYTO',
-                style: GoogleFonts.dmSans(fontWeight: FontWeight.w700),
-              ),
-            ),
+            const SizedBox(height: NytoSpace.xl),
+            NytoButton(label: 'Done', onPressed: onDone),
           ],
         ),
       ),

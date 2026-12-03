@@ -58,6 +58,35 @@ class FakeAuthRepository extends AuthRepository {
     return _user;
   }
 
+  int emailRequestCount = 0;
+  int emailVerifyCount = 0;
+  String? lastEmail;
+
+  @override
+  Future<OtpChallengeInfo> requestEmailCode(String email) async {
+    emailRequestCount++;
+    lastEmail = email;
+    final error = requestError;
+    if (error != null) throw error;
+    return OtpChallengeInfo(
+      destination: email,
+      maskedDestination: 'a•••@example.com',
+      expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      resendAfter: resendAfter,
+    );
+  }
+
+  @override
+  Future<AuthUser> verifyEmailCode({
+    required String email,
+    required String code,
+  }) async {
+    emailVerifyCount++;
+    final error = verifyError;
+    if (error != null) throw error;
+    return _user;
+  }
+
   @override
   Future<AuthUser> signInWithGoogle(String idToken) async {
     googleExchangeCount++;
@@ -510,6 +539,93 @@ void main() {
       expect(repo.googleExchangeCount, 0);
       expect(auth.state.stage, AuthStage.choice);
       expect(auth.user, isNull);
+      addTearDown(auth.dispose);
+    });
+  });
+
+  group('email code', () {
+    test('switching to email sends the code to the inbox', () async {
+      final auth = build();
+      auth.useChannel(AuthChannel.email);
+      auth.setEmail(' asha@example.com ');
+      expect(auth.canSubmitContact, isTrue);
+
+      await auth.sendCode();
+
+      expect(repo.emailRequestCount, 1);
+      expect(repo.requestCount, 0);
+      expect(repo.lastEmail, 'asha@example.com');
+      expect(auth.state.stage, AuthStage.otpVerify);
+      expect(auth.state.autofillActive, isFalse);
+      addTearDown(auth.dispose);
+    });
+
+    test('an invalid email cannot be sent', () async {
+      final auth = build();
+      auth.useChannel(AuthChannel.email);
+      auth.setEmail('asha@');
+
+      expect(auth.canSubmitContact, isFalse);
+      await auth.sendCode();
+
+      expect(repo.emailRequestCount, 0);
+      expect(auth.state.error, isNotNull);
+      addTearDown(auth.dispose);
+    });
+
+    test('a complete code verifies against the email', () async {
+      final auth = build();
+      auth.useChannel(AuthChannel.email);
+      auth.setEmail('asha@example.com');
+      await auth.sendCode();
+
+      auth.setCode('123456');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(repo.emailVerifyCount, 1);
+      expect(repo.verifyCount, 0);
+      expect(auth.user, isNotNull);
+      addTearDown(auth.dispose);
+    });
+  });
+
+  group('attempts', () {
+    test('each wrong code uses up one attempt', () async {
+      repo.verifyError = const AuthFailure(
+        AuthFailureKind.invalidCode,
+        'That code is not right.',
+      );
+      final auth = build();
+      auth.setPhone('9876543210');
+      await auth.sendCode();
+      expect(auth.attemptsLeft, AuthController.maxCodeAttempts);
+
+      auth.setCode('000000');
+      await Future<void>.delayed(Duration.zero);
+      auth.setCode('111111');
+      await Future<void>.delayed(Duration.zero);
+
+      expect(auth.failedAttempts, 2);
+      expect(auth.attemptsLeft, AuthController.maxCodeAttempts - 2);
+      addTearDown(auth.dispose);
+    });
+
+    test('a fresh code resets the attempts', () async {
+      repo.verifyError = const AuthFailure(
+        AuthFailureKind.invalidCode,
+        'That code is not right.',
+      );
+      repo.resendAfter = Duration.zero;
+      final auth = build();
+      auth.setPhone('9876543210');
+      await auth.sendCode();
+      auth.setCode('000000');
+      await Future<void>.delayed(Duration.zero);
+      expect(auth.failedAttempts, 1);
+
+      await auth.resendCode();
+
+      expect(auth.failedAttempts, 0);
       addTearDown(auth.dispose);
     });
   });

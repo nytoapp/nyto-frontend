@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
+/// Single tap — picks and moves on.
 class GenderStep extends StatefulWidget {
   const GenderStep({
     super.key,
@@ -38,7 +37,8 @@ class _GenderStepState extends State<GenderStep> {
       _navigating = true;
     });
 
-    await Future<void>.delayed(const Duration(milliseconds: 220));
+    // Long enough to see the selection land, short enough to feel instant.
+    await Future<void>.delayed(const Duration(milliseconds: 260));
     if (!mounted) return;
 
     // Still the top route? Then advance exactly once.
@@ -67,26 +67,36 @@ class _GenderStepState extends State<GenderStep> {
       step: 4,
       totalSteps: OnboardingData.totalSteps,
       showBack: widget.allowBack,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: NytoSpace.xl),
         children: [
           const OnboardingTitle(
-            'How should we seat you?',
-            subtitle: 'One tap. We move on right away.',
+            'How do you identify?',
+            subtitle: 'It helps us keep every table balanced.',
           ),
-          const SizedBox(height: 36),
-          ...OnboardingOptions.genders.map((g) {
-            final selected = widget.data.gender == g.id;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _GenderTile(
-                label: g.label,
-                selected: selected,
-                enabled: !_navigating,
-                onTap: () => _pick(g.id),
+          const SizedBox(height: NytoSpace.xxl),
+          for (var i = 0; i < OnboardingOptions.genders.length; i++)
+            NytoReveal(
+              index: i + 2,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _GenderTile(
+                  label: OnboardingOptions.genders[i].label,
+                  selected:
+                      widget.data.gender == OnboardingOptions.genders[i].id,
+                  enabled: !_navigating,
+                  onTap: () => _pick(OnboardingOptions.genders[i].id),
+                ),
               ),
-            );
-          }),
+            ),
+          const SizedBox(height: NytoSpace.xs),
+          NytoReveal(
+            index: 6,
+            child: Text(
+              'Tap one and we’ll move on.',
+              style: NytoText.caption,
+            ),
+          ),
         ],
       ),
     );
@@ -108,47 +118,58 @@ class _GenderTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      inMutuallyExclusiveGroup: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      onTap: enabled ? onTap : null,
+      child: NytoCard(
         onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(20),
-        splashColor: Colors.transparent,
-        highlightColor: Colors.transparent,
-        child: NytoGlass.panel(
-          selected: selected,
-          borderRadius: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 22),
-          child: SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                Text(
+        selected: selected,
+        flat: true,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: SizedBox(
+          height: 60,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
                   label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w600,
-                    color: selected
-                        ? Colors.white
-                        : NytoColors.cream.withValues(alpha: 0.92),
+                  style: NytoText.headline.copyWith(
+                    color: selected ? NytoColors.ctaDeep : NytoColors.headline,
                   ),
                 ),
-                const Spacer(),
-                AnimatedScale(
-                  scale: selected ? 1 : 0.6,
-                  duration: const Duration(milliseconds: 240),
-                  child: Icon(
-                    Icons.arrow_forward_rounded,
-                    color: selected
-                        ? Colors.white
-                        : NytoColors.cream.withValues(alpha: 0.25),
-                    size: 22,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              _Radio(selected: selected),
+            ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _Radio extends StatelessWidget {
+  const _Radio({required this.selected});
+
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      width: 22,
+      height: 22,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? NytoColors.cta : NytoColors.borderStrong,
+          width: selected ? 6.5 : 1.5,
+        ),
+        color: NytoColors.surfaceElevated,
       ),
     );
   }

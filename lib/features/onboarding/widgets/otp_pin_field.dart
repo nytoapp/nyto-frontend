@@ -1,20 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
-/// Six-cell OTP input with focus ring and auto-advance.
+/// Six-box OTP input. One hidden field drives the boxes, so paste, SMS
+/// autofill and backspace all behave like a normal text field; focus
+/// advances box by box as digits arrive.
 class OtpPinField extends StatefulWidget {
   const OtpPinField({
     super.key,
     required this.controller,
     this.onChanged,
     this.onCompleted,
+    this.hasError = false,
+    this.enabled = true,
+    this.autofocus = true,
   });
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onCompleted;
+
+  /// Red outline after a rejected code.
+  final bool hasError;
+  final bool enabled;
+  final bool autofocus;
+
+  static const length = 6;
 
   @override
   State<OtpPinField> createState() => _OtpPinFieldState();
@@ -22,104 +33,181 @@ class OtpPinField extends StatefulWidget {
 
 class _OtpPinFieldState extends State<OtpPinField> {
   final FocusNode _focus = FocusNode();
+  String _last = '';
 
   @override
   void initState() {
     super.initState();
+    _last = widget.controller.text;
     widget.controller.addListener(_onText);
-    _focus.addListener(() => setState(() {}));
+    _focus.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(covariant OtpPinField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onText);
+      widget.controller.addListener(_onText);
+      _last = widget.controller.text;
+    }
   }
 
   @override
   void dispose() {
     widget.controller.removeListener(_onText);
+    _focus.removeListener(_onFocus);
     _focus.dispose();
     super.dispose();
   }
 
+  void _onFocus() {
+    if (mounted) setState(() {});
+  }
+
   void _onText() {
-    widget.onChanged?.call(widget.controller.text);
-    if (widget.controller.text.length >= 6) {
-      widget.onCompleted?.call();
-    }
-    setState(() {});
+    final text = widget.controller.text;
+    // Selection-only changes also notify; only real edits count.
+    if (text == _last) return;
+    _last = text;
+    widget.onChanged?.call(text);
+    if (text.length >= OtpPinField.length) widget.onCompleted?.call();
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final text = widget.controller.text;
     final focused = _focus.hasFocus;
+    final filled = text.length;
 
-    return GestureDetector(
-      onTap: () => _focus.requestFocus(),
-      child: Stack(
-        children: [
-          Row(
-            children: List.generate(6, (i) {
-              final char = text.length > i ? text[i] : '';
-              final active = focused &&
-                  (text.length == i || (text.length >= 6 && i == 5));
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: i < 5 ? 8 : 0),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    curve: Curves.easeOutCubic,
-                    height: 56,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      color: NytoColors.cream.withValues(alpha: 0.04),
-                      border: Border.all(
-                        color: active
-                            ? NytoColors.ctaSoft
-                            : char.isNotEmpty
-                                ? NytoColors.cta.withValues(alpha: 0.45)
-                                : NytoColors.cream.withValues(alpha: 0.12),
-                        width: active ? 1.6 : 1,
+    return Semantics(
+      textField: true,
+      label: 'Six digit code',
+      value: '$filled of ${OtpPinField.length} digits entered',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.enabled ? _focus.requestFocus : null,
+        child: Stack(
+          children: [
+            ExcludeSemantics(
+              child: Row(
+                children: List.generate(OtpPinField.length, (i) {
+                  final char = filled > i ? text[i] : '';
+                  final active = focused &&
+                      widget.enabled &&
+                      (filled == i ||
+                          (filled >= OtpPinField.length &&
+                              i == OtpPinField.length - 1));
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        right: i < OtpPinField.length - 1 ? NytoSpace.xs : 0,
                       ),
-                      boxShadow: active
-                          ? [
-                              BoxShadow(
-                                color: NytoColors.cta.withValues(alpha: 0.18),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      char,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w700,
-                        color: NytoColors.cream,
-                        height: 1,
+                      child: _Box(
+                        char: char,
+                        active: active,
+                        error: widget.hasError,
+                        // A small gap after the third box reads as "123 456".
+                        gapAfter: i == 2,
                       ),
                     ),
+                  );
+                }),
+              ),
+            ),
+            Positioned.fill(
+              child: Opacity(
+                opacity: 0,
+                child: TextField(
+                  focusNode: _focus,
+                  controller: widget.controller,
+                  enabled: widget.enabled,
+                  autofocus: widget.autofocus,
+                  keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  maxLength: OtpPinField.length,
+                  showCursor: false,
+                  enableInteractiveSelection: false,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    counterText: '',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    filled: false,
                   ),
-                ),
-              );
-            }),
-          ),
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0,
-              child: TextField(
-                focusNode: _focus,
-                controller: widget.controller,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                autofocus: true,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(
-                  counterText: '',
-                  border: InputBorder.none,
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Box extends StatelessWidget {
+  const _Box({
+    required this.char,
+    required this.active,
+    required this.error,
+    required this.gapAfter,
+  });
+
+  final String char;
+  final bool active;
+  final bool error;
+  final bool gapAfter;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasChar = char.isNotEmpty;
+    final Color border;
+    final double width;
+    if (error) {
+      border = NytoColors.danger;
+      width = 1.5;
+    } else if (active) {
+      border = NytoColors.cta;
+      width = 1.5;
+    } else if (hasChar) {
+      border = NytoColors.borderStrong;
+      width = 1;
+    } else {
+      border = NytoColors.border;
+      width = 1;
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(right: gapAfter ? NytoSpace.xxs : 0),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        height: 58,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(NytoRadius.sm + 2),
+          color: NytoColors.surfaceElevated,
+          border: Border.all(color: border, width: width),
+        ),
+        child: hasChar
+            ? Text(
+                char,
+                style: NytoText.code.copyWith(letterSpacing: 0, fontSize: 24),
+              )
+            : active
+                ? Container(
+                    width: 2,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: NytoColors.cta,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  )
+                : null,
       ),
     );
   }

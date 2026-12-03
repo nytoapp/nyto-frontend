@@ -1,149 +1,252 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/features/settings/open_ticket_sheet.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
+typedef HelpArticle = ({String heading, String body});
+
+/// One help topic: serif title, readable answer cards, and a way out to a
+/// real person at the bottom.
 class HelpTopicScreen extends StatelessWidget {
   const HelpTopicScreen({
     super.key,
     required this.title,
     required this.articles,
+    this.highlight,
   });
 
   final String title;
-  final List<({String heading, String body})> articles;
+  final List<HelpArticle> articles;
+
+  /// Heading to show first (from a Help Center search hit).
+  final String? highlight;
 
   @override
   Widget build(BuildContext context) {
+    final ordered = [...articles];
+    if (highlight != null) {
+      final i = ordered.indexWhere((a) => a.heading == highlight);
+      if (i > 0) ordered.insert(0, ordered.removeAt(i));
+    }
+    final reduce = MediaQuery.disableAnimationsOf(context);
+
     return SettingsPageScaffold(
-      title: title,
+      title: 'Help',
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.gutter,
+          NytoSpace.xs,
+          NytoSpace.gutter,
+          NytoSpace.xxl,
+        ),
         children: [
-          Text(
-            title,
-            style: GoogleFonts.dmSerifDisplay(
-              fontSize: 28,
-              height: 1.15,
-              color: NytoColors.cream,
-            ),
+          SettingsIntro(
+            eyebrow: 'Help Center',
+            title: title,
+            body: HelpTopics.summaryFor(title),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Placeholder help for now — real articles later.',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              color: NytoColors.cream.withValues(alpha: 0.45),
-            ),
-          ),
-          const SizedBox(height: 20),
-          for (final a in articles) ...[
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: NytoGlass.panel(
-                borderRadius: 18,
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      a.heading,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: NytoColors.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      a.body,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        height: 1.5,
-                        color: NytoColors.cream.withValues(alpha: 0.62),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          for (var i = 0; i < ordered.length; i++) ...[
+            if (reduce)
+              _ArticleCard(article: ordered[i])
+            else
+              NytoReveal(index: i, child: _ArticleCard(article: ordered[i])),
+            const SizedBox(height: NytoSpace.sm),
           ],
+          const SizedBox(height: NytoSpace.lg),
+          Center(
+            child: Text(
+              'Still stuck?',
+              style: NytoText.footnote,
+            ),
+          ),
+          const SizedBox(height: NytoSpace.xxs),
+          Center(
+            child: NytoButton.text(
+              label: 'Message the NYTO team',
+              trailingIcon: Icons.arrow_forward_rounded,
+              onPressed: () => showOpenTicketSheet(context),
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-/// Temporary help copy — replace with real content later.
+class _ArticleCard extends StatelessWidget {
+  const _ArticleCard({required this.article});
+
+  final HelpArticle article;
+
+  @override
+  Widget build(BuildContext context) {
+    return NytoCard(
+      flat: true,
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.lg,
+        NytoSpace.md,
+        NytoSpace.lg,
+        NytoSpace.lg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(article.heading, style: NytoText.headline),
+          ),
+          const SizedBox(height: NytoSpace.xs),
+          Text(article.body, style: NytoText.body.on(NytoColors.subtext)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Help copy shown in the app. Keep it true to what the product does today.
 class HelpTopics {
-  static List<({String heading, String body})> articlesFor(String title) {
+  HelpTopics._();
+
+  static const gettingStarted = 'Getting started';
+  static const reservations = 'Bookings & payments';
+  static const account = 'Your account';
+  static const safety = 'Safety & trust';
+  static const partnerships = 'Hosting & partnerships';
+
+  /// Topics in display order, with their row icon.
+  static const all = <({String title, IconData icon})>[
+    (title: gettingStarted, icon: Icons.door_front_door_outlined),
+    (title: reservations, icon: Icons.event_available_outlined),
+    (title: account, icon: Icons.person_outline_rounded),
+    (title: safety, icon: Icons.shield_outlined),
+    (title: partnerships, icon: Icons.storefront_outlined),
+  ];
+
+  static String summaryFor(String title) => switch (title) {
+        gettingStarted => 'How a NYTO table comes together.',
+        reservations => 'Seats, holds, cancelling and refunds.',
+        account => 'Signing in, your profile and your data.',
+        safety => 'Who you sit with and what to do if something’s off.',
+        partnerships => 'For restaurants and hosts.',
+        _ => 'Answers from the NYTO team.',
+      };
+
+  static List<HelpArticle> articlesFor(String title) {
     switch (title) {
-      case 'Getting started':
+      case gettingStarted:
         return const [
           (
             heading: 'How NYTO works',
             body:
-                'Book a seat at a shared dinner or lunch. We match you with people in your city. Show up, meet the table, enjoy the night.',
+                'Book a seat at a shared table in a good Hyderabad restaurant. '
+                'Up to six guests, matched to get along. About 24 hours before '
+                'the night your table is revealed and a group chat opens.',
           ),
           (
             heading: 'Your first booking',
             body:
-                'Pick a night from Home, reserve your seat, and we’ll confirm the venue closer to the date. Keep notifications on so you don’t miss updates.',
+                'Pick a table from Home, choose your seats and pay to confirm. '
+                'Your booking and entry code live in My bookings.',
+          ),
+          (
+            heading: 'On the night',
+            body:
+                'Show your entry code at the door and the venue team will '
+                'check you in. Each night you attend adds to your streak.',
           ),
         ];
+      case reservations:
+      // Previous topic names, kept for older call sites.
       case 'Events & reservations':
         return const [
           (
-            heading: 'Changing or cancelling',
+            heading: 'When booking opens',
             body:
-                'You can manage upcoming reservations from My Bookings. Cancel unpaid holds anytime, or paid seats before the night starts — refunds follow NYTO’s capture ledger.',
+                'Weekend nights open on Thursday at 9 AM. Weekday nights open '
+                'three days before, also at 9 AM. Until then a table shows a '
+                'countdown.',
           ),
           (
-            heading: 'Venue & timing',
+            heading: 'Your seat is held while you pay',
             body:
-                'Exact venue details are shared before the event. Arrive on time so the table can start together.',
+                'Starting checkout holds your seat for 20 minutes. If payment '
+                'doesn’t finish in that time, the seat goes back on the table.',
+          ),
+          (
+            heading: 'Cancelling and refunds',
+            body:
+                'Cancel from the booking in My bookings. Paid seats are '
+                'refunded to your original payment method through Razorpay.',
+          ),
+          (
+            heading: 'Prices and GST',
+            body:
+                'The seat price is shown up front. GST at 5% is added at '
+                'checkout, and you see the full total before you pay.',
           ),
         ];
+      case account:
       case 'Your account & app':
         return const [
           (
-            heading: 'Profile basics',
+            heading: 'Signing in',
             body:
-                'Keep your name, city, and interests up to date so matching stays relevant. You can edit preferences from Profile.',
+                'NYTO has no password. You sign in with Google, Apple, '
+                'Facebook, or a one-time code sent to your phone or email.',
           ),
           (
-            heading: 'Login issues',
+            heading: 'Your profile',
             body:
-                'If you can’t sign in, try resetting your password from Login & Security. Still stuck? Open a support ticket from Help Center.',
+                'Your first name and table one-liner can be edited from '
+                'Profile. Your one-liner is shown to tablemates after the night.',
+          ),
+          (
+            heading: 'Deleting your account',
+            body:
+                'Go to Profile, then Login & security, then Delete account. '
+                'This removes your account for good.',
           ),
         ];
+      case safety:
       case 'Safety & security':
         return const [
           (
-            heading: 'At the table',
+            heading: 'Verified guests',
             body:
-                'NYTO nights are social dinners — be respectful, listen more than you talk, and leave if you ever feel uncomfortable. Report concerns to support.',
+                'Every guest verifies their identity before booking, and every '
+                'night is hosted at a real venue.',
           ),
           (
-            heading: 'Your data',
+            heading: 'At the table',
             body:
-                'We use your profile info to match tables. Full privacy details will live in Privacy Policy (linked from Profile).',
+                'Be kind, listen as much as you talk, and leave if you ever '
+                'feel uncomfortable. The venue team is there to help.',
+          ),
+          (
+            heading: 'Blocking and reporting',
+            body:
+                'You can block anyone from a chat. To report something, '
+                'message the NYTO team from Help Center and we’ll follow up.',
           ),
         ];
+      case partnerships:
       case 'Partnerships':
         return const [
           (
             heading: 'Host with NYTO',
             body:
-                'Restaurants and partners can collaborate on nights out. Partnership intake is coming soon — leave a ticket if you want early access.',
+                'Restaurants can host NYTO tables. Message the NYTO team from '
+                'Help Center with your venue name and area, and we’ll get in '
+                'touch.',
           ),
         ];
       default:
         return const [
           (
-            heading: 'More soon',
-            body: 'Real help articles will replace this placeholder text.',
+            heading: 'Need a hand?',
+            body:
+                'Message the NYTO team from Help Center and a person will get '
+                'back to you.',
           ),
         ];
     }

@@ -10,8 +10,8 @@ import 'package:nyto_app/features/onboarding/widgets/auth/auth_primary_button.da
 import 'package:nyto_app/features/onboarding/widgets/country_code_sheet.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
-/// Auth hub — Zomato-style phone field on the choice screen, OTP as its own
-/// panel, plus Facebook and Google (Apple on iOS).
+/// Auth hub for new guests — phone or email code, plus Google / Apple /
+/// Facebook. Code entry and account confirmation are their own stages.
 class AuthStep extends StatefulWidget {
   const AuthStep({super.key, required this.data, required this.onContinue});
 
@@ -56,7 +56,9 @@ class _AuthStepState extends State<AuthStep> {
         _auth.state.stage == AuthStage.otpVerify &&
         !_didAdvance) {
       _didAdvance = true;
-      _commit(method: 'phone');
+      _commit(
+        method: _auth.channel == AuthChannel.email ? 'email' : 'phone',
+      );
       widget.onContinue();
     }
   }
@@ -69,10 +71,11 @@ class _AuthStepState extends State<AuthStep> {
     widget.data.countryDial = _auth.country.dial;
     widget.data.countryCode = _auth.country.code;
 
-    final phone = user.phone ?? _auth.phoneInput.nationalNumber;
-    if (phone.isNotEmpty) widget.data.phone = phone;
+    final phone = user.phone ??
+        (method == 'phone' ? _auth.phoneInput.nationalNumber : null);
+    if (phone != null && phone.isNotEmpty) widget.data.phone = phone;
 
-    final email = user.email;
+    final email = user.email ?? (method == 'email' ? _auth.email : null);
     if (email != null && email.isNotEmpty) widget.data.email = email;
 
     switch (method) {
@@ -98,19 +101,24 @@ class _AuthStepState extends State<AuthStep> {
     widget.onContinue();
   }
 
+  /// In-app back mirrors system back: step out of OTP / confirm first.
+  void _onBack() {
+    if (!_auth.goBack()) Navigator.of(context).maybePop();
+  }
+
   Widget? _buildFooter() {
     final state = _auth.state;
 
-    // Continue for phone lives on the choice panel itself (Zomato-style).
     switch (state.stage) {
       case AuthStage.choice:
       case AuthStage.phoneInput:
+        // Continue lives under the field on the hub itself.
         return null;
 
       case AuthStage.otpVerify:
         final verifying = state.busy == AuthBusy.verifyingCode;
         return AuthFooterButton(
-          label: verifying ? 'Verifying…' : 'Continue',
+          label: 'Verify',
           loading: verifying,
           enabled: _auth.canSubmitCode,
           onPressed: _auth.canSubmitCode ? _auth.verifyCode : null,
@@ -138,39 +146,11 @@ class _AuthStepState extends State<AuthStep> {
         step: 3,
         totalSteps: OnboardingData.totalSteps,
         resizeForKeyboard: true,
+        onBack: _onBack,
         footer: _buildFooter(),
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 320),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (currentChild, previousChildren) {
-            return Stack(
-              fit: StackFit.expand,
-              alignment: Alignment.topCenter,
-              children: [
-                ...previousChildren,
-                if (currentChild != null) currentChild,
-              ],
-            );
-          },
-          transitionBuilder: (child, animation) {
-            return FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween<Offset>(
-                  begin: const Offset(0, 0.02),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
-              ),
-            );
-          },
-          child: SizedBox(
-            key: ValueKey(state.stage),
-            width: double.infinity,
-            height: double.infinity,
-            child: _buildBody(),
-          ),
+        child: AuthStageSwitcher(
+          stage: state.stage,
+          child: _buildBody(),
         ),
       ),
     );
@@ -183,30 +163,13 @@ class _AuthStepState extends State<AuthStep> {
       case AuthStage.choice:
       case AuthStage.phoneInput:
         return AuthChoicePanel(
+          auth: _auth,
           isIos: _isIos,
-          state: state,
-          phoneValue: _auth.phoneRaw,
-          country: _auth.country,
-          phoneHint: _auth.phoneHint,
-          validationError: _auth.phoneInput.error,
           onPickCountry: _pickCountry,
-          onPhoneChanged: _auth.setPhone,
-          onPhoneFocused: _auth.requestPhoneNumberHint,
-          onContinue: _auth.canSubmitPhone ? _auth.sendCode : null,
-          onFacebook: _auth.signInWithFacebook,
-          onGoogle: _auth.signInWithGoogle,
-          onApple: _auth.signInWithApple,
         );
 
       case AuthStage.otpVerify:
-        return AuthOtpPanel(
-          state: state,
-          code: _auth.code,
-          phoneDisplay: '${_auth.country.dial} ${_auth.phoneRaw}',
-          onChanged: _auth.setCode,
-          onResend: _auth.resendCode,
-          onEditNumber: _auth.goBack,
-        );
+        return AuthOtpPanel(auth: _auth);
 
       case AuthStage.confirm:
         return AuthConfirmPanel(
@@ -220,5 +183,53 @@ class _AuthStepState extends State<AuthStep> {
                   : () => _auth.signInWithGoogle(switchAccount: true),
         );
     }
+  }
+}
+
+/// Calm crossfade between auth stages (hub → code → confirm).
+class AuthStageSwitcher extends StatelessWidget {
+  const AuthStageSwitcher({
+    super.key,
+    required this.stage,
+    required this.child,
+  });
+
+  final AuthStage stage;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return AnimatedSwitcher(
+      duration: Duration(milliseconds: reduce ? 0 : 260),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) {
+        return Stack(
+          fit: StackFit.expand,
+          alignment: Alignment.topCenter,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
+        );
+      },
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.02),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey(stage == AuthStage.phoneInput ? AuthStage.choice : stage),
+        child: child,
+      ),
+    );
   }
 }

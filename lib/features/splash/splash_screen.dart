@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:nyto_app/app/session.dart';
 import 'package:nyto_app/core/media/welcome_video_clip.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/theme/nyto_tokens.dart';
 import 'package:nyto_app/features/auth/welcome_screen.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
 import 'package:nyto_app/features/onboarding/onboarding_flow.dart';
@@ -80,7 +81,48 @@ class _SessionResumeState extends State<SessionResume> {
 
   @override
   Widget build(BuildContext context) {
-    return const Scaffold(backgroundColor: NytoColors.ground);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: NytoColors.ground,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: NytoColors.ground,
+        body: Semantics(
+          label: 'NYTO. Opening your account',
+          liveRegion: true,
+          excludeSemantics: true,
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'NYTO',
+                  style: NytoText.display.copyWith(
+                    fontSize: 44,
+                    letterSpacing: 6,
+                    color: NytoColors.headline,
+                  ),
+                ),
+                const SizedBox(height: NytoSpace.xl),
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: NytoColors.cta,
+                    backgroundColor: NytoColors.ctaTint,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -94,7 +136,8 @@ class NytoOpening extends StatefulWidget {
 
 class _NytoOpeningState extends State<NytoOpening> {
   static const _art = 'assets/brand/nyto_boot_splash.png';
-  static const _hold = Duration(seconds: 2);
+  /// Total time the logo is on screen, counted from the native boot frame.
+  static const _hold = Duration(seconds: 5);
   Timer? _holdTimer;
   bool _left = false;
 
@@ -117,7 +160,8 @@ class _NytoOpeningState extends State<NytoOpening> {
   Future<void> _open() async {
     final already = await _alreadyOnScreen();
     final started = DateTime.now();
-    final warmed = await WelcomeVideoClip.warmFirstClip();
+    // Decode clip one behind the logo but keep it paused on frame 0.
+    final warmed = await WelcomeVideoClip.warmFirstClip(play: false);
     if (!mounted || _left) {
       await warmed?.controller.dispose();
       return;
@@ -138,6 +182,11 @@ class _NytoOpeningState extends State<NytoOpening> {
   ) {
     if (!mounted || _left) return;
     _left = true;
+    // Start clip one now, from 0:00, so it plays whole after the logo.
+    final first = warmed?.controller;
+    if (first != null) {
+      unawaited(first.seekTo(Duration.zero).then((_) => first.play()));
+    }
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         opaque: true,

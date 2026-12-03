@@ -35,7 +35,7 @@ class EventsPlaceholderScreen extends StatelessWidget {
                   style: GoogleFonts.dmSans(
                     fontSize: 14,
                     height: 1.45,
-                    color: NytoColors.cream.withValues(alpha: 0.5),
+                    color: NytoColors.subtext,
                   ),
                 ),
               ],

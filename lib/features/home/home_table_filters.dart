@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
 /// Client-side filter state mapped to `/tables` query params.
 class HomeTableFilters {
@@ -32,6 +30,8 @@ class HomeTableFilters {
       priceMin != null ||
       priceMax != null ||
       day != null ||
+      dayLabel == 'Next 2-3 days' ||
+      dayLabel == 'This weekend' ||
       paymentType != null;
 
   HomeTableFilters copyWith({
@@ -78,10 +78,6 @@ class HomeTableFiltersBar extends StatelessWidget {
   Future<void> _pickTableType(BuildContext context) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NytoColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => _FilterSheet(
         title: 'Table type',
         options: const [
@@ -124,10 +120,6 @@ class HomeTableFiltersBar extends StatelessWidget {
     };
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NytoColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => _FilterSheet(
         title: 'Price per seat',
         options: const [
@@ -188,10 +180,6 @@ class HomeTableFiltersBar extends StatelessWidget {
     };
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NytoColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => _FilterSheet(
         title: 'Day',
         options: const [
@@ -226,10 +214,6 @@ class HomeTableFiltersBar extends StatelessWidget {
     final selectedKey = filters.paymentType ?? 'ALL';
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: NytoColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
       builder: (ctx) => _FilterSheet(
         title: 'Payment type',
         options: const [
@@ -258,91 +242,58 @@ class HomeTableFiltersBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        children: [
-          _FilterChip(
-            label: filters.tableTypeLabel,
-            active: filters.tableType != null,
-            onTap: () => _pickTableType(context),
-          ),
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: filters.priceLabel,
-            active: filters.priceMin != null || filters.priceMax != null,
-            onTap: () => _pickPrice(context),
-          ),
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: filters.dayLabel,
-            active: filters.day != null ||
-                filters.dayLabel == 'Next 2-3 days' ||
-                filters.dayLabel == 'This weekend' ||
-                filters.dayLabel == 'All days',
-            onTap: () => _pickDay(context),
-          ),
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: filters.paymentLabel,
-            active: filters.paymentType != null,
-            onTap: () => _pickPayment(context),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.active,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(999),
-        child: NytoGlass.panel(
-          borderRadius: 999,
-          selected: active,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: active ? NytoColors.ctaSoft : NytoColors.cream,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 16,
-                color: NytoColors.cream.withValues(alpha: 0.45),
-              ),
-            ],
-          ),
+    final dayActive = filters.day != null ||
+        filters.dayLabel == 'Next 2-3 days' ||
+        filters.dayLabel == 'This weekend';
+    final chips = <Widget>[
+      if (filters.hasActiveFilters)
+        NytoChip(
+          label: 'Clear',
+          icon: Icons.close_rounded,
+          selected: false,
+          onTap: () => onChanged(const HomeTableFilters()),
         ),
+      NytoChip(
+        label: filters.tableTypeLabel,
+        selected: filters.tableType != null,
+        trailingIcon: Icons.expand_more_rounded,
+        onTap: () => _pickTableType(context),
+      ),
+      NytoChip(
+        label: dayActive ? filters.dayLabel : 'Day',
+        selected: dayActive,
+        trailingIcon: Icons.expand_more_rounded,
+        onTap: () => _pickDay(context),
+      ),
+      NytoChip(
+        label: filters.priceMin != null || filters.priceMax != null
+            ? filters.priceLabel
+            : 'Price',
+        selected: filters.priceMin != null || filters.priceMax != null,
+        trailingIcon: Icons.expand_more_rounded,
+        onTap: () => _pickPrice(context),
+      ),
+      NytoChip(
+        label: filters.paymentLabel,
+        selected: filters.paymentType != null,
+        trailingIcon: Icons.expand_more_rounded,
+        onTap: () => _pickPayment(context),
+      ),
+    ];
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: NytoSpace.gutter),
+        itemCount: chips.length,
+        separatorBuilder: (_, __) => const SizedBox(width: NytoSpace.xs),
+        itemBuilder: (_, i) => chips[i],
       ),
     );
   }
 }
 
+/// Single-choice bottom sheet: serif title, roomy rows, green check.
 class _FilterSheet extends StatelessWidget {
   const _FilterSheet({
     required this.title,
@@ -358,35 +309,76 @@ class _FilterSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.gutter,
+          NytoSpace.sm,
+          NytoSpace.gutter,
+          NytoSpace.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: GoogleFonts.dmSerifDisplay(
-                fontSize: 22,
-                color: NytoColors.cream,
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: NytoColors.borderStrong,
+                  borderRadius: BorderRadius.circular(NytoRadius.pill),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: NytoSpace.lg),
+            Text(title, style: NytoText.title2),
+            const SizedBox(height: NytoSpace.sm),
             for (final (label, value) in options)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(
-                  label,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 15,
-                    color: NytoColors.cream,
-                    fontWeight:
-                        selected == value ? FontWeight.w700 : FontWeight.w400,
+              Semantics(
+                button: true,
+                selected: selected == value,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(NytoRadius.sm),
+                  onTap: () => Navigator.of(context).pop(value),
+                  child: SizedBox(
+                    height: 54,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: selected == value
+                                ? NytoText.bodyStrong
+                                : NytoText.body,
+                          ),
+                        ),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 22,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: selected == value
+                                ? NytoColors.cta
+                                : Colors.transparent,
+                            border: Border.all(
+                              color: selected == value
+                                  ? NytoColors.cta
+                                  : NytoColors.borderStrong,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: selected == value
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                trailing: selected == value
-                    ? const Icon(Icons.check_rounded, color: NytoColors.cta)
-                    : null,
-                onTap: () => Navigator.of(context).pop(value),
               ),
           ],
         ),

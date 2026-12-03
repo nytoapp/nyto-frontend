@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
+/// City picker. NYTO is Hyderabad-only at launch, so this screen is honest
+/// about it: Hyderabad is selected, other cities are listed as coming soon.
+/// Pops with `Hyderabad, India`.
 class CitySettingsScreen extends StatefulWidget {
   const CitySettingsScreen({super.key, required this.selectedCity});
 
@@ -39,195 +40,73 @@ class _CitySettingsScreenState extends State<CitySettingsScreen> {
     return _cities.where((c) => c.name.toLowerCase().contains(q)).toList();
   }
 
+  void _done() => Navigator.pop(context, '${LocationPrefs.launchCity}, India');
+
   @override
   Widget build(BuildContext context) {
+    final list = _filtered;
     return SettingsPageScaffold(
       title: 'City',
-      footer: SettingsPrimaryButton(
-        label: 'Done',
-        onPressed: () {
-          Navigator.pop(context, '${LocationPrefs.launchCity}, India');
-        },
-      ),
+      footer: SettingsPrimaryButton(label: 'Done', onPressed: _done),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.gutter,
+          NytoSpace.xs,
+          NytoSpace.gutter,
+          NytoSpace.xl,
+        ),
         children: [
-          Text(
-            'Meet people\naround your city.',
-            style: GoogleFonts.dmSerifDisplay(
-              fontSize: 26,
-              height: 1.15,
-              color: NytoColors.cream,
-            ),
+          const SettingsIntro(
+            title: 'Meet people in your city',
+            body: 'NYTO is live in Hyderabad. More cities are on the way.',
           ),
-          const SizedBox(height: 8),
-          Text(
-            'NYTO is live in Hyderabad for launch. Other cities are on the roadmap — no fake member counts.',
-            style: GoogleFonts.dmSans(
-              fontSize: 14,
-              height: 1.4,
-              color: NytoColors.cream.withValues(alpha: 0.5),
-            ),
-          ),
-          const SizedBox(height: 20),
           TextField(
             controller: _search,
             onChanged: (_) => setState(() {}),
-            style: GoogleFonts.dmSans(color: NytoColors.cream, fontSize: 15),
-            cursorColor: NytoColors.ctaSoft,
+            textInputAction: TextInputAction.search,
+            style: NytoText.body,
             decoration: InputDecoration(
-              hintText: 'Your city',
-              hintStyle: GoogleFonts.dmSans(
-                color: NytoColors.cream.withValues(alpha: 0.35),
-              ),
-              prefixIcon: Icon(
-                Icons.search_rounded,
-                color: NytoColors.cream.withValues(alpha: 0.4),
-              ),
-              filled: true,
-              fillColor: NytoColors.cream.withValues(alpha: 0.05),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide(
-                  color: NytoColors.cream.withValues(alpha: 0.12),
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(999),
-                borderSide:
-                    const BorderSide(color: NytoColors.ctaSoft, width: 1.3),
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            ),
-          ),
-          const SizedBox(height: 16),
-          NytoGlass.panel(
-            borderRadius: 20,
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                for (var i = 0; i < _filtered.length; i++) ...[
-                  _CityRow(
-                    name: _filtered[i].name,
-                    available: _filtered[i].available,
-                    selected: _filtered[i].available,
-                    onTap: () {
-                      if (_filtered[i].available) return;
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            '${_filtered[i].name} isn’t live yet — Hyderabad only for now.',
-                          ),
-                          backgroundColor: NytoColors.surface,
-                        ),
-                      );
-                    },
-                  ),
-                  if (i < _filtered.length - 1)
-                    Divider(
-                      height: 1,
-                      indent: 18,
-                      endIndent: 18,
-                      color: NytoColors.cream.withValues(alpha: 0.07),
+              hintText: 'Search cities',
+              prefixIcon: const Icon(Icons.search_rounded),
+              suffixIcon: _search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Clear search',
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                      onPressed: () => setState(_search.clear),
                     ),
-                ],
-              ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CityRow extends StatelessWidget {
-  const _CityRow({
-    required this.name,
-    required this.available,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String name;
-  final bool available;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Opacity(
-          opacity: available ? 1 : 0.55,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            child: Row(
+          const SizedBox(height: NytoSpace.lg),
+          if (list.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: NytoSpace.xl),
+              child: NytoEmptyState(
+                icon: Icons.location_city_rounded,
+                title: 'Not on our list yet',
+                message:
+                    'NYTO starts in Hyderabad. We’ll add more cities as tables '
+                    'open there.',
+                secondaryLabel: 'Clear search',
+                onSecondary: () => setState(_search.clear),
+              ),
+            )
+          else
+            SettingsGlassGroup(
+              dividerIndent: 18,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '$name 🇮🇳',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: NytoColors.cream,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        available ? 'Live now' : 'Coming soon',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          color: NytoColors.cream.withValues(alpha: 0.4),
-                        ),
-                      ),
-                    ],
+                for (final c in list)
+                  SettingsChoiceRow(
+                    label: c.name,
+                    subtitle: c.available ? 'Live now' : null,
+                    selected: c.available,
+                    available: c.available,
+                    onTap: c.available ? _done : null,
                   ),
-                ),
-                _RadioDot(selected: selected),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RadioDot extends StatelessWidget {
-  const _RadioDot({required this.selected});
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      width: 22,
-      height: 22,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected
-              ? NytoColors.ctaSoft
-              : NytoColors.cream.withValues(alpha: 0.28),
-          width: 1.6,
-        ),
-      ),
-      child: Center(
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          width: selected ? 11 : 0,
-          height: selected ? 11 : 0,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            color: NytoColors.cta,
-          ),
-        ),
+        ],
       ),
     );
   }

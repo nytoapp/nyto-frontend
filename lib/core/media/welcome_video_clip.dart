@@ -92,8 +92,11 @@ abstract final class WelcomeVideoClip {
   }
 
   /// Warm first clip only — full carousel loads on welcome after navigate.
+  ///
+  /// With [play] false the clip is decoded and parked on its first frame, so
+  /// it can sit behind the opening logo and still start from 0:00 when shown.
   static Future<({VideoPlayerController controller, String assetPath})?>
-      warmFirstClip() async {
+      warmFirstClip({bool play = true}) async {
     final available = await availableClips();
     if (available.isEmpty) return null;
 
@@ -103,7 +106,7 @@ abstract final class WelcomeVideoClip {
 
     try {
       await controller.setLooping(true);
-      await controller.play();
+      if (play) await controller.play();
     } catch (_) {
       await controller.dispose();
       return null;

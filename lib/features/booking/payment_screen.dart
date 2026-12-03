@@ -1,15 +1,20 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/table.dart';
 import 'package:nyto_app/features/booking/booking_confirmed_screen.dart';
+import 'package:nyto_app/features/home/home_table_cards.dart' show tableTypeIcon;
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 enum PayMethod { upi, card }
 
+/// Checkout — line items (seats × price, GST 5%, total), the seat hold
+/// countdown, and Razorpay. Every Razorpay / API failure is shown verbatim
+/// in an inline banner that stays until dismissed or retried.
 class PaymentScreen extends StatefulWidget {
   const PaymentScreen({
     super.key,
@@ -19,6 +24,7 @@ class PaymentScreen extends StatefulWidget {
     required this.seatSubtotal,
     required this.gst,
     required this.total,
+    this.holdExpiresAt,
   });
 
   final UpcomingTable table;
@@ -28,45 +34,40 @@ class PaymentScreen extends StatefulWidget {
   final int gst;
   final int total;
 
+  /// When the PENDING_PAYMENT seat hold lapses (20 min after booking), if
+  /// known. Drives a calm countdown and blocks paying on an expired hold.
+  final DateTime? holdExpiresAt;
+
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
 }
 
 class _PaymentScreenState extends State<PaymentScreen> {
   PayMethod _method = PayMethod.upi;
-  bool _pressed = false;
   bool _paying = false;
   bool _loadingConfig = true;
   String _mode = 'stub'; // razorpay | stub
   String? _configError;
 
+  /// Last payment failure, verbatim. Stays until retried or dismissed.
+  String? _payError;
+  String _payErrorTitle = 'Payment didn’t go through';
+  bool _holdExpired = false;
+
   Razorpay? _razorpay;
   Completer<PaymentSuccessResponse>? _checkoutCompleter;
   bool _checkoutSucceeded = false;
 
-  int get _seatSubtotal => widget.seatSubtotal;
-  int get _gst => widget.gst;
-  int get _total => widget.total;
-
   bool get _isRazorpay => _mode == 'razorpay';
 
-  bool get _canPay => !_loadingConfig && _configError == null;
-
-  String get _payButtonLabel {
-    if (_isRazorpay) return 'Pay ${_formatInr(_total)}';
-    if (_method == PayMethod.upi) return 'Continue with UPI';
-    return 'Pay ${_formatInr(_total)}';
-  }
-
-  String get _payingLabel {
-    if (_isRazorpay) return 'Opening Razorpay…';
-    if (_method == PayMethod.upi) return 'Opening payment…';
-    return 'Processing…';
-  }
+  bool get _canPay =>
+      !_loadingConfig && _configError == null && !_holdExpired && !_paying;
 
   @override
   void initState() {
     super.initState();
+    final hold = widget.holdExpiresAt;
+    _holdExpired = hold != null && !DateTime.now().isBefore(hold);
     _loadPaymentConfig();
   }
 
@@ -77,6 +78,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
   }
 
   Future<void> _loadPaymentConfig() async {
+    setState(() {
+      _loadingConfig = true;
+      _configError = null;
+    });
     try {
       final res = await bookingsApi
           .paymentConfig()
@@ -86,19 +91,25 @@ class _PaymentScreenState extends State<PaymentScreen> {
         _mode = (res['mode'] as String?) ?? 'stub';
         _loadingConfig = false;
       });
-      if (_mode == 'razorpay') {
+      if (_mode == 'razorpay' && _razorpay == null) {
         _razorpay = Razorpay();
         _razorpay!.on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaymentSuccess);
         _razorpay!.on(Razorpay.EVENT_PAYMENT_ERROR, _onPaymentError);
         _razorpay!.on(Razorpay.EVENT_EXTERNAL_WALLET, _onExternalWallet);
       }
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loadingConfig = false;
-        _configError = 'Could not load payment settings';
-      });
+    } on TimeoutException {
+      _setConfigError('The request timed out. Check your connection.');
+    } catch (err) {
+      _setConfigError(_errorText(err));
     }
+  }
+
+  void _setConfigError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _loadingConfig = false;
+      _configError = message;
+    });
   }
 
   void _onPaymentSuccess(PaymentSuccessResponse response) {
@@ -113,47 +124,44 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (_checkoutSucceeded) return;
     if (_checkoutCompleter == null || _checkoutCompleter!.isCompleted) return;
     final code = response.code;
-    final msg = response.message ?? 'Payment cancelled';
-    // Ignore spurious dismiss codes when Success already processed.
+    final msg = _razorpayMessage(response.message);
+    final failure = _RazorpayFailure(msg, cancelled: code == 2);
     if (code == 2 || msg.toLowerCase().contains('cancelled')) {
-      // Still treat as failure if we never got SUCCESS — but delay a beat
-      // so a late SUCCESS can win the race.
+      // Delay a beat so a late SUCCESS can still win the race.
       Future<void>.delayed(const Duration(milliseconds: 800), () {
         if (_checkoutSucceeded) return;
         if (_checkoutCompleter == null || _checkoutCompleter!.isCompleted) {
           return;
         }
-        _checkoutCompleter!.completeError(StateError(msg));
+        _checkoutCompleter!.completeError(
+          _RazorpayFailure(msg, cancelled: true),
+        );
         _checkoutCompleter = null;
       });
       return;
     }
-    _checkoutCompleter!.completeError(StateError(msg));
+    _checkoutCompleter!.completeError(failure);
     _checkoutCompleter = null;
   }
 
   void _onExternalWallet(ExternalWalletResponse response) {
-    // No-op — user continues in wallet app; success/error still fire.
+    // No-op — the guest continues in the wallet app; success/error still fire.
   }
 
   Future<void> _pay() async {
-    if (_paying || !_canPay) return;
+    if (!_canPay) return;
     setState(() {
-      _pressed = false;
       _paying = true;
+      _payError = null;
     });
 
     try {
       if (widget.bookingId.startsWith('demo-')) {
-        throw StateError('Demo booking id');
+        throw StateError('This is a demo booking and can’t be paid for.');
       }
 
-      final String? checkInCode;
-      if (_isRazorpay) {
-        checkInCode = await _payWithRazorpay();
-      } else {
-        checkInCode = await _payWithStub();
-      }
+      final String? checkInCode =
+          _isRazorpay ? await _payWithRazorpay() : await _payWithStub();
 
       if (!mounted) return;
       setState(() => _paying = false);
@@ -163,32 +171,36 @@ class _PaymentScreenState extends State<PaymentScreen> {
           builder: (_) => BookingConfirmedScreen(
             table: widget.table,
             bookingId: widget.bookingId,
-            amountPaid: _total,
+            amountPaid: widget.total,
             checkInCode: checkInCode,
           ),
         ),
         (route) => route.isFirst,
       );
-    } catch (err) {
-      if (!mounted) return;
-      setState(() => _paying = false);
-      final detail = err.toString().replaceFirst('Exception: ', '');
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            detail.isEmpty ? 'Payment failed. Try again.' : detail,
-            maxLines: 4,
-            style: GoogleFonts.dmSans(
-              color: Colors.white,
-              fontSize: 13.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          backgroundColor: NytoColors.primaryCta,
-          duration: const Duration(seconds: 6),
-        ),
+    } on _RazorpayFailure catch (f) {
+      _fail(
+        f.message,
+        title: f.cancelled ? 'Payment cancelled' : 'Payment didn’t go through',
       );
+    } on TimeoutException {
+      _fail(
+        'We didn’t hear back in time. If you finished paying, check My '
+        'bookings before trying again — your seat may already be confirmed.',
+        title: 'Payment is taking too long',
+      );
+    } catch (err) {
+      final text = _errorText(err);
+      _fail(text.isEmpty ? 'Payment failed.' : text);
     }
+  }
+
+  void _fail(String message, {String title = 'Payment didn’t go through'}) {
+    if (!mounted) return;
+    setState(() {
+      _paying = false;
+      _payError = message;
+      _payErrorTitle = title;
+    });
   }
 
   Future<String?> _payWithStub() async {
@@ -210,7 +222,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final orderId = order['orderId'] as String?;
     final amount = order['amount'];
     if (keyId == null || orderId == null || amount == null) {
-      throw StateError('Invalid Razorpay order');
+      throw StateError('Razorpay returned an incomplete order.');
     }
 
     final completer = Completer<PaymentSuccessResponse>();
@@ -222,9 +234,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
       'amount': amount is int ? amount : int.tryParse('$amount') ?? amount,
       'currency': 'INR',
       'name': 'NYTO',
-      'description': 'Seat · ${widget.table.weekday} $_slotShort',
+      'description': '${widget.seatCount == 1 ? 'Seat' : '${widget.seatCount} seats'}'
+          ' · ${widget.table.weekday} ${widget.table.dateLabel}',
       'order_id': orderId,
-      'theme': {'color': '#FF385C'},
+      // Forest green — the one NYTO accent.
+      'theme': {'color': '#2F5D45'},
       'retry': {'enabled': true, 'max_count': 1},
     });
 
@@ -269,283 +283,459 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return code;
   }
 
-  String _formatInr(int amount) {
-    final raw = amount.toString();
-    if (raw.length <= 3) return '₹$raw';
-    final head = raw.substring(0, raw.length - 3);
-    final tail = raw.substring(raw.length - 3);
-    return '₹$head,$tail';
-  }
-
-  String get _dayLong {
-    const map = {
-      'Fri': 'Friday',
-      'Sat': 'Saturday',
-      'Sun': 'Sunday',
-      'Wed': 'Wednesday',
-      'Thu': 'Thursday',
-      'Mon': 'Monday',
-      'Tue': 'Tuesday',
-    };
-    return map[widget.table.weekday] ?? widget.table.weekday;
-  }
-
-  String get _slotShort =>
-      widget.table.slot == MealSlot.daytimeLunch ? 'Daytime' : 'Evening';
+  // ── Build ─────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: NytoColors.bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 24, 0),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new,
-                      size: 18,
-                      color: NytoColors.cream.withValues(alpha: 0.8),
-                    ),
-                  ),
-                  Text(
-                    'NYTO',
-                    style: GoogleFonts.dmSerifDisplay(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: NytoColors.cta,
-                      letterSpacing: 3.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(28, 16, 28, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final t = widget.table;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    Widget reveal(int i, Widget child) =>
+        reduceMotion ? child : NytoReveal(index: i, child: child);
+
+    return PopScope(
+      // Don't let a back swipe orphan an open Razorpay sheet mid-payment.
+      canPop: !_paying,
+      child: Scaffold(
+        backgroundColor: NytoColors.ground,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  NytoSpace.gutter - 2,
+                  NytoSpace.xxs,
+                  NytoSpace.gutter,
+                  0,
+                ),
+                child: Row(
                   children: [
-                    Text(
-                      'SEAT PAYMENT',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 1.6,
-                        color: NytoColors.cta,
-                      ),
+                    NytoBackButton(
+                      onPressed: _paying
+                          ? () {}
+                          : () => Navigator.of(context).maybePop(),
                     ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Pay for your seat.',
-                      style: GoogleFonts.dmSerifDisplay(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w400,
-                        color: NytoColors.cream,
+                    const Spacer(),
+                    if (widget.holdExpiresAt != null)
+                      SeatHoldTimer(
+                        expiresAt: widget.holdExpiresAt!,
+                        onExpired: () {
+                          if (mounted && !_holdExpired) {
+                            setState(() => _holdExpired = true);
+                          }
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 18),
-                    _buildPriceSummary(),
-                    const SizedBox(height: 14),
-                    _buildPrepaidNotice(),
-                    const SizedBox(height: 16),
-                    if (_loadingConfig)
-                      const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: CircularProgressIndicator(
-                            color: NytoColors.cta,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      )
-                    else if (_configError != null)
-                      Text(
-                        _configError!,
-                        style: GoogleFonts.dmSans(
-                          fontSize: 14,
-                          color: NytoColors.creamMuted,
-                        ),
-                      )
-                    else if (_isRazorpay)
-                      _buildRazorpaySection()
-                    else
-                      _buildStubMethodSection(),
                   ],
                 ),
               ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    NytoSpace.gutter,
+                    NytoSpace.md,
+                    NytoSpace.gutter,
+                    NytoSpace.xl,
+                  ),
+                  children: [
+                    reveal(
+                      0,
+                      const NytoScreenTitle(
+                        eyebrow: 'Checkout',
+                        title: 'Confirm and pay.',
+                        subtitle: 'Your seat is confirmed the moment payment '
+                            'goes through.',
+                      ),
+                    ),
+                    const SizedBox(height: NytoSpace.xl),
+                    reveal(1, _TableSummary(table: t, seats: widget.seatCount)),
+                    const SizedBox(height: NytoSpace.md),
+                    reveal(
+                      2,
+                      _PriceCard(
+                        seatPrice: t.priceInr,
+                        seats: widget.seatCount,
+                        subtotal: widget.seatSubtotal,
+                        gst: widget.gst,
+                        total: widget.total,
+                      ),
+                    ),
+                    const SizedBox(height: NytoSpace.section),
+                    reveal(3, _methodSection()),
+                    const SizedBox(height: NytoSpace.xl),
+                    reveal(4, _policy(t)),
+                  ],
+                ),
+              ),
+              _PayBar(
+                total: widget.total,
+                seats: widget.seatCount,
+                label: _holdExpired
+                    ? 'Hold expired'
+                    : _paying
+                        ? (_isRazorpay ? 'Opening Razorpay' : 'Processing')
+                        : 'Pay ${NytoFormat.inr(widget.total)}',
+                loading: _paying,
+                onPressed: _canPay ? _pay : null,
+                banner: _banner(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The one banner above the pay button: expired hold, else the last
+  /// payment error (verbatim).
+  Widget? _banner() {
+    if (_holdExpired) {
+      return NytoErrorBanner(
+        title: 'Your seat hold expired',
+        message: 'Seats are held for 20 minutes while you pay. Go back to the '
+            'table and reserve again — nothing was charged for this hold.',
+      );
+    }
+    final err = _payError;
+    if (err == null) return null;
+    return NytoErrorBanner(
+      title: _payErrorTitle,
+      message: err,
+      onDismiss: () => setState(() => _payError = null),
+      onRetry: _canPay ? _pay : null,
+    );
+  }
+
+  Widget _methodSection() {
+    if (_loadingConfig) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          NytoSkeleton(width: 120, height: 14),
+          SizedBox(height: NytoSpace.sm),
+          NytoSkeleton(height: 72, radius: NytoRadius.card),
+        ],
+      );
+    }
+    if (_configError != null) {
+      return NytoErrorBanner(
+        title: 'Payments couldn’t load',
+        message: _configError!,
+        onRetry: _loadPaymentConfig,
+      );
+    }
+    if (_isRazorpay) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const NytoSectionHeader(title: 'Pay with'),
+          const SizedBox(height: NytoSpace.sm),
+          NytoCard(
+            padding: const EdgeInsets.all(NytoSpace.md),
+            child: Row(
+              children: [
+                const NytoIconTile(
+                  icon: Icons.account_balance_wallet_outlined,
+                  accent: true,
+                ),
+                const SizedBox(width: NytoSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('UPI, card or netbanking', style: NytoText.bodyStrong),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Choose in Razorpay’s secure checkout.',
+                        style: NytoText.footnote,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 18,
+                  color: NytoColors.muted,
+                ),
+              ],
             ),
-            _buildPayButton(),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Expanded(child: NytoSectionHeader(title: 'Pay with')),
+            NytoTag(
+              'Test mode',
+              tone: NytoTagTone.outline,
+              icon: Icons.science_outlined,
+              dense: true,
+            ),
+          ],
+        ),
+        const SizedBox(height: NytoSpace.sm),
+        Row(
+          children: [
+            NytoChip(
+              label: 'UPI',
+              icon: Icons.smartphone_outlined,
+              selected: _method == PayMethod.upi,
+              onTap: () => setState(() => _method = PayMethod.upi),
+            ),
+            const SizedBox(width: NytoSpace.xs),
+            NytoChip(
+              label: 'Card',
+              icon: Icons.credit_card_rounded,
+              selected: _method == PayMethod.card,
+              onTap: () => setState(() => _method = PayMethod.card),
+            ),
+          ],
+        ),
+        const SizedBox(height: NytoSpace.sm),
+        Text(
+          'Payments aren’t connected on this server, so your seat confirms '
+          'without charging you.',
+          style: NytoText.footnote,
+        ),
+      ],
+    );
+  }
+
+  Widget _policy(UpcomingTable t) {
+    final lines = <(IconData, String)>[
+      (Icons.undo_rounded, 'Cancel before the night starts for a refund.'),
+      if (t.paymentType == TablePaymentType.payOwnBill)
+        (
+          Icons.receipt_long_outlined,
+          'This seat price reserves your place. Food is ordered and paid for '
+              'at the venue.',
+        )
+      else
+        (
+          Icons.restaurant_menu_rounded,
+          'All-inclusive: the set menu is covered. Nothing to split later.',
+        ),
+      (
+        Icons.qr_code_2_rounded,
+        'You’ll get an entry code to show at the door.',
+      ),
+    ];
+    return Column(
+      children: [
+        for (var i = 0; i < lines.length; i++) ...[
+          if (i > 0) const SizedBox(height: NytoSpace.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(lines[i].$1, size: 18, color: NytoColors.subtext),
+              const SizedBox(width: NytoSpace.sm),
+              Expanded(child: Text(lines[i].$2, style: NytoText.footnote)),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Seat hold countdown — shared with the invite step
+// ═══════════════════════════════════════════════════════════════════════════
+
+/// Calm "Seat held · 18:42" pill for a PENDING_PAYMENT hold. Turns to a
+/// danger tag when it lapses and calls [onExpired] once.
+class SeatHoldTimer extends StatefulWidget {
+  const SeatHoldTimer({super.key, required this.expiresAt, this.onExpired});
+
+  final DateTime expiresAt;
+  final VoidCallback? onExpired;
+
+  @override
+  State<SeatHoldTimer> createState() => _SeatHoldTimerState();
+}
+
+class _SeatHoldTimerState extends State<SeatHoldTimer> {
+  Timer? _timer;
+  late Duration _left;
+  bool _notified = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _left = _compute();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    if (_left == Duration.zero) _notify();
+  }
+
+  Duration _compute() {
+    final d = widget.expiresAt.difference(DateTime.now());
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  void _tick() {
+    if (!mounted) return;
+    setState(() => _left = _compute());
+    if (_left == Duration.zero) {
+      _timer?.cancel();
+      _notify();
+    }
+  }
+
+  void _notify() {
+    if (_notified) return;
+    _notified = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onExpired?.call();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_left == Duration.zero) {
+      return const NytoTag(
+        'Hold expired',
+        tone: NytoTagTone.danger,
+        icon: Icons.timer_off_outlined,
+      );
+    }
+    final m = _left.inMinutes.toString().padLeft(2, '0');
+    final s = (_left.inSeconds % 60).toString().padLeft(2, '0');
+    return Semantics(
+      label: 'Seat held for ${_left.inMinutes + 1} more minutes',
+      excludeSemantics: true,
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.symmetric(horizontal: NytoSpace.sm),
+        decoration: BoxDecoration(
+          color: NytoColors.ctaTint,
+          borderRadius: BorderRadius.circular(NytoRadius.pill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.timer_outlined,
+              size: 15,
+              color: NytoColors.ctaDeep,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              'Seat held · ',
+              style: NytoText.label.copyWith(color: NytoColors.ctaDeep),
+            ),
+            Text(
+              '$m:$s',
+              style: NytoText.mono.copyWith(
+                color: NytoColors.ctaDeep,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildPriceSummary() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: NytoColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: NytoColors.cream.withValues(alpha: 0.08),
-        ),
-      ),
-      child: Column(
+// ═══════════════════════════════════════════════════════════════════════════
+// Pieces
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _TableSummary extends StatelessWidget {
+  const _TableSummary({required this.table, required this.seats});
+
+  final UpcomingTable table;
+  final int seats;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = table;
+    final venue =
+        (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
+    final parts = t.dateLabel.trim().split(RegExp(r'\s+'));
+    final day = parts.isNotEmpty ? parts.first : '';
+    final month = parts.length > 1 ? parts[1].toUpperCase() : '';
+
+    return NytoCard(
+      padding: const EdgeInsets.all(NytoSpace.md),
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  color: NytoColors.moss,
-                  shape: BoxShape.circle,
-                ),
-                child: Text(
-                  widget.table.weekday,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Colors.white,
+          Container(
+            width: 56,
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: NytoGradients.ticket,
+              borderRadius: BorderRadius.circular(NytoRadius.sm + 2),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  t.weekday.toUpperCase(),
+                  style: NytoText.eyebrow.copyWith(
+                    fontSize: 10,
+                    color: Colors.white.withValues(alpha: 0.7),
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '$_dayLong · $_slotShort',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: NytoColors.cream,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Table for 6 · Matched strangers',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 13,
-                        color: NytoColors.creamMuted,
-                      ),
-                    ),
-                  ],
+                Text(
+                  day,
+                  style: NytoText.figure.copyWith(color: Colors.white),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _MoneyRow(
-            label: 'Seat price × ${widget.seatCount}',
-            value: _formatInr(_seatSubtotal),
-          ),
-          const SizedBox(height: 10),
-          _MoneyRow(
-            label: 'GST (5%)',
-            value: _formatInr(_gst),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            child: Divider(
-              height: 1,
-              color: NytoColors.cream.withValues(alpha: 0.12),
+                Text(
+                  month,
+                  style: NytoText.eyebrow.copyWith(
+                    fontSize: 10,
+                    color: Colors.white.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
             ),
           ),
-          _MoneyRow(
-            label: 'Total',
-            value: _formatInr(_total),
-            emphasize: true,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPrepaidNotice() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: NytoColors.cta.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: NytoColors.cta.withValues(alpha: 0.45),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.lock_outline,
-            size: 16,
-            color: NytoColors.cta.withValues(alpha: 0.95),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Payment is prepaid and final. No pay-at-venue. No bill splitting.',
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                height: 1.45,
-                color: NytoColors.ctaSoft,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRazorpaySection() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: NytoColors.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: NytoColors.cream.withValues(alpha: 0.08),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.account_balance_wallet_outlined,
-            size: 22,
-            color: NytoColors.ctaSoft,
-          ),
-          const SizedBox(width: 12),
+          const SizedBox(width: NytoSpace.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'UPI · Card · Netbanking',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: NytoColors.cream,
-                  ),
+                  venue,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NytoText.headline,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 2),
                 Text(
-                  'Razorpay Checkout opens next. Use Test Mode cards/UPI from the Razorpay dashboard.',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: NytoColors.creamMuted,
-                  ),
+                  '${t.mealLabel} · ${NytoFormat.time(t.timeLabel)} · ${t.area}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: NytoText.footnote,
+                ),
+                const SizedBox(height: NytoSpace.xs),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    NytoTag(
+                      t.tableTypeLabel,
+                      icon: tableTypeIcon(t.tableType),
+                      dense: true,
+                    ),
+                    NytoTag(
+                      seats == 1 ? '1 seat' : '$seats seats',
+                      icon: Icons.event_seat_outlined,
+                      dense: true,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -554,126 +744,45 @@ class _PaymentScreenState extends State<PaymentScreen> {
       ),
     );
   }
+}
 
-  Widget _buildStubMethodSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'PAY VIA (DEV STUB)',
-          style: GoogleFonts.dmSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.4,
-            color: NytoColors.creamMuted,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _PayMethodTile(
-                selected: _method == PayMethod.upi,
-                icon: Icons.smartphone_outlined,
-                title: 'UPI',
-                subtitle: 'Stub confirm',
-                onTap: () => setState(() => _method = PayMethod.upi),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _PayMethodTile(
-                selected: _method == PayMethod.card,
-                icon: Icons.credit_card,
-                title: 'Card',
-                subtitle: 'Stub confirm',
-                onTap: () => setState(() => _method = PayMethod.card),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'Backend has no Razorpay keys — payments confirm locally without charging.',
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            height: 1.4,
-            color: NytoColors.creamMuted,
-          ),
-        ),
-      ],
-    );
-  }
+class _PriceCard extends StatelessWidget {
+  const _PriceCard({
+    required this.seatPrice,
+    required this.seats,
+    required this.subtotal,
+    required this.gst,
+    required this.total,
+  });
 
-  Widget _buildPayButton() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 8, 28, 24),
+  final int seatPrice;
+  final int seats;
+  final int subtotal;
+  final int gst;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    return NytoCard(
+      padding: const EdgeInsets.all(NytoSpace.lg),
       child: Column(
         children: [
-          GestureDetector(
-            onTapDown:
-                (_paying || !_canPay) ? null : (_) => setState(() => _pressed = true),
-            onTapUp: (_paying || !_canPay) ? null : (_) => _pay(),
-            onTapCancel:
-                (_paying || !_canPay) ? null : () => setState(() => _pressed = false),
-            child: AnimatedScale(
-              scale: _pressed ? 0.98 : 1,
-              duration: const Duration(milliseconds: 90),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: _canPay ? 1 : 0.4,
-                child: Container(
-                  width: double.infinity,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: NytoColors.primaryCta,
-                    borderRadius: BorderRadius.circular(28),
-                  ),
-                  child: _paying
-                      ? Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.2,
-                                color: NytoColors.onPrimaryCta,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Text(
-                              _payingLabel,
-                              style: GoogleFonts.dmSans(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: NytoColors.onPrimaryCta,
-                              ),
-                            ),
-                          ],
-                        )
-                      : Text(
-                          _payButtonLabel,
-                          style: GoogleFonts.dmSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: NytoColors.onPrimaryCta,
-                          ),
-                        ),
-                ),
-              ),
-            ),
+          _MoneyRow(
+            label: '${NytoFormat.inr(seatPrice)} × $seats '
+                '${seats == 1 ? 'seat' : 'seats'}',
+            value: NytoFormat.inr(subtotal),
           ),
-          const SizedBox(height: 12),
-          Text(
-            _isRazorpay
-                ? 'Secured by Razorpay · Refundable until the night starts'
-                : 'Dev checkout · Refundable until the night starts',
-            style: GoogleFonts.dmSans(
-              fontSize: 12,
-              color: NytoColors.creamMuted,
-            ),
+          const SizedBox(height: NytoSpace.sm),
+          _MoneyRow(label: 'GST (5%)', value: NytoFormat.inr(gst)),
+          const SizedBox(height: NytoSpace.md),
+          const NytoDivider(),
+          const SizedBox(height: NytoSpace.md),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: Text('Total (INR)', style: NytoText.bodyStrong)),
+              Text(NytoFormat.inr(total), style: NytoText.figure),
+            ],
           ),
         ],
       ),
@@ -682,106 +791,128 @@ class _PaymentScreenState extends State<PaymentScreen> {
 }
 
 class _MoneyRow extends StatelessWidget {
-  const _MoneyRow({
-    required this.label,
-    required this.value,
-    this.emphasize = false,
-  });
+  const _MoneyRow({required this.label, required this.value});
 
   final String label;
   final String value;
-  final bool emphasize;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: emphasize ? 16 : 14,
-            fontWeight: emphasize ? FontWeight.w600 : FontWeight.w400,
-            color: emphasize ? NytoColors.cream : NytoColors.creamMuted,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          value,
-          style: GoogleFonts.jetBrainsMono(
-            fontSize: emphasize ? 20 : 15,
-            fontWeight: emphasize ? FontWeight.w600 : FontWeight.w500,
-            color: NytoColors.cream,
-          ),
-        ),
+        Expanded(child: Text(label, style: NytoText.callout)),
+        Text(value, style: NytoText.body),
       ],
     );
   }
 }
 
-class _PayMethodTile extends StatelessWidget {
-  const _PayMethodTile({
-    required this.selected,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
+class _PayBar extends StatelessWidget {
+  const _PayBar({
+    required this.total,
+    required this.seats,
+    required this.label,
+    required this.loading,
+    required this.onPressed,
+    required this.banner,
   });
 
-  final bool selected;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final int total;
+  final int seats;
+  final String label;
+  final bool loading;
+  final VoidCallback? onPressed;
+  final Widget? banner;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
-          decoration: BoxDecoration(
-            color: NytoColors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? NytoColors.cta
-                  : NytoColors.cream.withValues(alpha: 0.08),
-              width: selected ? 1.5 : 1,
-            ),
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        NytoSpace.gutter,
+        NytoSpace.sm,
+        NytoSpace.gutter,
+        NytoSpace.sm + (bottom > 0 ? bottom : NytoSpace.xs),
+      ),
+      decoration: const BoxDecoration(
+        color: NytoColors.surfaceElevated,
+        border: Border(top: BorderSide(color: NytoColors.border)),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedSize(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: banner == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: NytoSpace.sm),
+                    child: banner,
+                  ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                icon,
-                size: 22,
-                color: selected ? NytoColors.cta : NytoColors.creamMuted,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                title,
-                style: GoogleFonts.dmSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: NytoColors.cream,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: GoogleFonts.dmSans(
-                  fontSize: 12,
-                  color: NytoColors.creamMuted,
-                ),
-              ),
-            ],
+          NytoButton(
+            label: label,
+            icon: loading ? null : Icons.lock_outline_rounded,
+            loading: loading,
+            onPressed: onPressed,
           ),
-        ),
+          const SizedBox(height: NytoSpace.xs),
+          Text(
+            'Secure checkout · ${seats == 1 ? '1 seat' : '$seats seats'}, '
+            'GST included',
+            textAlign: TextAlign.center,
+            style: NytoText.caption,
+          ),
+        ],
       ),
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Errors
+// ═══════════════════════════════════════════════════════════════════════════
+
+class _RazorpayFailure implements Exception {
+  const _RazorpayFailure(this.message, {this.cancelled = false});
+
+  final String message;
+  final bool cancelled;
+
+  @override
+  String toString() => message;
+}
+
+/// Razorpay sometimes sends its error as a JSON string; pull out its own
+/// `description` text. Anything else is passed through untouched.
+String _razorpayMessage(String? raw) {
+  final text = (raw ?? '').trim();
+  if (text.isEmpty) return 'Payment cancelled';
+  if (text.startsWith('{')) {
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        final error = decoded['error'];
+        final description = error is Map
+            ? error['description']
+            : decoded['description'];
+        if (description is String && description.trim().isNotEmpty) {
+          final reason = error is Map ? error['reason'] : null;
+          return reason is String && reason.trim().isNotEmpty
+              ? '${description.trim()} ($reason)'
+              : description.trim();
+        }
+      }
+    } catch (_) {}
+  }
+  return text;
+}
+
+/// API messages pass through verbatim; Dart wrappers are stripped.
+String _errorText(Object err) => err
+    .toString()
+    .replaceFirst(RegExp(r'^(Exception|Bad state):\s*'), '')
+    .trim();

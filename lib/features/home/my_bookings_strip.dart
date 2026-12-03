@@ -102,14 +102,14 @@ class _MyBookingsStripState extends State<MyBookingsStrip> {
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.4,
-                  color: NytoColors.cream.withValues(alpha: 0.42),
+                  color: NytoColors.subtext,
                 ),
               ),
               const Spacer(),
               TextButton(
                 onPressed: _openAll,
                 style: TextButton.styleFrom(
-                  foregroundColor: NytoColors.ctaSoft,
+                  foregroundColor: NytoColors.cta,
                   padding: EdgeInsets.zero,
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -151,7 +151,7 @@ class _MyBookingsStripState extends State<MyBookingsStrip> {
                             '${table?.mealLabel ?? 'Dinner'} · ${table?.timeLabel ?? ''} · ${b.venueName ?? b.area ?? 'Venue'}',
                             style: GoogleFonts.dmSans(
                               fontSize: 13,
-                              color: NytoColors.cream.withValues(alpha: 0.55),
+                              color: NytoColors.subtext,
                             ),
                           ),
                         ],
@@ -159,7 +159,7 @@ class _MyBookingsStripState extends State<MyBookingsStrip> {
                     ),
                     Icon(
                       Icons.chevron_right_rounded,
-                      color: NytoColors.cream.withValues(alpha: 0.35),
+                      color: NytoColors.muted,
                     ),
                   ],
                 ),

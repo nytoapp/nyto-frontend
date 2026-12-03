@@ -2,9 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/media/welcome_video_clip.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/auth/sign_in_screen.dart';
 import 'package:nyto_app/features/onboarding/onboarding_flow.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
@@ -275,8 +274,9 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                 gaplessPlayback: true,
                 filterQuality: FilterQuality.high,
               ),
-            if (carousel != null && _useVideo) const _CinematicScrim(),
-            if (carousel != null && _useVideo)
+            // The scrim and CTAs always render: if the clips fail to decode,
+            // the guest must still be able to get started or sign in.
+            const _CinematicScrim(),
             SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
@@ -298,68 +298,27 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (carousel != null)
-                              _SlideCopy(carousel: carousel),
-                            const SizedBox(height: 28),
-                            _PrimaryCta(
+                            if (carousel != null && _useVideo)
+                              _SlideCopy(carousel: carousel)
+                            else
+                              _CopyBlock(
+                                headline:
+                                    WelcomeVideoClip.clips.first.headline,
+                                caption: WelcomeVideoClip.clips.first.caption,
+                              ),
+                            const SizedBox(height: NytoSpace.xxl),
+                            NytoButton(
                               label: 'Get started',
-                              onTap: _goSignUp,
+                              variant: NytoButtonVariant.onDark,
+                              onPressed: _goSignUp,
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 10),
                             _SecondaryCta(
                               label: 'I already have an account',
                               onTap: _goSignIn,
                             ),
-                            const SizedBox(height: 18),
-                            Text.rich(
-                              TextSpan(
-                                text: 'By continuing you agree to the ',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 11,
-                                  height: 1.45,
-                                  color: Colors.white.withValues(alpha: 0.62),
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: 'Terms',
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 11,
-                                      decoration: TextDecoration.underline,
-                                      decorationColor:
-                                          Colors.white.withValues(alpha: 0.7),
-                                      color:
-                                          Colors.white.withValues(alpha: 0.88),
-                                    ),
-                                  ),
-                                  const TextSpan(text: ', '),
-                                  TextSpan(
-                                    text: 'Privacy Policy',
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 11,
-                                      decoration: TextDecoration.underline,
-                                      decorationColor:
-                                          Colors.white.withValues(alpha: 0.7),
-                                      color:
-                                          Colors.white.withValues(alpha: 0.88),
-                                    ),
-                                  ),
-                                  const TextSpan(text: ' & '),
-                                  TextSpan(
-                                    text: 'Community Guidelines',
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 11,
-                                      decoration: TextDecoration.underline,
-                                      decorationColor:
-                                          Colors.white.withValues(alpha: 0.7),
-                                      color:
-                                          Colors.white.withValues(alpha: 0.88),
-                                    ),
-                                  ),
-                                  const TextSpan(text: '.'),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
+                            const SizedBox(height: NytoSpace.md),
+                            const _LegalLine(),
                           ],
                         ),
                       ),
@@ -512,41 +471,42 @@ class _CopyBlock extends StatelessWidget {
   final String headline;
   final String caption;
 
+  static final _shadow = [
+    Shadow(
+      color: Colors.black.withValues(alpha: 0.35),
+      blurRadius: 16,
+      offset: const Offset(0, 2),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          headline,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.dmSerifDisplay(
-            fontSize: 34,
-            fontWeight: FontWeight.w500,
-            height: 1.18,
-            letterSpacing: -0.4,
-            color: Colors.white,
-            shadows: [
-              Shadow(
-                color: Colors.black.withValues(alpha: 0.32),
-                blurRadius: 10,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Semantics(
+      container: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            headline,
+            textAlign: TextAlign.center,
+            style: NytoText.display.copyWith(
+              fontSize: 36,
+              height: 1.1,
+              color: Colors.white,
+              shadows: _shadow,
+            ),
           ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          caption,
-          textAlign: TextAlign.center,
-          style: GoogleFonts.dmSans(
-            fontSize: 15,
-            height: 1.45,
-            fontWeight: FontWeight.w400,
-            color: Colors.white.withValues(alpha: 0.86),
+          const SizedBox(height: NytoSpace.sm),
+          Text(
+            caption,
+            textAlign: TextAlign.center,
+            style: NytoText.body.copyWith(
+              color: Colors.white.withValues(alpha: 0.86),
+              shadows: _shadow,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -578,54 +538,7 @@ class _CinematicScrim extends StatelessWidget {
   }
 }
 
-class _PrimaryCta extends StatelessWidget {
-  const _PrimaryCta({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.28),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(999),
-            onTap: () {
-              HapticFeedback.lightImpact();
-              onTap();
-            },
-            child: Center(
-              child: Text(
-                label,
-                style: GoogleFonts.dmSans(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF141416),
-                  letterSpacing: -0.1,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// Quiet outline pill for dark media — pairs with the white primary.
 class _SecondaryCta extends StatelessWidget {
   const _SecondaryCta({required this.label, required this.onTap});
 
@@ -634,28 +547,60 @@ class _SecondaryCta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 56,
-      child: Material(
-        color: Colors.black.withValues(alpha: 0.45),
-        shape: StadiumBorder(
-          side: BorderSide(color: Colors.white.withValues(alpha: 0.45)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Center(
-            child: Text(
-              label,
-              style: GoogleFonts.dmSans(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: NytoPressable(
+        onTap: onTap,
+        child: Container(
+          height: 56,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(NytoRadius.pill),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.42)),
+          ),
+          child: Text(
+            label,
+            style: NytoText.button.copyWith(color: Colors.white),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Legal line. Plain text — there are no Terms / Privacy pages to link to
+/// yet, and underlined words that do nothing read as broken.
+class _LegalLine extends StatelessWidget {
+  const _LegalLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final base = NytoText.caption.copyWith(
+      height: 1.5,
+      color: Colors.white.withValues(alpha: 0.7),
+    );
+    final strong = base.copyWith(
+      color: Colors.white.withValues(alpha: 0.92),
+      fontWeight: FontWeight.w600,
+    );
+    return Text.rich(
+      TextSpan(
+        style: base,
+        children: [
+          const TextSpan(text: 'By continuing you agree to our '),
+          TextSpan(text: 'Terms', style: strong),
+          const TextSpan(text: ', '),
+          TextSpan(text: 'Privacy Policy', style: strong),
+          const TextSpan(text: ' and '),
+          TextSpan(text: 'Community Guidelines', style: strong),
+          const TextSpan(text: '.'),
+        ],
+      ),
+      textAlign: TextAlign.center,
     );
   }
 }

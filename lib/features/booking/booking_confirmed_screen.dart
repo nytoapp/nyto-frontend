@@ -1,12 +1,13 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+﻿import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/table.dart';
-import 'package:nyto_app/features/booking/booking_detail_screen.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
 import 'package:nyto_app/features/table/table_chat_screen.dart';
 
-/// Brief success splash after payment completes.
+/// Success moment after payment: pulse-ring check, one medium haptic,
+/// "You're in.", a Where / When / Paid summary and the entry code.
 class BookingConfirmedScreen extends StatefulWidget {
   const BookingConfirmedScreen({
     super.key,
@@ -28,21 +29,28 @@ class BookingConfirmedScreen extends StatefulWidget {
 class _BookingConfirmedScreenState extends State<BookingConfirmedScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  late final Animation<double> _scale;
-  late final Animation<double> _fade;
+  bool _started = false;
 
   @override
   void initState() {
     super.initState();
+    HapticFeedback.mediumImpact();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 800),
+      duration: const Duration(milliseconds: 1400),
     );
-    _scale = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut),
-    );
-    _fade = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
-    _ctrl.forward();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _ctrl.value = 1;
+    } else {
+      _ctrl.forward();
+    }
   }
 
   @override
@@ -51,47 +59,54 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen>
     super.dispose();
   }
 
-  String _formatInr(int amount) {
-    final raw = amount.toString();
-    if (raw.length <= 3) return '₹$raw';
-    final head = raw.substring(0, raw.length - 3);
-    final tail = raw.substring(raw.length - 3);
-    return '₹$head,$tail';
+  Animation<double> _interval(double a, double b) => CurvedAnimation(
+        parent: _ctrl,
+        curve: Interval(a, b, curve: Curves.easeOutCubic),
+      );
+
+  Widget _stagger(double start, Widget child) {
+    final anim = _interval(start, (start + 0.35).clamp(0.0, 1.0));
+    return AnimatedBuilder(
+      animation: anim,
+      child: child,
+      builder: (context, child) => Opacity(
+        opacity: anim.value,
+        child: Transform.translate(
+          offset: Offset(0, (1 - anim.value) * 14),
+          child: child,
+        ),
+      ),
+    );
   }
 
   String get _dayLong {
     const map = {
+      'Mon': 'Monday',
+      'Tue': 'Tuesday',
+      'Wed': 'Wednesday',
+      'Thu': 'Thursday',
       'Fri': 'Friday',
       'Sat': 'Saturday',
       'Sun': 'Sunday',
-      'Wed': 'Wednesday',
-      'Thu': 'Thursday',
-      'Mon': 'Monday',
-      'Tue': 'Tuesday',
     };
     return map[widget.table.weekday] ?? widget.table.weekday;
   }
 
-  void _goBookings() {
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute<void>(
-        builder: (_) => const HomeScreen(initialTab: 2),
-      ),
-      (_) => false,
-    );
+  void _done() {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.popUntil((route) => route.isFirst);
+    } else {
+      nav.pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+      );
+    }
   }
 
-  void _viewBooking() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => BookingDetailScreen(
-          table: widget.table,
-          bookingId: widget.bookingId,
-          checkInCode: widget.checkInCode,
-          status: 'CONFIRMED',
-          exitToBookings: true,
-        ),
-      ),
+  void _goBookings() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const HomeScreen(initialTab: 2)),
+      (_) => false,
     );
   }
 
@@ -108,158 +123,316 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen>
     );
   }
 
+  Future<void> _copyCode(String code) async {
+    await Clipboard.setData(ClipboardData(text: code));
+    if (mounted) showNytoToast(context, 'Entry code copied');
+  }
+
   @override
   Widget build(BuildContext context) {
+    final t = widget.table;
+    final venue =
+        (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
+    final where = venue == t.area ? t.area : '$venue, ${t.area}';
+    final code = widget.checkInCode?.trim();
+    final bottom = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
-      backgroundColor: NytoColors.bg,
+      backgroundColor: NytoColors.ground,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 28),
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              FadeTransition(
-                opacity: _fade,
-                child: ScaleTransition(
-                  scale: _scale,
-                  child: Container(
-                    width: 88,
-                    height: 88,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          NytoColors.ctaSoft.withValues(alpha: 0.25),
-                          NytoColors.cta.withValues(alpha: 0.15),
+        bottom: false,
+        child: Column(
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  NytoSpace.gutter,
+                  NytoSpace.section + NytoSpace.md,
+                  NytoSpace.gutter,
+                  NytoSpace.xl,
+                ),
+                children: [
+                  Center(child: _PulseCheck(animation: _ctrl)),
+                  const SizedBox(height: NytoSpace.xl),
+                  _stagger(
+                    0.2,
+                    Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: Text(
+                        'You’re in.',
+                        textAlign: TextAlign.center,
+                        style: NytoText.display.copyWith(fontSize: 44),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: NytoSpace.xs),
+                  _stagger(
+                    0.26,
+                    Text(
+                      'Your seat is confirmed. See you at the table.',
+                      textAlign: TextAlign.center,
+                      style: NytoText.callout.copyWith(fontSize: 15),
+                    ),
+                  ),
+                  const SizedBox(height: NytoSpace.xl),
+                  _stagger(
+                    0.34,
+                    NytoCard(
+                      padding: const EdgeInsets.all(NytoSpace.md),
+                      child: Column(
+                        children: [
+                          NytoInfoRow(
+                            icon: Icons.place_outlined,
+                            label: 'Where',
+                            value: where,
+                          ),
+                          const SizedBox(height: NytoSpace.sm),
+                          const NytoDivider(indent: 50),
+                          const SizedBox(height: NytoSpace.sm),
+                          NytoInfoRow(
+                            icon: Icons.event_rounded,
+                            label: 'When',
+                            value: '${t.fullDateLabel} · '
+                                '${NytoFormat.time(t.timeLabel)}',
+                          ),
+                          const SizedBox(height: NytoSpace.sm),
+                          const NytoDivider(indent: 50),
+                          const SizedBox(height: NytoSpace.sm),
+                          NytoInfoRow(
+                            icon: Icons.check_circle_outline_rounded,
+                            label: 'Paid',
+                            value: '${NytoFormat.inr(widget.amountPaid)} · '
+                                'incl. GST',
+                          ),
                         ],
                       ),
                     ),
-                    child: const Icon(
-                      Icons.check_rounded,
-                      size: 48,
-                      color: NytoColors.ctaSoft,
+                  ),
+                  if (code != null && code.isNotEmpty) ...[
+                    const SizedBox(height: NytoSpace.sm),
+                    _stagger(
+                      0.42,
+                      _EntryTicket(code: code, onCopy: () => _copyCode(code)),
+                    ),
+                  ],
+                  const SizedBox(height: NytoSpace.lg),
+                  _stagger(
+                    0.48,
+                    const Column(
+                      children: [
+                        _NextLine(
+                          icon: Icons.lock_clock_outlined,
+                          text: 'Tablemates’ first names unlock 24 hours '
+                              'before.',
+                        ),
+                        SizedBox(height: NytoSpace.sm),
+                        _NextLine(
+                          icon: Icons.chat_bubble_outline_rounded,
+                          text: 'The table chat is open — say hello whenever '
+                              'you like.',
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                ],
               ),
-              const SizedBox(height: 28),
-              FadeTransition(
-                opacity: _fade,
-                child: Text(
-                  "You're in.",
-                  style: GoogleFonts.dmSerifDisplay(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w400,
-                    color: NytoColors.cream,
-                  ),
-                ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                NytoSpace.gutter,
+                NytoSpace.xs,
+                NytoSpace.gutter,
+                NytoSpace.xs + (bottom > 0 ? bottom : NytoSpace.sm),
               ),
-              const SizedBox(height: 12),
-              FadeTransition(
-                opacity: _fade,
-                child: Text(
-                  '${_formatInr(widget.amountPaid)} paid · ${widget.table.venueName ?? widget.table.area}',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 15,
-                    color: NytoColors.creamMuted,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              FadeTransition(
-                opacity: _fade,
-                child: Text(
-                  '${widget.table.dateLabel} · ${widget.table.timeLabel}',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: NytoColors.cream,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              FadeTransition(
-                opacity: _fade,
-                child: Text(
-                  'Show your entry code at the door.\nTable mates unlock closer to dinner.',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: NytoColors.creamMuted,
-                  ),
-                ),
-              ),
-              const Spacer(flex: 4),
-              FadeTransition(
-                opacity: _fade,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: ElevatedButton(
-                    onPressed: _viewBooking,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: NytoColors.cta,
-                      foregroundColor: NytoColors.cream,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+              child: _stagger(
+                0.55,
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    NytoButton(label: 'Done', onPressed: _done),
+                    const SizedBox(height: NytoSpace.xs),
+                    NytoButton.secondary(
+                      label: 'Open table chat',
+                      icon: Icons.chat_bubble_outline_rounded,
+                      onPressed: _openChat,
+                    ),
+                    const SizedBox(height: NytoSpace.xxs),
+                    Center(
+                      child: NytoButton.text(
+                        label: 'Go to my bookings',
+                        onPressed: _goBookings,
                       ),
                     ),
-                    child: const Text('View your booking'),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 10),
-              FadeTransition(
-                opacity: _fade,
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: OutlinedButton(
-                    onPressed: _openChat,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: NytoColors.cream,
-                      side: BorderSide(
-                        color: NytoColors.cream.withValues(alpha: 0.22),
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      textStyle: GoogleFonts.dmSans(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    child: const Text('Open table chat'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              FadeTransition(
-                opacity: _fade,
-                child: TextButton(
-                  onPressed: _goBookings,
-                  child: Text(
-                    'My bookings',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: NytoColors.ctaSoft,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 32),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// Green check with two rings that pulse out once and fade. Not looping.
+class _PulseCheck extends StatelessWidget {
+  const _PulseCheck({required this.animation});
+
+  final Animation<double> animation;
+
+  @override
+  Widget build(BuildContext context) {
+    final badge = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0, 0.35, curve: Curves.easeOutCubic),
+    );
+    final ring1 = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.12, 0.8, curve: Curves.easeOutCubic),
+    );
+    final ring2 = CurvedAnimation(
+      parent: animation,
+      curve: const Interval(0.32, 1, curve: Curves.easeOutCubic),
+    );
+
+    Widget ring(Animation<double> a) => AnimatedBuilder(
+          animation: a,
+          builder: (_, __) {
+            final v = a.value;
+            final done = animation.isCompleted || v >= 1;
+            return Opacity(
+              opacity: done ? 0 : (1 - v) * 0.5,
+              child: Container(
+                width: 88 + 64 * v,
+                height: 88 + 64 * v,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: NytoColors.cta, width: 1.5),
+                ),
+              ),
+            );
+          },
+        );
+
+    return Semantics(
+      label: 'Booking confirmed',
+      child: SizedBox(
+        width: 152,
+        height: 152,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            ring(ring1),
+            ring(ring2),
+            AnimatedBuilder(
+              animation: badge,
+              builder: (_, child) => Opacity(
+                opacity: badge.value,
+                child: Transform.scale(
+                  scale: 0.85 + 0.15 * badge.value,
+                  child: child,
+                ),
+              ),
+              child: Container(
+                width: 88,
+                height: 88,
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: NytoGradients.bubble,
+                  boxShadow: NytoShadow.hero,
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 46,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact venue-entry ticket — the one dark surface on this screen.
+class _EntryTicket extends StatelessWidget {
+  const _EntryTicket({required this.code, required this.onCopy});
+
+  final String code;
+  final VoidCallback onCopy;
+
+  @override
+  Widget build(BuildContext context) {
+    final white70 = Colors.white.withValues(alpha: 0.7);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.lg,
+        NytoSpace.md,
+        NytoSpace.xs,
+        NytoSpace.md,
+      ),
+      decoration: BoxDecoration(
+        gradient: NytoGradients.ticket,
+        borderRadius: BorderRadius.circular(NytoRadius.card),
+        boxShadow: NytoShadow.hero,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              label: 'Venue entry code ${code.split('').join(' ')}',
+              excludeSemantics: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'VENUE ENTRY',
+                    style: NytoText.eyebrow.copyWith(color: white70),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    code,
+                    style: NytoText.code.copyWith(color: Colors.white),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Show this at the door.',
+                    style: NytoText.caption.copyWith(color: white70),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          NytoIconButton(
+            icon: Icons.copy_rounded,
+            tooltip: 'Copy entry code',
+            onDark: true,
+            onPressed: onCopy,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NextLine extends StatelessWidget {
+  const _NextLine({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: NytoColors.subtext),
+        const SizedBox(width: NytoSpace.sm),
+        Expanded(child: Text(text, style: NytoText.footnote)),
+      ],
     );
   }
 }

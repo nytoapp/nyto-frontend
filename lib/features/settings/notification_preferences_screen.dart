@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+/// Notification choices — a local preview. They're saved on this device the
+/// moment they change; NYTO doesn't send push, email or SMS alerts yet, and
+/// nothing here syncs to the server (master prompt Part 12).
 class NotificationPreferencesScreen extends StatefulWidget {
   const NotificationPreferencesScreen({super.key});
 
@@ -12,343 +14,238 @@ class NotificationPreferencesScreen extends StatefulWidget {
       _NotificationPreferencesScreenState();
 }
 
+class _Pref {
+  const _Pref(this.key, this.fallback);
+
+  final String key;
+  final bool fallback;
+}
+
 class _NotificationPreferencesScreenState
     extends State<NotificationPreferencesScreen> {
-  int _tab = 0; // 0 event, 1 news
+  static const _eventPush = _Pref('nyto_notif_event_push', true);
+  static const _eventEmail = _Pref('nyto_notif_event_email', true);
+  static const _eventSms = _Pref('nyto_notif_event_sms', false);
+  static const _lastPush = _Pref('nyto_notif_last_push', false);
+  static const _lastEmail = _Pref('nyto_notif_last_email', false);
+  static const _lastSms = _Pref('nyto_notif_last_sms', false);
+  static const _newsEmail = _Pref('nyto_notif_news_email', false);
 
-  bool _eventPush = false;
-  bool _eventEmail = true;
-  bool _eventSms = true;
-  bool _lastPush = false;
-  bool _lastEmail = false;
-  bool _lastSms = false;
-  bool _newsEmail = true;
+  static const _all = [
+    _eventPush,
+    _eventEmail,
+    _eventSms,
+    _lastPush,
+    _lastEmail,
+    _lastSms,
+    _newsEmail,
+  ];
+
+  int _tab = 0; // 0 event updates, 1 news
+  SharedPreferences? _prefs;
+  final Map<String, bool> _values = {};
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      setState(() {
+        _prefs = prefs;
+        _error = null;
+        for (final p in _all) {
+          _values[p.key] = prefs.getBool(p.key) ?? p.fallback;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'Couldn’t read your saved choices.');
+    }
+  }
+
+  bool _get(_Pref p) => _values[p.key] ?? p.fallback;
+
+  Future<void> _set(_Pref p, bool v) async {
+    setState(() => _values[p.key] = v);
+    try {
+      await _prefs?.setBool(p.key, v);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _values[p.key] = !v);
+      showNytoToast(context, 'Couldn’t save that change.', error: true);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return SettingsPageScaffold(
       title: 'Notifications',
-      footer: SettingsPrimaryButton(
-        label: 'Done',
-        onPressed: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Notification preferences aren’t saved yet — coming soon.',
-              ),
-              backgroundColor: NytoColors.surface,
-            ),
-          );
-          Navigator.pop(context);
-        },
-      ),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+        padding: const EdgeInsets.fromLTRB(
+          NytoSpace.gutter,
+          NytoSpace.xs,
+          NytoSpace.gutter,
+          NytoSpace.xxl,
+        ),
         children: [
-          NytoGlass.panel(
-            borderRadius: 16,
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.info_outline_rounded,
-                  size: 18,
-                  color: NytoColors.ctaSoft.withValues(alpha: 0.9),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Channels below are a preview. Toggles stay on-device only until the notification backend ships — nothing is synced yet.',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 13,
-                      height: 1.4,
-                      color: NytoColors.cream.withValues(alpha: 0.72),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          const SettingsIntro(
+            title: 'What should we tell you?',
+            body: 'Pick how you’d like to hear from NYTO.',
           ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              _TabChip(
-                label: 'Event updates',
-                selected: _tab == 0,
-                onTap: () => setState(() => _tab = 0),
-              ),
-              const SizedBox(width: 10),
-              _TabChip(
-                label: 'News & offers',
-                selected: _tab == 1,
-                onTap: () => setState(() => _tab = 1),
-              ),
+          const SettingsNote(
+            title: 'Saved on this device',
+            text: 'NYTO doesn’t send alerts yet. When it does, it will use '
+                'the choices you make here.',
+          ),
+          const SizedBox(height: NytoSpace.xl),
+          NytoSegmented(
+            segments: const [
+              NytoSegment('Event updates'),
+              NytoSegment('News & offers'),
             ],
+            index: _tab,
+            onChanged: (i) => setState(() => _tab = i),
           ),
-          const SizedBox(height: 18),
-          if (_tab == 0) ...[
-            NytoGlass.panel(
-              borderRadius: 16,
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.notifications_off_outlined,
-                    size: 18,
-                    color: NytoColors.ctaSoft.withValues(alpha: 0.9),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Push delivery isn’t wired yet.',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: NytoColors.cream,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Booking reminders will land here once push is live. Device permission setup comes with that release.',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            color: NytoColors.cream.withValues(alpha: 0.45),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+          const SizedBox(height: NytoSpace.xl),
+          if (_error != null)
+            NytoErrorBanner(message: _error!, onRetry: _load)
+          else if (_prefs == null)
+            const _GroupSkeleton(rows: 3)
+          else
+            AnimatedSwitcher(
+              duration: settingsMotion(
+                context,
+                const Duration(milliseconds: 180),
               ),
+              child: _tab == 0 ? _buildEvents() : _buildNews(),
             ),
-            const SizedBox(height: 22),
-            _SectionTitle(
-              title: 'Important event updates',
-              body:
-                  'Venue, group, and RSVP reminders for your booked nights.',
-            ),
-            const SizedBox(height: 10),
-            _ToggleCard(
-              children: [
-                _ToggleRow(
-                  label: 'Push notifications',
-                  value: _eventPush,
-                  enabled: false,
-                  onChanged: (v) => setState(() => _eventPush = v),
-                ),
-                _ToggleRow(
-                  label: 'Email',
-                  value: _eventEmail,
-                  onChanged: (v) => setState(() => _eventEmail = v),
-                ),
-                _ToggleRow(
-                  label: 'SMS',
-                  value: _eventSms,
-                  onChanged: (v) => setState(() => _eventSms = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 22),
-            _SectionTitle(
-              title: 'Last-minute seats',
-              body: 'When a spot opens up close to dinner time.',
-            ),
-            const SizedBox(height: 10),
-            _ToggleCard(
-              children: [
-                _ToggleRow(
-                  label: 'Push notifications',
-                  value: _lastPush,
-                  enabled: false,
-                  onChanged: (v) => setState(() => _lastPush = v),
-                ),
-                _ToggleRow(
-                  label: 'Email',
-                  value: _lastEmail,
-                  onChanged: (v) => setState(() => _lastEmail = v),
-                ),
-                _ToggleRow(
-                  label: 'SMS',
-                  value: _lastSms,
-                  onChanged: (v) => setState(() => _lastSms = v),
-                ),
-              ],
-            ),
-          ] else ...[
-            _SectionTitle(
-              title: 'Exclusive updates',
-              body:
-                  'NYTO openings, city launches, and occasional offers — never spam.',
-            ),
-            const SizedBox(height: 10),
-            _ToggleCard(
-              children: [
-                _ToggleRow(
-                  label: 'Email',
-                  value: _newsEmail,
-                  onChanged: (v) => setState(() => _newsEmail = v),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
   }
-}
 
-class _TabChip extends StatelessWidget {
-  const _TabChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          color: selected
-              ? NytoColors.cta.withValues(alpha: 0.22)
-              : Colors.transparent,
-          border: Border.all(
-            color: selected
-                ? NytoColors.ctaSoft.withValues(alpha: 0.65)
-                : NytoColors.cream.withValues(alpha: 0.14),
-          ),
+  Widget _channels(_Pref push, _Pref email, _Pref sms) {
+    return SettingsGlassGroup(
+      children: [
+        SettingsToggleRow(
+          icon: Icons.notifications_none_rounded,
+          label: 'Push',
+          value: _get(push),
+          onChanged: (v) => _set(push, v),
         ),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: selected
-                ? NytoColors.cream
-                : NytoColors.cream.withValues(alpha: 0.45),
-          ),
+        SettingsToggleRow(
+          icon: Icons.mail_outline_rounded,
+          label: 'Email',
+          value: _get(email),
+          onChanged: (v) => _set(email, v),
         ),
-      ),
+        SettingsToggleRow(
+          icon: Icons.sms_outlined,
+          label: 'SMS',
+          value: _get(sms),
+          onChanged: (v) => _set(sms, v),
+        ),
+      ],
     );
   }
-}
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle({required this.title, required this.body});
-
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildEvents() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      key: const ValueKey('events'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          title,
-          style: GoogleFonts.dmSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-            color: NytoColors.cream,
-          ),
+        const _GroupHeader(
+          title: 'Your booked nights',
+          body: 'Venue details, your table reveal and reminders.',
         ),
-        const SizedBox(height: 6),
-        Text(
-          body,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            height: 1.4,
-            color: NytoColors.cream.withValues(alpha: 0.45),
-          ),
+        _channels(_eventPush, _eventEmail, _eventSms),
+        const SizedBox(height: NytoSpace.section),
+        const _GroupHeader(
+          title: 'Last-minute seats',
+          body: 'When a seat opens up close to dinner.',
+        ),
+        _channels(_lastPush, _lastEmail, _lastSms),
+      ],
+    );
+  }
+
+  Widget _buildNews() {
+    return Column(
+      key: const ValueKey('news'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _GroupHeader(
+          title: 'News & offers',
+          body: 'New venues, new areas and the odd offer. Never spam.',
+        ),
+        SettingsGlassGroup(
+          children: [
+            SettingsToggleRow(
+              icon: Icons.mail_outline_rounded,
+              label: 'Email',
+              value: _get(_newsEmail),
+              onChanged: (v) => _set(_newsEmail, v),
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _ToggleCard extends StatelessWidget {
-  const _ToggleCard({required this.children});
+class _GroupHeader extends StatelessWidget {
+  const _GroupHeader({required this.title, required this.body});
 
-  final List<Widget> children;
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
-    return NytoGlass.panel(
-      borderRadius: 18,
-      padding: const EdgeInsets.symmetric(vertical: 4),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        NytoSpace.xxs,
+        0,
+        NytoSpace.xxs,
+        NytoSpace.sm,
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (var i = 0; i < children.length; i++) ...[
-            children[i],
-            if (i < children.length - 1)
-              Divider(
-                height: 1,
-                indent: 16,
-                endIndent: 16,
-                color: NytoColors.cream.withValues(alpha: 0.07),
-              ),
-          ],
+          Semantics(
+            header: true,
+            child: Text(title, style: NytoText.headline),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            body,
+            style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400),
+          ),
         ],
       ),
     );
   }
 }
 
-class _ToggleRow extends StatelessWidget {
-  const _ToggleRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.enabled = true,
-  });
+class _GroupSkeleton extends StatelessWidget {
+  const _GroupSkeleton({required this.rows});
 
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool enabled;
+  final int rows;
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: GoogleFonts.dmSans(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: NytoColors.cream,
-                ),
-              ),
-            ),
-            Switch.adaptive(
-              value: value,
-              onChanged: enabled ? onChanged : null,
-              activeThumbColor: Colors.white,
-              activeTrackColor: NytoColors.cta,
-              inactiveThumbColor: NytoColors.cream.withValues(alpha: 0.7),
-              inactiveTrackColor: NytoColors.cream.withValues(alpha: 0.12),
-            ),
-          ],
-        ),
-      ),
+    return Column(
+      children: [
+        for (var i = 0; i < rows; i++) ...[
+          const NytoSkeleton(height: 60, radius: NytoRadius.input),
+          const SizedBox(height: NytoSpace.xs),
+        ],
+      ],
     );
   }
 }

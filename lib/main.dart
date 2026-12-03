@@ -8,6 +8,18 @@ Future<void> main() async {
   await SystemChrome.setPreferredOrientations(const [
     DeviceOrientation.portraitUp,
   ]);
+  // Draw behind the system bars and drop Android's dark nav-bar scrim so the
+  // paper canvas runs edge to edge (Android 15+ enforces edge-to-edge).
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+      systemStatusBarContrastEnforced: false,
+    ),
+  );
   await rootBundle.load('assets/brand/nyto_boot_splash.png');
   final signedIn = await apiClient.hasSession();
   runApp(NytoApp(signedIn: signedIn));

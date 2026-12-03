@@ -1,30 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/features/onboarding/widgets/auth/auth_controller.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_flow_state.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_header.dart';
-import 'package:nyto_app/features/onboarding/widgets/auth/auth_social_button.dart';
-import 'package:nyto_app/features/onboarding/widgets/auth/auth_tokens.dart';
 import 'package:nyto_app/features/onboarding/widgets/otp_pin_field.dart';
 
-/// Dedicated OTP screen after Continue on the phone field.
+/// Code entry after a phone number or email has been submitted.
 class AuthOtpPanel extends StatefulWidget {
-  const AuthOtpPanel({
-    super.key,
-    required this.state,
-    required this.code,
-    required this.phoneDisplay,
-    required this.onChanged,
-    required this.onResend,
-    required this.onEditNumber,
-  });
+  const AuthOtpPanel({super.key, required this.auth});
 
-  final AuthFlowState state;
-  final String code;
-  final String phoneDisplay;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onResend;
-  final VoidCallback onEditNumber;
+  final AuthController auth;
 
   @override
   State<AuthOtpPanel> createState() => _AuthOtpPanelState();
@@ -36,16 +21,21 @@ class _AuthOtpPanelState extends State<AuthOtpPanel> {
   @override
   void initState() {
     super.initState();
-    _controller = TextEditingController(text: widget.code);
+    _controller = TextEditingController(text: widget.auth.code);
   }
 
   @override
   void didUpdateWidget(covariant AuthOtpPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.code != _controller.text) {
+    _syncCode();
+  }
+
+  void _syncCode() {
+    final code = widget.auth.code;
+    if (code != _controller.text) {
       _controller.value = TextEditingValue(
-        text: widget.code,
-        selection: TextSelection.collapsed(offset: widget.code.length),
+        text: code,
+        selection: TextSelection.collapsed(offset: code.length),
       );
     }
   }
@@ -58,60 +48,99 @@ class _AuthOtpPanelState extends State<AuthOtpPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final state = widget.state;
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
-    final destination = state.maskedDestination ?? widget.phoneDisplay;
+    final auth = widget.auth;
+    final state = auth.state;
+    final viaEmail = auth.channel == AuthChannel.email;
+    final destination = state.maskedDestination ?? auth.destinationLabel;
+    final verifying = state.busy == AuthBusy.verifyingCode;
+    final hasError = state.error != null;
+    final attemptsLeft = auth.attemptsLeft;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.only(bottom: inset + AuthTokens.space8),
+      padding: const EdgeInsets.only(bottom: NytoSpace.md),
       physics: const ClampingScrollPhysics(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AuthEditorialHeader(
-            eyebrow: 'Verify',
-            title: 'Enter your code',
-            subtitle: 'We texted a 6-digit code to $destination.',
+            eyebrow: viaEmail ? 'Check your inbox' : 'Check your messages',
+            title: 'Enter the code',
+            subtitle: 'We sent a 6-digit code to $destination.',
           ),
           AuthBackLink(
-            label: '← Change number',
-            onTap: widget.onEditNumber,
+            label: viaEmail ? 'Change email' : 'Change number',
+            icon: Icons.edit_outlined,
+            onTap: state.canInteract ? auth.goBack : null,
           ),
-          const SizedBox(height: AuthTokens.space12),
-          Text(
-            widget.phoneDisplay,
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: NytoColors.cream.withValues(alpha: 0.55),
+          const SizedBox(height: NytoSpace.md),
+          NytoReveal(
+            index: 2,
+            child: OtpPinField(
+              controller: _controller,
+              onChanged: auth.setCode,
+              hasError: hasError && auth.code.isEmpty,
+              enabled: !verifying,
             ),
           ),
-          const SizedBox(height: AuthTokens.space20),
-          OtpPinField(
-            controller: _controller,
-            onChanged: widget.onChanged,
-          ),
-          const SizedBox(height: AuthTokens.space16),
+          const SizedBox(height: NytoSpace.md),
+          if (hasError) ...[
+            NytoErrorBanner(
+              message: state.error!,
+              title: auth.failedAttempts > 0 && attemptsLeft > 0
+                  ? '$attemptsLeft ${attemptsLeft == 1 ? 'attempt' : 'attempts'} left'
+                  : null,
+            ),
+            const SizedBox(height: NytoSpace.md),
+          ],
+          if (verifying)
+            _StatusLine(
+              loading: true,
+              text: 'Checking your code…',
+            )
+          else if (state.autofillActive && auth.code.isEmpty && !hasError)
+            const _StatusLine(
+              icon: Icons.sms_outlined,
+              text: 'We’ll fill the code in when the message arrives.',
+            ),
+          const SizedBox(height: NytoSpace.xs),
           _ResendRow(
             canResend: state.canResend,
             countdown: state.resendCountdown,
             isResending: state.busy == AuthBusy.resendingCode,
-            onResend: widget.onResend,
+            onResend: auth.resendCode,
           ),
-          if (state.autofillActive && widget.code.isEmpty) ...[
-            const SizedBox(height: AuthTokens.space12),
-            Text(
-              'Waiting for the code — we’ll fill it in automatically.',
-              style: GoogleFonts.dmSans(
-                fontSize: 12,
-                color: NytoColors.cream.withValues(alpha: 0.38),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.text, this.icon, this.loading = false});
+
+  final String text;
+  final IconData? icon;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          if (loading)
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.8,
+                color: NytoColors.cta,
               ),
-            ),
-          ],
-          if (state.error != null) ...[
-            const SizedBox(height: AuthTokens.space16),
-            AuthErrorBanner(message: state.error!),
-          ],
+            )
+          else if (icon != null)
+            Icon(icon, size: 16, color: NytoColors.muted),
+          const SizedBox(width: NytoSpace.xs),
+          Expanded(child: Text(text, style: NytoText.footnote)),
         ],
       ),
     );
@@ -131,60 +160,45 @@ class _ResendRow extends StatelessWidget {
   final bool isResending;
   final VoidCallback onResend;
 
+  String get _clock {
+    final s = countdown.inSeconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (isResending) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 14,
-            height: 14,
-            child: CircularProgressIndicator(
-              strokeWidth: 1.6,
-              valueColor: AlwaysStoppedAnimation(
-                NytoColors.cream.withValues(alpha: 0.5),
-              ),
-            ),
-          ),
-          const SizedBox(width: AuthTokens.space8),
-          Text(
-            'Sending a new code…',
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              color: NytoColors.cream.withValues(alpha: 0.5),
-            ),
-          ),
-        ],
-      );
+      return const _StatusLine(loading: true, text: 'Sending a new code…');
     }
 
     if (!canResend && countdown > Duration.zero) {
-      return Center(
-        child: Text(
-          'Resend code in ${countdown.inSeconds}s',
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            color: NytoColors.cream.withValues(alpha: 0.38),
+      return Semantics(
+        label: 'You can resend the code in ${countdown.inSeconds} seconds',
+        excludeSemantics: true,
+        child: SizedBox(
+          height: 46,
+          child: Row(
+            children: [
+              Text('Didn’t get it? Resend in ', style: NytoText.footnote),
+              Text(
+                _clock,
+                style: NytoText.mono.copyWith(color: NytoColors.headline),
+              ),
+            ],
           ),
         ),
       );
     }
 
-    return Center(
-      child: TextButton(
-        onPressed: canResend ? onResend : null,
-        child: Text(
-          'Resend code',
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: canResend
-                ? NytoColors.ctaSoft
-                : NytoColors.cream.withValues(alpha: 0.3),
-          ),
+    return Row(
+      children: [
+        Text('Didn’t get it?', style: NytoText.footnote),
+        const SizedBox(width: NytoSpace.xxs),
+        NytoButton.text(
+          label: 'Resend code',
+          onPressed: canResend ? onResend : null,
         ),
-      ),
+      ],
     );
   }
 }

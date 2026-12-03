@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
-import 'package:nyto_app/features/onboarding/widgets/auth/auth_tokens.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
+/// Eyebrow → serif title → one line of subtext, with a soft entrance.
 class AuthEditorialHeader extends StatelessWidget {
   const AuthEditorialHeader({
     super.key,
@@ -21,34 +20,26 @@ class AuthEditorialHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          eyebrow.toUpperCase(),
-          style: GoogleFonts.dmSans(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            letterSpacing: 1.6,
-            color: NytoColors.ctaSoft.withValues(alpha: 0.88),
+        NytoReveal(
+          child: Text(
+            eyebrow.toUpperCase(),
+            style: NytoText.eyebrow.copyWith(color: NytoColors.cta),
           ),
         ),
-        const SizedBox(height: AuthTokens.space12),
-        Text(
-          title,
-          style: GoogleFonts.dmSerifDisplay(
-            fontSize: 36,
-            fontWeight: FontWeight.w500,
-            height: 1.08,
-            letterSpacing: -0.8,
-            color: NytoColors.cream,
+        const SizedBox(height: NytoSpace.sm),
+        NytoReveal(
+          child: Semantics(
+            header: true,
+            child: Text(title, style: NytoText.title1),
           ),
         ),
         if (subtitle != null) ...[
-          const SizedBox(height: AuthTokens.space12),
-          Text(
-            subtitle!,
-            style: GoogleFonts.dmSans(
-              fontSize: 15,
-              height: 1.5,
-              color: NytoColors.cream.withValues(alpha: 0.52),
+          const SizedBox(height: NytoSpace.sm),
+          NytoReveal(
+            index: 1,
+            child: Text(
+              subtitle!,
+              style: NytoText.body.copyWith(color: NytoColors.subtext),
             ),
           ),
         ],
@@ -57,35 +48,28 @@ class AuthEditorialHeader extends StatelessWidget {
   }
 }
 
+/// Small green text action ("Change number", "Use email instead").
 class AuthBackLink extends StatelessWidget {
-  const AuthBackLink({super.key, required this.label, required this.onTap});
+  const AuthBackLink({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+  });
 
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: Semantics(
-        button: true,
+      child: NytoButton.text(
         label: label,
-        child: TextButton(
-          onPressed: onTap,
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: AuthTokens.space8),
-            minimumSize: const Size(AuthTokens.minTouch, AuthTokens.minTouch),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: Text(
-            label,
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: NytoColors.ctaSoft.withValues(alpha: 0.92),
-            ),
-          ),
-        ),
+        icon: icon,
+        size: NytoButtonSize.medium,
+        onPressed: onTap,
       ),
     );
   }
@@ -104,7 +88,7 @@ class AppleLogoMark extends StatelessWidget {
       width: size,
       height: size,
       colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-      semanticsLabel: 'Apple',
+      excludeFromSemantics: true,
     );
   }
 }

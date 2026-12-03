@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:video_player/video_player.dart';
 
-/// Editorial food reel: metadata on the page, hero media, story progress.
-/// Local assets for now — swap paths for S3 URLs later without changing UI.
+/// Muted food reel from NYTO kitchens — story-style progress, tap left/right
+/// to step, pause control. These are brand clips, not this venue's dishes,
+/// so the reel never labels a clip as a specific course.
+///
+/// Respects reduced motion: with animations off it loads paused and waits
+/// for the guest to press play.
 class TableMenuGallery extends StatefulWidget {
   const TableMenuGallery({
     super.key,
@@ -15,9 +18,11 @@ class TableMenuGallery extends StatefulWidget {
   });
 
   final String tableId;
+
+  /// Kept for API compatibility with callers; the reel does not use it.
   final List<String> inclusions;
 
-  /// Prefer lighter clips first so the reel starts fast on device.
+  /// Lighter clips first so the reel starts fast on device.
   static const _allClips = <String>[
     'assets/menu/videos/menu_05.mp4',
     'assets/menu/videos/menu_06.mp4',
@@ -27,28 +32,20 @@ class TableMenuGallery extends StatefulWidget {
     'assets/menu/videos/menu_04.mp4',
   ];
 
-  static const _labels = <String>[
-    'Starter',
-    'Main',
-    'Biryani',
-    'Dessert',
-    'Drink',
-    'Sides',
-  ];
-
-  static const _mediaRadius = 18.0;
-
   @override
   State<TableMenuGallery> createState() => _TableMenuGalleryState();
 }
 
 class _TableMenuGalleryState extends State<TableMenuGallery>
     with WidgetsBindingObserver {
-  late final List<({String label, String asset})> _clips;
+  late final List<String> _clips;
   int _index = 0;
   VideoPlayerController? _current;
   VideoPlayerController? _next;
   bool _ready = false;
+  bool _failed = false;
+  bool _paused = false;
+  bool _pauseDecided = false;
   double _progress = 0;
   bool _advancing = false;
   bool _prefetching = false;
@@ -59,7 +56,16 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _clips = _clipsForTable();
-    unawaited(_loadIndex(0, prefetchNext: true));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_pauseDecided) {
+      _pauseDecided = true;
+      _paused = MediaQuery.disableAnimationsOf(context);
+      unawaited(_loadIndex(0, prefetchNext: true));
+    }
   }
 
   @override
@@ -81,17 +87,11 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     }
   }
 
-  List<({String label, String asset})> _clipsForTable() {
+  List<String> _clipsForTable() {
     final seed = widget.tableId.hashCode.abs();
     final order = List<String>.from(TableMenuGallery._allClips);
     order.sort((a, b) => (a.hashCode ^ seed).compareTo(b.hashCode ^ seed));
-    return [
-      for (var i = 0; i < order.length; i++)
-        (
-          label: TableMenuGallery._labels[i % TableMenuGallery._labels.length],
-          asset: order[i],
-        ),
-    ];
+    return order;
   }
 
   Future<VideoPlayerController?> _init(String asset) async {
@@ -108,13 +108,14 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
   }
 
   Future<void> _ensurePlaying(VideoPlayerController? controller) async {
+    if (_paused) return;
     if (controller == null || !controller.value.isInitialized) return;
     try {
       if (!controller.value.isPlaying) {
         await controller.play();
       }
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      if (!mounted || !identical(_current, controller)) return;
+      if (!mounted || _paused || !identical(_current, controller)) return;
       if (!controller.value.isPlaying &&
           controller.value.position <
               controller.value.duration - const Duration(milliseconds: 200)) {
@@ -124,7 +125,11 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     } catch (_) {}
   }
 
-  Future<void> _loadIndex(int index, {required bool prefetchNext}) async {
+  Future<void> _loadIndex(
+    int index, {
+    required bool prefetchNext,
+    int attempts = 0,
+  }) async {
     if (_clips.isEmpty) return;
     final gen = ++_loadGen;
     final i = index % _clips.length;
@@ -137,7 +142,7 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     } else {
       await _next?.dispose();
       _next = null;
-      controller = await _init(_clips[i].asset);
+      controller = await _init(_clips[i]);
     }
 
     if (gen != _loadGen) {
@@ -153,8 +158,15 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     }
 
     if (controller == null) {
-      if (_clips.length > 1) {
-        await _loadIndex(i + 1, prefetchNext: prefetchNext);
+      // Try the next clip, but never loop forever if every asset fails.
+      if (attempts + 1 < _clips.length) {
+        await _loadIndex(
+          i + 1,
+          prefetchNext: prefetchNext,
+          attempts: attempts + 1,
+        );
+      } else if (_current == null) {
+        setState(() => _failed = true);
       }
       return;
     }
@@ -185,7 +197,7 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     try {
       final nextIndex = (currentIndex + 1) % _clips.length;
       if (_next != null) return;
-      final warmed = await _init(_clips[nextIndex].asset);
+      final warmed = await _init(_clips[nextIndex]);
       if (!mounted) {
         await warmed?.dispose();
         return;
@@ -211,13 +223,11 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
       setState(() => _progress = nextProgress);
     }
 
-    final nearEnd =
-        c.value.duration > Duration.zero &&
+    final nearEnd = c.value.duration > Duration.zero &&
         c.value.position >=
             c.value.duration - const Duration(milliseconds: 120);
-    final stalled = !c.value.isPlaying &&
-        !nearEnd &&
-        c.value.position > Duration.zero;
+    final stalled =
+        !c.value.isPlaying && !nearEnd && c.value.position > Duration.zero;
 
     if (nearEnd && !_advancing) {
       _advancing = true;
@@ -226,7 +236,7 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
       return;
     }
 
-    if (stalled) {
+    if (stalled && !_paused) {
       unawaited(_ensurePlaying(c));
     }
   }
@@ -235,82 +245,113 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
     await _loadIndex(index, prefetchNext: true);
   }
 
-  void _onTapDown(TapDownDetails details, BoxConstraints constraints) {
-    final x = details.localPosition.dx;
-    if (x < constraints.maxWidth * 0.35) {
-      unawaited(_goTo(_index - 1 < 0 ? _clips.length - 1 : _index - 1));
+  void _step(bool forward) {
+    if (_clips.isEmpty) return;
+    final target = forward
+        ? _index + 1
+        : (_index - 1 < 0 ? _clips.length - 1 : _index - 1);
+    unawaited(_goTo(target));
+  }
+
+  void _togglePause() {
+    setState(() => _paused = !_paused);
+    if (_paused) {
+      _current?.pause();
     } else {
-      unawaited(_goTo(_index + 1));
+      unawaited(_ensurePlaying(_current));
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = _clips.isEmpty ? '' : _clips[_index].label;
+    final c = _current;
+    final showVideo = _ready && c != null && c.value.isInitialized;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (d) => _onTapDown(d, constraints),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(TableMenuGallery._mediaRadius),
-            child: AspectRatio(
-              aspectRatio: 1.85,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(
-                    color: NytoColors.cta.withValues(alpha: 0.1),
-                    child: _ready &&
-                            _current != null &&
-                            _current!.value.isInitialized
-                        ? FittedBox(
-                            fit: BoxFit.cover,
-                            clipBehavior: Clip.hardEdge,
-                            child: SizedBox(
-                              width: _current!.value.size.width,
-                              height: _current!.value.size.height,
-                              child: VideoPlayer(_current!),
-                            ),
-                          )
-                        : const Center(
-                            child: SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: NytoColors.cta,
-                              ),
-                            ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(NytoRadius.card),
+      child: AspectRatio(
+        aspectRatio: 16 / 10,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                const DecoratedBox(
+                  decoration: BoxDecoration(gradient: NytoGradients.cinematic),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 220),
+                  child: showVideo
+                      ? FittedBox(
+                          key: ValueKey(c),
+                          fit: BoxFit.cover,
+                          clipBehavior: Clip.hardEdge,
+                          child: SizedBox(
+                            width: c.value.size.width,
+                            height: c.value.size.height,
+                            child: VideoPlayer(c),
                           ),
-                  ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x00000000),
-                          Color(0x00000000),
-                          Color(0x4D000000),
-                          Color(0x8A000000),
-                        ],
-                        stops: [0.0, 0.52, 0.78, 1.0],
+                        )
+                      : Center(
+                          key: const ValueKey('placeholder'),
+                          child: _failed
+                              ? Icon(
+                                  Icons.restaurant_rounded,
+                                  size: 28,
+                                  color: Colors.white.withValues(alpha: 0.5),
+                                )
+                              : const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                        ),
+                ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(gradient: NytoGradients.photoScrim),
+                ),
+                // Tap zones: left third steps back, the rest steps forward.
+                Row(
+                  children: [
+                    SizedBox(
+                      width: box.maxWidth * 0.35,
+                      child: Semantics(
+                        button: true,
+                        label: 'Previous clip',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _step(false),
+                        ),
                       ),
                     ),
-                  ),
-                  Positioned(
-                    left: 12,
-                    right: 12,
-                    top: 12,
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        label: 'Next clip',
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _step(true),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Positioned(
+                  left: NytoSpace.sm,
+                  right: NytoSpace.sm,
+                  top: NytoSpace.sm,
+                  child: IgnorePointer(
                     child: Row(
                       children: [
                         for (var i = 0; i < _clips.length; i++) ...[
                           if (i > 0) const SizedBox(width: 3),
                           Expanded(
                             child: ClipRRect(
-                              borderRadius: BorderRadius.circular(99),
+                              borderRadius:
+                                  BorderRadius.circular(NytoRadius.pill),
                               child: LinearProgressIndicator(
                                 value: i < _index
                                     ? 1
@@ -319,8 +360,8 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
                                         : 0,
                                 minHeight: 2,
                                 backgroundColor:
-                                    Colors.white.withValues(alpha: 0.22),
-                                color: Colors.white.withValues(alpha: 0.92),
+                                    Colors.white.withValues(alpha: 0.25),
+                                color: Colors.white,
                               ),
                             ),
                           ),
@@ -328,32 +369,36 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
                       ],
                     ),
                   ),
-                  Positioned(
-                    left: 14,
-                    bottom: 14,
-                    right: 14,
+                ),
+                Positioned(
+                  left: NytoSpace.md,
+                  bottom: NytoSpace.md,
+                  right: 72,
+                  child: IgnorePointer(
                     child: Text(
-                      '$label  ›',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                        color: Colors.white,
-                        shadows: const [
-                          Shadow(
-                            blurRadius: 10,
-                            color: Color(0x99000000),
-                          ),
-                        ],
-                      ),
+                      'NYTO kitchens',
+                      style: NytoText.label.copyWith(color: Colors.white),
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+                ),
+                Positioned(
+                  right: NytoSpace.xxs,
+                  bottom: NytoSpace.xxs,
+                  child: NytoIconButton(
+                    icon: _paused
+                        ? Icons.play_arrow_rounded
+                        : Icons.pause_rounded,
+                    tooltip: _paused ? 'Play' : 'Pause',
+                    onDark: true,
+                    size: 36,
+                    onPressed: showVideo ? _togglePause : null,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }

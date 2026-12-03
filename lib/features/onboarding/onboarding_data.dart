@@ -13,7 +13,7 @@ class OnboardingData {
   final Set<String> goals = {};
   final Set<String> nightPreferences = {};
   String? gender;
-  String authMethod = 'phone'; // phone | google | apple | facebook
+  String authMethod = 'phone'; // phone | email | google | apple | facebook
   String? googleAccount;
   String? appleAccount;
   String? facebookAccount;
@@ -42,6 +42,33 @@ class OnboardingData {
       }
     }
     return customInterestLabels[id]?.toLowerCase() ?? 'what you love';
+  }
+
+  /// Display labels of the chosen evening types, in carousel order.
+  List<String> get nightPreferenceLabels => [
+        for (final item in OnboardingOptions.nightPreferences)
+          if (nightPreferences.contains(item.id)) item.title,
+      ];
+
+  /// Display labels of the chosen interests, in picking order.
+  List<String> get interestLabels {
+    final labels = <String>[];
+    for (final id in interests) {
+      String? label = customInterestLabels[id];
+      for (final item in OnboardingOptions.interests) {
+        if (item.id == id) label = item.label;
+      }
+      if (label != null) labels.add(label);
+    }
+    return labels;
+  }
+
+  /// "Introverted" / "Ambiverted" / "Extroverted", or null if not chosen.
+  String? get socialEnergyLabel {
+    for (final e in OnboardingOptions.socialEnergies) {
+      if (e.id == socialEnergy) return e.label;
+    }
+    return null;
   }
 
   Map<String, dynamic> toProfilePatch() {
@@ -101,7 +128,7 @@ class OnboardingOptions {
     (
       id: 'discover',
       label: 'Discover',
-      hint: 'Show me experiences worth going to.',
+      hint: 'Show me evenings worth going out for.',
     ),
     (
       id: 'meet',
@@ -111,60 +138,60 @@ class OnboardingOptions {
     (
       id: 'join',
       label: 'Join',
-      hint: 'I want to be part of communities and groups.',
+      hint: 'I want to find my regular crowd.',
     ),
     (
       id: 'build',
       label: 'Build',
-      hint: 'I want to grow my own community.',
+      hint: 'I want to host and grow my own community.',
     ),
     (
       id: 'surprise_me',
-      label: 'Surprise Me',
-      hint: 'Take me somewhere I wouldn’t find myself.',
+      label: 'Surprise me',
+      hint: 'Take me somewhere I wouldn’t go on my own.',
     ),
   ];
 
   static final nightPreferences = <BubbleCarouselItem>[
     const BubbleCarouselItem(
       id: 'dinner_supper',
-      title: 'Dinner & Supper Clubs',
+      title: 'Dinner & supper clubs',
       description: 'Good food. New people. Great conversations.',
       icon: Icons.restaurant_rounded,
     ),
     const BubbleCarouselItem(
       id: 'drinks_nightlife',
-      title: 'Drinks & Nightlife',
+      title: 'Drinks & nightlife',
       description: 'Bars, lounges, parties and late nights.',
       icon: Icons.local_bar_rounded,
     ),
     const BubbleCarouselItem(
       id: 'fitness_wellness',
-      title: 'Fitness & Wellness',
+      title: 'Fitness & wellness',
       description: 'Workouts, runs, sports and active experiences.',
       icon: Icons.fitness_center_rounded,
     ),
     const BubbleCarouselItem(
       id: 'lunch_day',
-      title: 'Lunch & Day Plans',
+      title: 'Lunch & day plans',
       description: 'Brunches, lunches and daytime experiences.',
       icon: Icons.wb_sunny_rounded,
     ),
     const BubbleCarouselItem(
       id: 'parties_celebrations',
-      title: 'Parties & Celebrations',
+      title: 'Parties & celebrations',
       description: 'Something social, energetic and fun.',
       icon: Icons.celebration_rounded,
     ),
     const BubbleCarouselItem(
       id: 'interesting_people',
-      title: 'Interesting People',
+      title: 'Interesting people',
       description: 'Founders, creatives, professionals and communities.',
       icon: Icons.groups_rounded,
     ),
     const BubbleCarouselItem(
       id: 'something_different',
-      title: 'Something Different',
+      title: 'Something different',
       description: 'Give me experiences I wouldn’t normally find.',
       icon: Icons.auto_awesome_rounded,
     ),

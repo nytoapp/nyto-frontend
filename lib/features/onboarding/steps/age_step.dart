@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/age_reveal.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
+/// Date of birth with the 18+ gate, then the age reveal.
 class AgeStep extends StatefulWidget {
   const AgeStep({
     super.key,
@@ -20,6 +20,14 @@ class AgeStep extends StatefulWidget {
 }
 
 class _AgeStepState extends State<AgeStep> {
+  static const _minAge = 18;
+  static const _maxAge = 100;
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June', 'July', //
+    'August', 'September', 'October', 'November', 'December',
+  ];
+
   DateTime? _dob;
   String? _error;
 
@@ -47,50 +55,40 @@ class _AgeStepState extends State<AgeStep> {
 
   bool get _ok {
     final age = _age;
-    return age != null && age >= 18 && age <= 100;
+    return age != null && age >= _minAge && age <= _maxAge;
   }
 
-  String get _display {
+  String? get _display {
     final dob = _dob;
-    if (dob == null) return 'Tap to choose';
-    final d = dob.day.toString().padLeft(2, '0');
-    final m = dob.month.toString().padLeft(2, '0');
-    return '$d-$m-${dob.year}';
+    if (dob == null) return null;
+    return '${dob.day} ${_months[dob.month - 1]} ${dob.year}';
   }
 
   Future<void> _pick() async {
     final now = DateTime.now();
-    final initial = _dob ?? DateTime(now.year - 24, 1, 1);
+    final latest = DateTime(now.year - _minAge, now.month, now.day);
+    final earliest = DateTime(now.year - _maxAge, now.month, now.day);
+    var initial = _dob ?? DateTime(now.year - 25, 1, 1);
+    if (initial.isAfter(latest)) initial = latest;
+    if (initial.isBefore(earliest)) initial = earliest;
+
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
-      firstDate: DateTime(now.year - 80),
-      lastDate: DateTime(now.year - 18, now.month, now.day),
+      firstDate: earliest,
+      lastDate: latest,
+      initialDatePickerMode: DatePickerMode.year,
       helpText: 'Date of birth',
-      barrierColor: Colors.black.withValues(alpha: 0.45),
+      confirmText: 'Done',
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: const ColorScheme.light(
-              primary: NytoColors.primaryCta,
-              onPrimary: Colors.white,
-              surface: NytoColors.surfaceElevated,
-              onSurface: NytoColors.headline,
-            ),
-            dialogTheme: const DialogThemeData(
-              backgroundColor: NytoColors.surfaceElevated,
-              elevation: 12,
-              shadowColor: Colors.black54,
-            ),
-            datePickerTheme: DatePickerThemeData(
-              backgroundColor: NytoColors.surfaceElevated,
-              headerBackgroundColor: NytoColors.ground,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-            ),
+            colorScheme: Theme.of(context).colorScheme.copyWith(
+                  primary: NytoColors.cta,
+                  onPrimary: Colors.white,
+                  surface: NytoColors.surfaceElevated,
+                  onSurface: NytoColors.headline,
+                ),
           ),
           child: child!,
         );
@@ -107,15 +105,14 @@ class _AgeStepState extends State<AgeStep> {
     final age = _age;
     if (!_ok || _dob == null) {
       setState(() {
-        _error = age != null && age < 18
-            ? 'You must be 18 or older to join NYTO.'
-            : 'Pick your date of birth.';
+        _error = age != null && age < _minAge
+            ? 'NYTO is for people 18 and over.'
+            : 'Choose your date of birth to continue.';
       });
       return;
     }
     final d = _dob!;
-    widget.data.dateOfBirth =
-        '${d.year.toString().padLeft(4, '0')}-'
+    widget.data.dateOfBirth = '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
     widget.onContinue();
@@ -125,7 +122,7 @@ class _AgeStepState extends State<AgeStep> {
   Widget build(BuildContext context) {
     final age = _age;
     final showReveal = _ok && age != null;
-    final selected = _dob != null;
+    final display = _display;
 
     return OnboardingScaffold(
       step: 6,
@@ -139,123 +136,74 @@ class _AgeStepState extends State<AgeStep> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const OnboardingTitle(
-            'What’s your date of birth?',
-            subtitle: 'We’ll seat you with people around your age.',
+            'When’s your birthday?',
+            subtitle: 'NYTO is 18+. We seat you with people around your age.',
           ),
-          const SizedBox(height: 22),
-          // DOB field — quiet; selected state leads into the reveal below.
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 280),
-            curve: const Cubic(0.16, 1, 0.3, 1),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  NytoColors.cream.withValues(alpha: selected ? 0.065 : 0.04),
-                  NytoColors.cta.withValues(alpha: selected ? 0.05 : 0.015),
-                ],
-              ),
-              border: Border.all(
-                color: selected
-                    ? NytoColors.cta.withValues(alpha: 0.22)
-                    : NytoColors.cream.withValues(alpha: 0.11),
-              ),
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
+          const SizedBox(height: NytoSpace.xl),
+          NytoReveal(
+            index: 2,
+            child: Semantics(
+              button: true,
+              label: display == null
+                  ? 'Choose date of birth'
+                  : 'Date of birth, $display. Tap to change',
+              excludeSemantics: true,
+              onTap: _pick,
+              child: NytoCard(
                 onTap: _pick,
-                borderRadius: BorderRadius.circular(18),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 15, 14, 15),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Date of birth',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.35,
-                                color: selected
-                                    ? NytoColors.ctaSoft.withValues(alpha: 0.8)
-                                    : NytoColors.cream.withValues(alpha: 0.38),
-                              ),
+                selected: display != null,
+                flat: true,
+                radius: NytoRadius.input,
+                padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Date of birth',
+                            style: NytoText.caption.copyWith(
+                              color: display != null
+                                  ? NytoColors.ctaDeep
+                                  : NytoColors.subtext,
                             ),
-                            const SizedBox(height: 6),
-                            AnimatedDefaultTextStyle(
-                              duration: const Duration(milliseconds: 220),
-                              style: GoogleFonts.dmSans(
-                                fontSize: 17.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: selected ? 0.35 : 0,
-                                height: 1.2,
-                                color: selected
-                                    ? NytoColors.cream
-                                    : NytoColors.cream.withValues(alpha: 0.35),
-                              ),
-                              child: Text(_display),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            display ?? 'Choose a date',
+                            style: NytoText.headline.copyWith(
+                              fontSize: 18,
+                              color: display != null
+                                  ? NytoColors.headline
+                                  : NytoColors.muted,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 240),
-                        width: 38,
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(11),
-                          color: NytoColors.cta.withValues(
-                            alpha: selected ? 0.12 : 0.07,
-                          ),
-                          border: Border.all(
-                            color: NytoColors.cta.withValues(
-                              alpha: selected ? 0.24 : 0.12,
-                            ),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.calendar_today_rounded,
-                          size: 16,
-                          color: NytoColors.ctaSoft.withValues(
-                            alpha: selected ? 1 : 0.8,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    NytoIconTile(
+                      icon: Icons.calendar_today_rounded,
+                      size: 40,
+                      accent: display != null,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
           if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                color: const Color(0xFFE57373),
-              ),
-            ),
+            const SizedBox(height: NytoSpace.sm),
+            NytoErrorBanner(message: _error!),
           ],
-          // Fill the middle: age reveal is composed into the remaining space.
           Expanded(
             child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 360),
-              switchInCurve: const Cubic(0.22, 1, 0.36, 1),
-              switchOutCurve: Curves.easeIn,
-              transitionBuilder: (child, animation) {
-                return FadeTransition(opacity: animation, child: child);
-              },
+              duration: const Duration(milliseconds: 260),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
               child: showReveal
                   ? KeyedSubtree(
-                      key: ValueKey<int>(age),
+                      key: const ValueKey('reveal'),
                       child: AgeReveal(age: age),
                     )
                   : const SizedBox.expand(key: ValueKey('empty')),

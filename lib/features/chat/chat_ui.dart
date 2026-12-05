@@ -446,7 +446,8 @@ class ChatAvatar extends StatelessWidget {
   }
 }
 
-/// Two overlapping circles — reads as "a group" at a glance.
+/// One rounded tile with the group’s icon — reads as "a group" at a
+/// glance without stacked circles.
 class ChatGroupAvatar extends StatelessWidget {
   const ChatGroupAvatar({
     super.key,
@@ -466,54 +467,20 @@ class ChatGroupAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final front = size * 0.74;
-    final back = size * 0.6;
     return ExcludeSemantics(
-      child: SizedBox(
+      child: Container(
         width: size,
         height: size,
-        child: Stack(
-          children: [
-            Positioned(
-              top: 0,
-              right: 0,
-              child: Container(
-                width: back,
-                height: back,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: muted ? NytoColors.surfaceSoft : NytoColors.ctaTint,
-                ),
-                child: Icon(
-                  icon,
-                  size: back * 0.46,
-                  color: muted ? NytoColors.muted : NytoColors.cta,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              bottom: 0,
-              child: Container(
-                width: front,
-                height: front,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: muted ? null : NytoGradients.bubble,
-                  color: muted ? NytoColors.surfaceHighlight : null,
-                  border: Border.all(color: NytoColors.ground, width: 2.5),
-                ),
-                child: Text(
-                  chatInitial(label),
-                  style: NytoText.title3.copyWith(
-                    fontSize: front * 0.42,
-                    color: muted ? NytoColors.subtext : Colors.white,
-                  ),
-                ),
-              ),
-            ),
-          ],
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * 0.32),
+          color: muted ? NytoColors.surfaceSoft : null,
+          gradient: muted ? null : NytoGradients.bubble,
+        ),
+        child: Icon(
+          icon,
+          size: size * 0.46,
+          color: muted ? NytoColors.muted : Colors.white,
         ),
       ),
     );

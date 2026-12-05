@@ -174,7 +174,7 @@ class _MeetupsLaneTabState extends State<MeetupsLaneTab> {
                   title: showGroups ? 'Groups' : 'Upcoming meetups',
                   subtitle: showGroups
                       ? 'Interest crowds that run meetups. Join to hear first.'
-                      : 'Bigger, interest-led gatherings. Up to 30 people.',
+                      : 'Interest-led gatherings, hosted by local groups.',
                 ),
               ),
             ),

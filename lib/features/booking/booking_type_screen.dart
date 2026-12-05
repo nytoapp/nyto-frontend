@@ -5,7 +5,7 @@ import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/table.dart';
-import 'package:nyto_app/features/booking/invite_friends_screen.dart';
+import 'package:nyto_app/features/booking/payment_screen.dart';
 import 'package:nyto_app/features/booking/table_profile_screen.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
 import 'package:nyto_app/features/verification/verify_identity_hub_screen.dart';
@@ -178,7 +178,7 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
 
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => InviteFriendsScreen(
+        builder: (_) => PaymentScreen(
           table: t,
           bookingId: hold.id,
           seatCount: hold.seats,
@@ -265,9 +265,35 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
     } on TimeoutException {
       _showError('The request timed out. Check your connection and try again.');
     } catch (err) {
+      // An unpaid hold left over from an earlier visit: let it go and hold
+      // the seats chosen now, instead of blocking the guest.
+      if (!_retriedStale &&
+          _errorText(err).toLowerCase().contains('pending booking') &&
+          await _releaseStaleHold()) {
+        _retriedStale = true;
+        return _holdForSelection();
+      }
       _showError(_errorText(err));
     }
     return null;
+  }
+
+  bool _retriedStale = false;
+
+  Future<bool> _releaseStaleHold() async {
+    try {
+      final mine = await bookingsApi.listMine();
+      final stale = mine.where(
+        (b) => b['tableId'] == t.id && b['status'] == 'PENDING_PAYMENT',
+      );
+      if (stale.isEmpty) return false;
+      for (final b in stale) {
+        await bookingsApi.cancel('${b['id']}');
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void _showError(String message) {
@@ -343,7 +369,7 @@ class _BookingTypeScreenState extends State<BookingTypeScreen> {
                       ),
                       child: NytoInfoRow(
                         icon: Icons.event_rounded,
-                        label: '$venue · ${t.area}',
+                        label: NytoFormat.venueArea(venue, t.area),
                         value: '${t.fullDateLabel} · '
                             '${NytoFormat.time(t.timeLabel)}',
                       ),

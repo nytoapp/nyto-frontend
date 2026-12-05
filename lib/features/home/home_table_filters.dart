@@ -83,7 +83,7 @@ class HomeTableFiltersBar extends StatelessWidget {
         options: const [
           ('All types', 'ALL'),
           ('Weekly', 'WEEKLY'),
-          ('Women-Led', 'WOMEN_LED'),
+          ('Women-led', 'WOMEN_LED'),
           ('Couples', 'COUPLES'),
           ('Singles', 'SINGLES'),
         ],
@@ -101,7 +101,7 @@ class HomeTableFiltersBar extends StatelessWidget {
       return;
     }
     final label = switch (choice) {
-      'WOMEN_LED' => 'Women-Led',
+      'WOMEN_LED' => 'Women-led',
       'COUPLES' => 'Couples',
       'SINGLES' => 'Singles',
       _ => 'Weekly',

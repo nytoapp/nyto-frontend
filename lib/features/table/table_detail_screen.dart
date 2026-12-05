@@ -446,7 +446,7 @@ class _Hero extends StatelessWidget {
                         const SizedBox(width: NytoSpace.sm),
                         Expanded(
                           child: Text(
-                            t.isInstant && t.seatsLeft > 0
+                            t.seatsLeft > 0 && t.seatsLeft <= 2
                                 ? 'Last chance — ${_seatsLeftLabel(t)}'
                                 : _seatsLeftLabel(t),
                             style: NytoText.label.copyWith(
@@ -1002,7 +1002,7 @@ class _ReserveBar extends StatelessWidget {
         label = (left == null || left.isNegative)
             ? 'See when it opens'
             : 'Opens in ${_untilLabel(left)}';
-        note = 'Booking isn’t open yet';
+        note = 'Not open yet';
       case _CtaState.full:
         label = 'Table is full';
         note = 'Every seat is taken';

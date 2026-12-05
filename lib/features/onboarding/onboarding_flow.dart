@@ -6,7 +6,6 @@ import 'package:nyto_app/features/home/home_screen.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/steps/age_step.dart';
 import 'package:nyto_app/features/onboarding/steps/auth_step.dart';
-import 'package:nyto_app/features/onboarding/steps/curating_step.dart';
 import 'package:nyto_app/features/onboarding/steps/energy_step.dart';
 import 'package:nyto_app/features/onboarding/steps/first_name_step.dart';
 import 'package:nyto_app/features/onboarding/steps/gender_step.dart';
@@ -251,24 +250,11 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
         InterestsStep(data: _data, onContinue: _toCurating),
       );
 
-  /// Curating is a one-shot interstitial — replace it so Back from the next
-  /// screen never lands on a finished auto-advance dead end.
-  void _toCurating() => _open(
-        CuratingStep(
-          data: _data,
-          onContinue: () {
-            _syncProfile();
-            Navigator.of(context).pushReplacement(
-              onboardingRoute(
-                WeKnowYouStep(
-                  data: _data,
-                  onContinue: _toNotifications,
-                ),
-              ),
-            );
-          },
-        ),
-      );
+  /// Straight to the summary — one recap screen, not two in a row.
+  void _toCurating() {
+    _syncProfile();
+    _open(WeKnowYouStep(data: _data, onContinue: _toNotifications));
+  }
 
   void _toNotifications() => _open(
         NotificationsStep(data: _data, onFinish: _finish),

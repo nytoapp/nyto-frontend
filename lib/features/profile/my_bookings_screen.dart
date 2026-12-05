@@ -136,7 +136,12 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   List<_TableRow> get _past {
     final rows = _bookings
-        .where((r) => r.booking.table != null && !_isUpcomingPhase(r.phase))
+        .where((r) =>
+            r.booking.table != null &&
+            !_isUpcomingPhase(r.phase) &&
+            // An abandoned, unpaid hold was never a booking — keep Past clean.
+            r.phase != BookingPhase.holdLapsed &&
+            r.phase != BookingPhase.holdExpired)
         .toList();
     rows.sort((a, b) {
       final sa = a.startsAt, sb = b.startsAt;
@@ -434,7 +439,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
             icon: Icons.groups_outlined,
             title: 'No meetups yet',
             message: 'Meetups you join from Home show up here with your '
-                'door code.',
+                'entry code.',
           );
         }
         var n = 0;
@@ -536,7 +541,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       dark: dark,
       eyebrow: dark
           ? 'NEXT UP · ${t.mealLabel.toUpperCase()}'
-          : '${t.tableTypeLabel.toUpperCase()} · ${t.mealLabel.toUpperCase()}',
+          : t.mealLabel.toUpperCase(),
       weekday: t.weekday.toUpperCase(),
       day: bookingDayOf(t),
       month: bookingMonthOf(t),
@@ -594,7 +599,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         stub = hasCode && !muted
             ? _Stub(
                 icon: Icons.confirmation_number_outlined,
-                label: 'Door code',
+                label: 'Entry code',
                 code: code,
               )
             : _Stub(
@@ -632,7 +637,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
     final group = meetup.groupName?.trim() ?? '';
     return _BookingTicketCard(
-      eyebrow: group.isEmpty ? 'MEETUP' : 'MEETUP · ${group.toUpperCase()}',
+      eyebrow: 'MEETUP',
       weekday: NytoFormat.weekdayShort(start).toUpperCase(),
       day: '${start.day}',
       month: NytoFormat.monthShort(start).toUpperCase(),
@@ -646,7 +651,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       semanticsLabel: [
         '${tag.label}.',
         '${meetup.title}, ${NytoFormat.dayDate(start)}, ${bookingClock(start)}.',
-        if (hasCode && !muted) 'Door code ${code.split('').join(' ')}.',
+        if (hasCode && !muted) 'Entry code ${code.split('').join(' ')}.',
       ].join(' '),
       onTap: () => _openMeetup(m),
     );

@@ -124,7 +124,7 @@ class _BookingOpensScreenState extends State<BookingOpensScreen> {
                         NytoInfoRow(
                           icon: Icons.place_outlined,
                           label: 'Where',
-                          value: venue == t.area ? t.area : '$venue, ${t.area}',
+                          value: NytoFormat.venueArea(venue, t.area).replaceAll(' · ', ', '),
                         ),
                         const SizedBox(height: NytoSpace.sm),
                         const NytoDivider(indent: 50),

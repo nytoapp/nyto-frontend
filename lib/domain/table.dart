@@ -92,7 +92,7 @@ class UpcomingTable {
 
   String get tableTypeLabel => switch (tableType) {
         NytoTableType.weekly => 'Weekly',
-        NytoTableType.womenLed => 'Women-Led',
+        NytoTableType.womenLed => 'Women-led',
         NytoTableType.couples => 'Couples',
         NytoTableType.singles => 'Singles',
       };

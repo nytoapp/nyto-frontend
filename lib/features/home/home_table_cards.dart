@@ -387,6 +387,7 @@ class InstantTableCard extends StatelessWidget {
           onTap: onTap,
           padding: const EdgeInsets.all(16),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -505,6 +506,7 @@ class _ComingUpTableCardState extends State<ComingUpTableCard> {
           onTap: widget.onTap,
           padding: const EdgeInsets.all(16),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(

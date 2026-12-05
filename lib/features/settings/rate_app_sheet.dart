@@ -62,11 +62,11 @@ class _RateAppSheetState extends State<_RateAppSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         NytoSpace.xl,
         NytoSpace.xs,
         NytoSpace.xl,
-        NytoSpace.xl,
+        NytoSpace.xl + MediaQuery.viewPaddingOf(context).bottom,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

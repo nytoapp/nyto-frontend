@@ -7,7 +7,7 @@ import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/meetup.dart';
 import 'package:nyto_app/features/meetups/meetup_chat_screen.dart';
 
-/// Wallet-grade meetup pass: door code, when, where, and the group chat.
+/// Wallet-grade meetup pass: entry code, when, where, and the group chat.
 class MeetupPassScreen extends StatefulWidget {
   const MeetupPassScreen({
     super.key,
@@ -41,7 +41,7 @@ class _MeetupPassScreenState extends State<MeetupPassScreen> {
     HapticFeedback.selectionClick();
     if (!mounted) return;
     setState(() => _copied = true);
-    showNytoToast(context, 'Door code copied');
+    showNytoToast(context, 'Entry code copied');
     _copiedTimer?.cancel();
     _copiedTimer = Timer(const Duration(milliseconds: 1800), () {
       if (mounted) setState(() => _copied = false);
@@ -70,10 +70,10 @@ class _MeetupPassScreenState extends State<MeetupPassScreen> {
     final subtitle = switch (reg.status) {
       'ATTENDED' => 'Checked in. The group chat stays open.',
       'CANCELLED' =>
-        'This registration was cancelled. The door code no longer works.',
+        'This registration was cancelled. The entry code no longer works.',
       'NO_SHOW' => 'Marked as not attended.',
       'PENDING_PAYMENT' =>
-        'Payment isn’t finished yet, so there’s no door code.',
+        'Payment isn’t finished yet, so there’s no entry code.',
       _ =>
         widget.justBooked
             ? 'Show this pass at the door. The group chat is open — say hello.'
@@ -252,7 +252,7 @@ class _PassCard extends StatelessWidget {
       label:
           'Meetup pass for ${m.title}. '
           '${NytoFormat.dayDate(start)} at ${_clock(start)}. $place. '
-          '${code.isNotEmpty && active ? 'Door code ${code.split('').join(' ')}.' : ''}',
+          '${code.isNotEmpty && active ? 'Entry code ${code.split('').join(' ')}.' : ''}',
       child: Container(
         decoration: BoxDecoration(
           gradient: NytoGradients.ticket,
@@ -372,21 +372,21 @@ class _PassCard extends StatelessWidget {
                     ),
                   ),
                   const _Perforation(),
-                  // ── Door code ────────────────────────────────────────────
+                  // ── Entry code ────────────────────────────────────────────
                   Padding(
                     padding: const EdgeInsets.fromLTRB(22, 20, 14, 22),
                     child: code.isEmpty || !active
                         ? Text(
                             reg.status == 'PENDING_PAYMENT'
-                                ? 'Your door code appears here once payment is confirmed.'
-                                : 'No door code for this registration.',
+                                ? 'Your entry code appears here once payment is confirmed.'
+                                : 'No entry code for this registration.',
                             style: NytoText.callout.copyWith(color: dim),
                           )
                         : Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'DOOR CODE',
+                                'ENTRY CODE',
                                 style: NytoText.eyebrow.copyWith(color: dim),
                               ),
                               const SizedBox(height: NytoSpace.xs),
@@ -414,7 +414,7 @@ class _PassCard extends StatelessWidget {
                                         : Icons.copy_rounded,
                                     tooltip: copied
                                         ? 'Copied'
-                                        : 'Copy door code',
+                                        : 'Copy entry code',
                                     onDark: true,
                                     size: 46,
                                     onPressed: () => onCopy(code),

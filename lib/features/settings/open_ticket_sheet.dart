@@ -112,7 +112,11 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final mq = MediaQuery.of(context);
+    // Keyboard when open, otherwise the system navigation bar.
+    final inset = mq.viewInsets.bottom > mq.viewPadding.bottom
+        ? mq.viewInsets.bottom
+        : mq.viewPadding.bottom;
     return AnimatedPadding(
       duration: settingsMotion(context, const Duration(milliseconds: 180)),
       curve: Curves.easeOutCubic,

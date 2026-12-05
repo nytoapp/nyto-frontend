@@ -9,9 +9,17 @@ import 'package:nyto_app/features/meetups/meetups_lane_tab.dart'
     show MeetupCard;
 
 class MeetupGroupScreen extends StatefulWidget {
-  const MeetupGroupScreen({super.key, required this.groupId});
+  const MeetupGroupScreen({
+    super.key,
+    required this.groupId,
+    this.fromMeetupId,
+  });
 
   final String groupId;
+
+  /// Set when opened from that meetup: tapping it goes back instead of
+  /// stacking another copy.
+  final String? fromMeetupId;
 
   @override
   State<MeetupGroupScreen> createState() => _MeetupGroupScreenState();
@@ -108,9 +116,13 @@ class _MeetupGroupScreenState extends State<MeetupGroupScreen> {
   }
 
   Future<void> _openMeetup(Meetup m) async {
+    if (widget.fromMeetupId == m.id) {
+      Navigator.of(context).pop();
+      return;
+    }
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MeetupDetailScreen(meetupId: m.id),
+        builder: (_) => MeetupDetailScreen(meetupId: m.id, fromGroupId: widget.groupId),
       ),
     );
     if (mounted) await _load(quiet: true);

@@ -223,7 +223,8 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
       setState(() => _progress = nextProgress);
     }
 
-    final nearEnd = c.value.duration > Duration.zero &&
+    final nearEnd =
+        c.value.duration > Duration.zero &&
         c.value.position >=
             c.value.duration - const Duration(milliseconds: 120);
     final stalled =
@@ -282,14 +283,16 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 220),
                   child: showVideo
-                      ? FittedBox(
+                      ? SizedBox.expand(
                           key: ValueKey(c),
-                          fit: BoxFit.cover,
-                          clipBehavior: Clip.hardEdge,
-                          child: SizedBox(
-                            width: c.value.size.width,
-                            height: c.value.size.height,
-                            child: VideoPlayer(c),
+                          child: FittedBox(
+                            fit: BoxFit.cover,
+                            clipBehavior: Clip.hardEdge,
+                            child: SizedBox(
+                              width: c.value.size.width,
+                              height: c.value.size.height,
+                              child: VideoPlayer(c),
+                            ),
                           ),
                         )
                       : Center(
@@ -350,17 +353,19 @@ class _TableMenuGalleryState extends State<TableMenuGallery>
                           if (i > 0) const SizedBox(width: 3),
                           Expanded(
                             child: ClipRRect(
-                              borderRadius:
-                                  BorderRadius.circular(NytoRadius.pill),
+                              borderRadius: BorderRadius.circular(
+                                NytoRadius.pill,
+                              ),
                               child: LinearProgressIndicator(
                                 value: i < _index
                                     ? 1
                                     : i == _index
-                                        ? _progress
-                                        : 0,
+                                    ? _progress
+                                    : 0,
                                 minHeight: 2,
-                                backgroundColor:
-                                    Colors.white.withValues(alpha: 0.25),
+                                backgroundColor: Colors.white.withValues(
+                                  alpha: 0.25,
+                                ),
                                 color: Colors.white,
                               ),
                             ),

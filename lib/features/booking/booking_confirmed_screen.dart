@@ -133,7 +133,7 @@ class _BookingConfirmedScreenState extends State<BookingConfirmedScreen>
     final t = widget.table;
     final venue =
         (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
-    final where = venue == t.area ? t.area : '$venue, ${t.area}';
+    final where = NytoFormat.venueArea(venue, t.area).replaceAll(' · ', ', ');
     final code = widget.checkInCode?.trim();
     final bottom = MediaQuery.paddingOf(context).bottom;
 

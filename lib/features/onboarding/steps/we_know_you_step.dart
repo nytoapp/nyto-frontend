@@ -73,7 +73,7 @@ class _WeKnowYouStepState extends State<WeKnowYouStep>
     final checkT = CurvedAnimation(parent: _check, curve: Curves.easeOutCubic);
 
     return OnboardingScaffold(
-      step: 10,
+      step: 9,
       totalSteps: OnboardingData.totalSteps,
       footer: NytoPrimaryButton(
         label: 'Continue',

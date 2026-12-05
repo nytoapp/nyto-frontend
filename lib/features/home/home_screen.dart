@@ -363,7 +363,7 @@ class _HomeDiscoverTab extends StatelessWidget {
               const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
               SliverToBoxAdapter(
                 child: _Rail(
-                  height: 226,
+                  height: 214,
                   itemCount: lanes.instant.length,
                   builder: (i) => InstantTableCard(
                     table: lanes.instant[i],
@@ -432,7 +432,7 @@ class _HomeDiscoverTab extends StatelessWidget {
               const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
               SliverToBoxAdapter(
                 child: _Rail(
-                  height: 184,
+                  height: 176,
                   itemCount: lanes.comingUp.length,
                   builder: (i) => ComingUpTableCard(
                     table: lanes.comingUp[i],

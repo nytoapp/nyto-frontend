@@ -49,7 +49,7 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
   String get _venue =>
       (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
 
-  String get _place => _venue == t.area ? t.area : '$_venue, ${t.area}';
+  String get _place => NytoFormat.venueArea(_venue, t.area).replaceAll(' · ', ', ');
 
   String get _when => '${t.weekday} ${t.dateLabel}, ${NytoFormat.time(t.timeLabel)}';
 

@@ -65,9 +65,17 @@ Widget _reveal(BuildContext context, int index, Widget child) {
 }
 
 class MeetupDetailScreen extends StatefulWidget {
-  const MeetupDetailScreen({super.key, required this.meetupId});
+  const MeetupDetailScreen({
+    super.key,
+    required this.meetupId,
+    this.fromGroupId,
+  });
 
   final String meetupId;
+
+  /// Set when opened from that group’s page: tapping the group goes back
+  /// instead of stacking another copy of it.
+  final String? fromGroupId;
 
   @override
   State<MeetupDetailScreen> createState() => _MeetupDetailScreenState();
@@ -224,9 +232,16 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
 
   void _openGroup(Meetup meetup) {
     if (meetup.groupId.isEmpty) return;
+    if (widget.fromGroupId == meetup.groupId) {
+      Navigator.of(context).pop();
+      return;
+    }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => MeetupGroupScreen(groupId: meetup.groupId),
+        builder: (_) => MeetupGroupScreen(
+          groupId: meetup.groupId,
+          fromMeetupId: meetup.id,
+        ),
       ),
     );
   }
@@ -387,7 +402,7 @@ class _DetailBody extends StatelessWidget {
     return Column(
       children: [
         Expanded(
-          child: RefreshIndicator(
+          child: _StatusBarVeil(child: RefreshIndicator(
             color: NytoColors.cta,
             backgroundColor: NytoColors.surfaceElevated,
             onRefresh: onRefresh,
@@ -426,7 +441,11 @@ class _DetailBody extends StatelessWidget {
                       _reveal(
                         context,
                         i++,
-                        _DetailsCard(meetup: m, phase: phase),
+                        _DetailsCard(
+                          meetup: m,
+                          phase: phase,
+                          onOpenGroup: hasGroup ? onOpenGroup : null,
+                        ),
                       ),
                       if (m.capacity > 0) ...[
                         const SizedBox(height: NytoSpace.md),
@@ -449,14 +468,6 @@ class _DetailBody extends StatelessWidget {
                           ),
                         ),
                       ],
-                      if (hasGroup) ...[
-                        const SizedBox(height: NytoSpace.section),
-                        _reveal(
-                          context,
-                          i++,
-                          _GroupCard(name: m.groupName!, onTap: onOpenGroup),
-                        ),
-                      ],
                       if (!m.isFree) ...[
                         const SizedBox(height: NytoSpace.section),
                         _reveal(context, i++, _PriceCard(pricing: m.pricing)),
@@ -468,7 +479,7 @@ class _DetailBody extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+          )),
         ),
         _ActionBar(
           meetup: m,
@@ -754,7 +765,7 @@ class _StatusCard extends StatelessWidget {
             : 'You’re in',
         meetup.myRegistration?.status == 'ATTENDED'
             ? 'Checked in at the door. Your pass and the group chat stay open.'
-            : 'Your pass has the door code and the exact spot. The group chat is open.',
+            : 'Your pass has the entry code and the exact spot. The group chat is open.',
         true,
       ),
       _Phase.pending => (
@@ -860,10 +871,15 @@ class _StatusCard extends StatelessWidget {
 // ── Details ─────────────────────────────────────────────────────────────────
 
 class _DetailsCard extends StatelessWidget {
-  const _DetailsCard({required this.meetup, required this.phase});
+  const _DetailsCard({
+    required this.meetup,
+    required this.phase,
+    this.onOpenGroup,
+  });
 
   final Meetup meetup;
   final _Phase phase;
+  final VoidCallback? onOpenGroup;
 
   @override
   Widget build(BuildContext context) {
@@ -872,10 +888,11 @@ class _DetailsCard extends StatelessWidget {
     final exact = m.exactLocation?.trim() ?? '';
     final showExact = m.iAmIn && exact.isNotEmpty;
     final venue = m.venueName?.trim() ?? '';
-    final host = (m.hostLabel?.trim().isNotEmpty ?? false)
+    final groupName = m.groupName?.trim() ?? '';
+    final host = groupName.isNotEmpty
+        ? groupName
+        : (m.hostLabel?.trim().isNotEmpty ?? false)
         ? m.hostLabel!.trim()
-        : (m.groupName?.trim().isNotEmpty ?? false)
-        ? m.groupName!.trim()
         : null;
 
     final rows = <Widget>[
@@ -916,6 +933,8 @@ class _DetailsCard extends StatelessWidget {
           icon: Icons.person_outline_rounded,
           label: 'Hosted by',
           value: host,
+          note: onOpenGroup != null ? 'See the group and its other meetups' : null,
+          onTap: onOpenGroup,
         ),
     ];
 
@@ -943,8 +962,10 @@ class _DetailRow extends StatelessWidget {
     required this.value,
     this.note,
     this.accentNote = false,
+    this.onTap,
   });
 
+  final VoidCallback? onTap;
   final IconData icon;
   final String label;
   final String value;
@@ -953,7 +974,7 @@ class _DetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: NytoSpace.sm),
         child: Row(
@@ -981,9 +1002,22 @@ class _DetailRow extends StatelessWidget {
                 ],
               ),
             ),
+            if (onTap != null)
+              const Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  color: NytoColors.muted,
+                ),
+              ),
           ],
         ),
       ),
+    );
+    if (onTap == null) return row;
+    return Semantics(
+      button: true,
+      child: InkWell(onTap: onTap, child: row),
     );
   }
 }
@@ -1067,74 +1101,6 @@ class _SpotsCard extends StatelessWidget {
   }
 }
 
-class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.name, required this.onTap});
-
-  final String name;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'G';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const NytoSectionHeader(title: 'The group'),
-        const SizedBox(height: NytoSpace.sm),
-        Semantics(
-          button: true,
-          label: 'Open group $name',
-          excludeSemantics: true,
-          child: NytoCard(
-            onTap: onTap,
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: NytoGradients.cinematic,
-                    borderRadius: BorderRadius.circular(NytoRadius.sm),
-                  ),
-                  child: Text(
-                    initial,
-                    style: NytoText.title3.copyWith(color: Colors.white),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: NytoText.headline.copyWith(fontSize: 16),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'See the group and its other meetups',
-                        style: NytoText.footnote,
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.chevron_right_rounded,
-                  color: NytoColors.muted,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
 class _PriceCard extends StatelessWidget {
   const _PriceCard({required this.pricing});
 
@@ -1206,7 +1172,7 @@ class _GoodToKnow extends StatelessWidget {
       (
         Icons.qr_code_2_rounded,
         'Your pass is your entry',
-        'Show the door code on your pass when you arrive.',
+        'Show the entry code on your pass when you arrive.',
       ),
       (
         Icons.forum_outlined,
@@ -1484,6 +1450,59 @@ class _DetailError extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Fades a linen strip in behind the status bar once the page scrolls past
+/// the dark hero, so the clock and battery stay readable over content.
+class _StatusBarVeil extends StatefulWidget {
+  const _StatusBarVeil({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_StatusBarVeil> createState() => _StatusBarVeilState();
+}
+
+class _StatusBarVeilState extends State<_StatusBarVeil> {
+  bool _show = false;
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final show = n.metrics.pixels > 280;
+    if (show != _show) setState(() => _show = show);
+    // Handled here; keep the app-wide veil off this dark-hero page.
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (_show ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Stack(
+        children: [
+          NotificationListener<ScrollNotification>(
+            onNotification: _onScroll,
+            child: widget.child,
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: top,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                opacity: _show ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: const ColoredBox(color: NytoColors.ground),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

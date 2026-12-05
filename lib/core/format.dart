@@ -36,4 +36,14 @@ abstract final class NytoFormat {
 
   /// "Sat, 5 Dec"
   static String dayDate(DateTime d) => '${weekdayShort(d)}, ${d.day} ${monthShort(d)}';
+
+  /// "SkyGarden Madhapur" + "Madhapur" → "SkyGarden Madhapur" (no repeat);
+  /// otherwise "Venue · Area".
+  static String venueArea(String venue, String? area) {
+    final a = area?.trim() ?? '';
+    if (a.isEmpty || venue.toLowerCase().contains(a.toLowerCase())) {
+      return venue;
+    }
+    return venue.isEmpty ? a : '$venue · $a';
+  }
 }

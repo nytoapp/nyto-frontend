@@ -441,8 +441,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const SizedBox(height: NytoSpace.sm),
                   _reveal(2, _buildStreak()),
                   const SizedBox(height: NytoSpace.section),
-                  _reveal(3, _buildBookings()),
-                  const SizedBox(height: NytoSpace.section),
                   _reveal(4, _buildAccount()),
                   const SizedBox(height: NytoSpace.xl),
                   _reveal(5, _buildPreferences()),
@@ -496,7 +494,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     else
                       _NameLine(name: _displayName, verified: _verified),
                     const SizedBox(height: 6),
-                    _LocationLine(label: LocationPrefs.profileSubtitle(_area)),
+                    _LocationLine(
+                      label: (_area.isEmpty || _area == LocationPrefs.allAreas)
+                          ? LocationPrefs.launchCity
+                          : _area,
+                    ),
                     if (energy != null && !showNameField) ...[
                       const SizedBox(height: 10),
                       Wrap(

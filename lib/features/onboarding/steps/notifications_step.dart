@@ -53,7 +53,7 @@ class _NotificationsStepState extends State<NotificationsStep> {
     final busy = _finishingWith != null;
 
     return OnboardingScaffold(
-      step: 11,
+      step: 10,
       totalSteps: OnboardingData.totalSteps,
       footer: Column(
         mainAxisSize: MainAxisSize.min,

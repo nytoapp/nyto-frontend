@@ -7,7 +7,8 @@ import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/table.dart';
 import 'package:nyto_app/features/booking/booking_confirmed_screen.dart';
-import 'package:nyto_app/features/home/home_table_cards.dart' show tableTypeIcon;
+import 'package:nyto_app/features/home/home_table_cards.dart'
+    show tableTypeIcon;
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 enum PayMethod { upi, card }
@@ -25,6 +26,7 @@ class PaymentScreen extends StatefulWidget {
     required this.gst,
     required this.total,
     this.holdExpiresAt,
+    this.autoStart = false,
   });
 
   final UpcomingTable table;
@@ -37,6 +39,10 @@ class PaymentScreen extends StatefulWidget {
   /// When the PENDING_PAYMENT seat hold lapses (20 min after booking), if
   /// known. Drives a calm countdown and blocks paying on an expired hold.
   final DateTime? holdExpiresAt;
+
+  /// Opens checkout straight away — used when the guest already confirmed
+  /// on the previous screen (e.g. “Pay ₹… to confirm” in Bookings).
+  final bool autoStart;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -68,7 +74,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     super.initState();
     final hold = widget.holdExpiresAt;
     _holdExpired = hold != null && !DateTime.now().isBefore(hold);
-    _loadPaymentConfig();
+    _loadPaymentConfig().then((_) {
+      if (mounted && widget.autoStart && !_holdExpired) _pay();
+    });
   }
 
   @override
@@ -83,9 +91,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _configError = null;
     });
     try {
-      final res = await bookingsApi
-          .paymentConfig()
-          .timeout(const Duration(seconds: 8));
+      final res = await bookingsApi.paymentConfig().timeout(
+        const Duration(seconds: 8),
+      );
       if (!mounted) return;
       setState(() {
         _mode = (res['mode'] as String?) ?? 'stub';
@@ -160,8 +168,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
         throw StateError('This is a demo booking and can’t be paid for.');
       }
 
-      final String? checkInCode =
-          _isRazorpay ? await _payWithRazorpay() : await _payWithStub();
+      final String? checkInCode = _isRazorpay
+          ? await _payWithRazorpay()
+          : await _payWithStub();
 
       if (!mounted) return;
       setState(() => _paying = false);
@@ -234,7 +243,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
       'amount': amount is int ? amount : int.tryParse('$amount') ?? amount,
       'currency': 'INR',
       'name': 'NYTO',
-      'description': '${widget.seatCount == 1 ? 'Seat' : '${widget.seatCount} seats'}'
+      'description':
+          '${widget.seatCount == 1 ? 'Seat' : '${widget.seatCount} seats'}'
           ' · ${widget.table.weekday} ${widget.table.dateLabel}',
       'order_id': orderId,
       // Forest green — the one NYTO accent.
@@ -343,7 +353,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       const NytoScreenTitle(
                         eyebrow: 'Checkout',
                         title: 'Confirm and pay.',
-                        subtitle: 'Your seat is confirmed the moment payment '
+                        subtitle:
+                            'Your seat is confirmed the moment payment '
                             'goes through.',
                       ),
                     ),
@@ -373,8 +384,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 label: _holdExpired
                     ? 'Hold expired'
                     : _paying
-                        ? (_isRazorpay ? 'Opening Razorpay' : 'Processing')
-                        : 'Pay ${NytoFormat.inr(widget.total)}',
+                    ? (_isRazorpay ? 'Opening Razorpay' : 'Processing')
+                    : 'Pay ${NytoFormat.inr(widget.total)}',
                 loading: _paying,
                 onPressed: _canPay ? _pay : null,
                 banner: _banner(),
@@ -392,7 +403,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
     if (_holdExpired) {
       return NytoErrorBanner(
         title: 'Your seat hold expired',
-        message: 'Seats are held for 20 minutes while you pay. Go back to the '
+        message:
+            'Seats are held for 20 minutes while you pay. Go back to the '
             'table and reserve again — nothing was charged for this hold.',
       );
     }
@@ -443,7 +455,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('UPI, card or netbanking', style: NytoText.bodyStrong),
+                      Text(
+                        'UPI, card or netbanking',
+                        style: NytoText.bodyStrong,
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         'Choose in Razorpay’s secure checkout.',
@@ -661,8 +676,9 @@ class _TableSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = table;
-    final venue =
-        (t.venueName?.trim().isNotEmpty ?? false) ? t.venueName! : t.area;
+    final venue = (t.venueName?.trim().isNotEmpty ?? false)
+        ? t.venueName!
+        : t.area;
     final parts = t.dateLabel.trim().split(RegExp(r'\s+'));
     final day = parts.isNotEmpty ? parts.first : '';
     final month = parts.length > 1 ? parts[1].toUpperCase() : '';
@@ -688,10 +704,7 @@ class _TableSummary extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.7),
                   ),
                 ),
-                Text(
-                  day,
-                  style: NytoText.figure.copyWith(color: Colors.white),
-                ),
+                Text(day, style: NytoText.figure.copyWith(color: Colors.white)),
                 Text(
                   month,
                   style: NytoText.eyebrow.copyWith(
@@ -715,7 +728,12 @@ class _TableSummary extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${t.mealLabel} · ${NytoFormat.time(t.timeLabel)} · ${t.area}',
+                  [
+                    t.mealLabel,
+                    NytoFormat.time(t.timeLabel),
+                    if (!venue.toLowerCase().contains(t.area.toLowerCase()))
+                      t.area,
+                  ].join(' · '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: NytoText.footnote,
@@ -768,7 +786,8 @@ class _PriceCard extends StatelessWidget {
       child: Column(
         children: [
           _MoneyRow(
-            label: '${NytoFormat.inr(seatPrice)} × $seats '
+            label:
+                '${NytoFormat.inr(seatPrice)} × $seats '
                 '${seats == 1 ? 'seat' : 'seats'}',
             value: NytoFormat.inr(subtotal),
           ),

@@ -279,6 +279,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
           gst: p.gst,
           total: p.total,
           holdExpiresAt: _extras.holdEndsAt,
+          autoStart: true,
         ),
       ),
     );
@@ -427,7 +428,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
         whenSub: _table.mealLabel,
         whereLine: _venueTitle,
         whereSub: _placeLine,
-        tableLine: '${_table.tableTypeLabel} · ${_table.capacity} seats',
+        tableLine: '${_table.tableTypeLabel} · table of ${_table.capacity}',
         tableSub: _table.paymentTypeLabel,
         seatsLine: _seatsBooked == 1 ? '1 seat' : '$_seatsBooked seats',
         moneyLine: _moneyLine(),
@@ -1649,7 +1650,7 @@ typedef BookingTag = ({String label, NytoTagTone tone, IconData icon});
 /// Status pill for a phase: colour is always paired with a label and icon.
 BookingTag bookingTagFor(BookingPhase phase) => switch (phase) {
       BookingPhase.pending => (
-          label: 'Payment pending',
+          label: 'Not paid',
           tone: NytoTagTone.outline,
           icon: Icons.schedule_rounded,
         ),
@@ -1679,12 +1680,12 @@ BookingTag bookingTagFor(BookingPhase phase) => switch (phase) {
           icon: Icons.how_to_reg_rounded,
         ),
       BookingPhase.cancelledByYou => (
-          label: 'Cancelled by you',
+          label: 'Cancelled',
           tone: NytoTagTone.danger,
           icon: Icons.close_rounded,
         ),
       BookingPhase.cancelledByNyto => (
-          label: 'Cancelled by NYTO',
+          label: 'Cancelled',
           tone: NytoTagTone.danger,
           icon: Icons.event_busy_rounded,
         ),

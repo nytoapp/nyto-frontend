@@ -16,8 +16,8 @@ class AuthChoicePanel extends StatefulWidget {
     required this.auth,
     required this.isIos,
     required this.onPickCountry,
-    this.eyebrow = 'Almost there',
-    this.title = 'Save your seat',
+    this.eyebrow = 'Create your account',
+    this.title = 'Let’s make it yours',
     this.subtitle = 'Sign up with your number, email or an account you '
         'already use.',
   });

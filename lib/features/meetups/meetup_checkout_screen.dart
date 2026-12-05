@@ -410,7 +410,7 @@ class _MeetupCheckoutScreenState extends State<MeetupCheckoutScreen> {
                           const _Assurance(
                             icon: Icons.confirmation_number_outlined,
                             text:
-                                'Your pass, door code and the exact spot appear right after payment.',
+                                'Your pass, entry code and the exact spot appear right after payment.',
                           ),
                           const SizedBox(height: NytoSpace.sm),
                           const _Assurance(

@@ -5,7 +5,7 @@ import 'package:nyto_app/features/onboarding/models/bubble_carousel_item.dart';
 /// Shared onboarding state for the short Get started → home path.
 class OnboardingData {
   /// Goals → … → notifications (verification is at booking / Profile).
-  static const totalSteps = 11;
+  static const totalSteps = 10;
 
   /// Max interests at signup; deeper topics come at booking.
   static const maxInterests = 5;

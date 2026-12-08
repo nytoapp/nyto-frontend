@@ -173,6 +173,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           : await _payWithStub();
 
       if (!mounted) return;
+      _paid = true;
       setState(() => _paying = false);
 
       Navigator.of(context).pushAndRemoveUntil(
@@ -293,6 +294,20 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return code;
   }
 
+  bool _paid = false;
+
+  /// Leaving a fresh checkout gives the seats back straight away, so the
+  /// table never shows them as taken by someone who walked away. A resumed
+  /// "Finish payment" keeps its booking: the guest chose to come back to it.
+  void _releaseHoldOnLeave() {
+    if (_paid || widget.autoStart || widget.bookingId.startsWith('demo-')) {
+      return;
+    }
+    unawaited(
+      bookingsApi.cancel(widget.bookingId).then((_) {}, onError: (_) {}),
+    );
+  }
+
   // ── Build ─────────────────────────────────────────────────────────────
 
   @override
@@ -305,6 +320,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return PopScope(
       // Don't let a back swipe orphan an open Razorpay sheet mid-payment.
       canPop: !_paying,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _releaseHoldOnLeave();
+      },
       child: Scaffold(
         backgroundColor: NytoColors.ground,
         body: SafeArea(

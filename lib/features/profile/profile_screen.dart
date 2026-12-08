@@ -458,6 +458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
                   const SizedBox(height: NytoSpace.xxl),
                   _buildFooter(),
+                  const SizedBox(height: NytoSpace.xxl),
                 ],
               ),
             ),
@@ -820,15 +821,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       excludeSemantics: true,
       child: Column(
         children: [
-          Text(
-            'NYTO',
-            style: NytoText.title3.copyWith(
-              fontSize: 17,
-              letterSpacing: 4,
-              color: NytoColors.subtext,
-            ),
+          const Image(
+            image: AssetImage('assets/brand/nyto_icon_ring_only.png'),
+            width: 36,
+            height: 36,
+            filterQuality: FilterQuality.high,
           ),
-          const SizedBox(height: NytoSpace.xxs),
+          const SizedBox(height: NytoSpace.xs),
           Text(
             'Version $_appVersion',
             style: NytoText.caption.on(NytoColors.subtext),

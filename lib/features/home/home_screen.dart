@@ -69,15 +69,24 @@ class _HomeScreenState extends State<HomeScreen> {
       _city = city;
       _area = area;
     });
-    await _maybeAskGps();
     await _load();
+    // Explain first, then ask: never fire the system prompt cold.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (mounted) await _maybeAskGps();
   }
 
   Future<void> _maybeAskGps() async {
     if (await LocationPrefs.hasAskedGps()) return;
-    await LocationPrefs.markGpsAsked();
     try {
       var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        if (!mounted) return;
+        final yes = await _locationPrimer();
+        await LocationPrefs.markGpsAsked();
+        if (yes != true) return;
+      } else {
+        await LocationPrefs.markGpsAsked();
+      }
       if (permission == LocationPermission.denied) {
         permission = await Geolocator.requestPermission();
       }
@@ -99,9 +108,69 @@ class _HomeScreenState extends State<HomeScreen> {
       if (area == null || area.isEmpty || !mounted) return;
       await LocationPrefs.saveArea(area);
       setState(() => _area = area);
+      await _load();
     } catch (_) {
       // Keep All areas — GPS is optional.
     }
+  }
+
+  Future<bool?> _locationPrimer() {
+    return showModalBottomSheet<bool>(
+      context: context,
+      backgroundColor: NytoColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(NytoRadius.sheet),
+        ),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            NytoSpace.xl,
+            NytoSpace.xl,
+            NytoSpace.xl,
+            NytoSpace.md,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: const BoxDecoration(
+                  color: NytoColors.ctaTint,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.near_me_rounded,
+                  color: NytoColors.cta,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(height: NytoSpace.lg),
+              Text('See what’s near you', style: NytoText.title2),
+              const SizedBox(height: NytoSpace.xs),
+              Text(
+                'We use your location once to pick your area, so the closest tables and meetups show first. You can change it any time.',
+                style: NytoText.callout,
+              ),
+              const SizedBox(height: NytoSpace.xl),
+              NytoButton(
+                label: 'Use my location',
+                onPressed: () => Navigator.of(ctx).pop(true),
+              ),
+              const SizedBox(height: NytoSpace.xs),
+              NytoButton.secondary(
+                label: 'Not now',
+                onPressed: () => Navigator.of(ctx).pop(false),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _load() async {

@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Plain night ground. Flutter draws the animated NYTO logo on the same colour. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/nyto_ground" />
-    <item>
-        <bitmap
-            android:gravity="fill"
-            android:src="@drawable/nyto_boot_splash" />
-    </item>
 </layer-list>

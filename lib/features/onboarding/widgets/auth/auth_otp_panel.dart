@@ -51,7 +51,9 @@ class _AuthOtpPanelState extends State<AuthOtpPanel> {
     final auth = widget.auth;
     final state = auth.state;
     final viaEmail = auth.channel == AuthChannel.email;
-    final destination = state.maskedDestination ?? auth.destinationLabel;
+    final destination = _spaceCountryCode(
+      state.maskedDestination ?? auth.destinationLabel,
+    );
     final verifying = state.busy == AuthBusy.verifyingCode;
     final hasError = state.error != null;
     final attemptsLeft = auth.attemptsLeft;
@@ -201,4 +203,11 @@ class _ResendRow extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "+9163•••••513" -> "+91 63•••••513" so the number reads naturally.
+String _spaceCountryCode(String d) {
+  final m = RegExp(r'^\+(91|1|44|971|65|61)(?=[0-9•])').firstMatch(d);
+  if (m == null || d.contains(' ')) return d;
+  return '+${m.group(1)} ${d.substring(m.end)}';
 }

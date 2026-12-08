@@ -5,6 +5,7 @@ import 'package:nyto_app/core/profile/profile_name.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
+import 'package:nyto_app/features/onboarding/widgets/place_card_preview.dart';
 
 class FirstNameStep extends StatefulWidget {
   const FirstNameStep({
@@ -155,63 +156,10 @@ class _FirstNameStepState extends State<FirstNameStep> {
             duration: const Duration(milliseconds: 220),
             switchInCurve: Curves.easeOutCubic,
             child: _valid
-                ? _TableCardPreview(key: const ValueKey('card'), name: preview)
+                ? PlaceCardPreview(key: const ValueKey('card'), name: preview)
                 : const SizedBox.shrink(key: ValueKey('empty')),
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// How the name reads on a seat card — shows why we ask.
-class _TableCardPreview extends StatelessWidget {
-  const _TableCardPreview({super.key, required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final initial = name.characters.first.toUpperCase();
-    return Semantics(
-      label: 'Preview: $name at the table',
-      excludeSemantics: true,
-      child: NytoCard(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                color: NytoColors.ctaTint,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                initial,
-                style: NytoText.title3.copyWith(color: NytoColors.ctaDeep),
-              ),
-            ),
-            const SizedBox(width: NytoSpace.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: NytoText.bodyStrong,
-                  ),
-                  const SizedBox(height: 2),
-                  Text('Seat 3 · Dinner for six', style: NytoText.caption),
-                ],
-              ),
-            ),
-            const NytoTag('Preview', tone: NytoTagTone.outline, dense: true),
-          ],
-        ),
       ),
     );
   }

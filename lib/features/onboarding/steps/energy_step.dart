@@ -24,7 +24,12 @@ class EnergyStep extends StatefulWidget {
 }
 
 class _EnergyStepState extends State<EnergyStep>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  /// Slow idle loop: breathing, blinks, steam and the wave.
+  late final AnimationController _idle = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 6),
+  );
   /// Continuous 0..1 (0 introverted · 0.5 ambiverted · 1 extroverted).
   double _t = 0.5;
   int _stop = 1;
@@ -52,7 +57,18 @@ class _EnergyStepState extends State<EnergyStep>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _idle.stop();
+    } else if (!_idle.isAnimating) {
+      _idle.repeat();
+    }
+  }
+
+  @override
   void dispose() {
+    _idle.dispose();
     _snap.dispose();
     super.dispose();
   }
@@ -151,9 +167,16 @@ class _EnergyStepState extends State<EnergyStep>
                                 ),
                                 Transform.scale(
                                   scale: 0.94 + 0.1 * _t,
-                                  child: CustomPaint(
-                                    size: Size.square(faceBox * 0.7),
-                                    painter: _FacePainter(t: _t, color: color),
+                                  child: AnimatedBuilder(
+                                    animation: _idle,
+                                    builder: (context, _) => CustomPaint(
+                                      size: Size.square(faceBox * 0.7),
+                                      painter: _FacePainter(
+                                        t: _t,
+                                        color: color,
+                                        idle: _idle.value,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -372,19 +395,30 @@ class _EnergySlider extends StatelessWidget {
   }
 }
 
-/// Face that morphs: calm flat mouth + sleepy eyes → warm smile → big grin.
+/// A face with character at every point: content and inward (introvert),
+/// easy and warm (ambivert), bright and open (extrovert). Never sad,
+/// never manic.
 class _FacePainter extends CustomPainter {
-  _FacePainter({required this.t, required this.color});
+  _FacePainter({required this.t, required this.color, this.idle = 0});
 
   final double t;
   final Color color;
+
+  /// 0..1 idle loop (6 s).
+  final double idle;
+
+  static double _ss(double a, double b, double x) {
+    final v = ((x - a) / (b - a)).clamp(0.0, 1.0);
+    return v * v * (3 - 2 * v);
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final r = size.width / 2;
     final c = Offset(r, r);
+    final unit = r / 66;
 
-    // Face disc with soft depth.
+    // Soft contact shadow.
     canvas.drawCircle(
       c.translate(0, r * 0.1),
       r * 0.96,
@@ -392,54 +426,244 @@ class _FacePainter extends CustomPainter {
         ..color = color.withValues(alpha: 0.22)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 14),
     );
+
+    // Gentle breathing bob (livelier for extroverts).
+    final bob = math.sin(idle * 2 * math.pi * 2) * (1.4 + 1.2 * t) * unit;
+    canvas.save();
+    canvas.translate(0, bob);
+
+    // Introverts tilt in thought; extroverts lean in a touch.
+    final tilt = -0.13 * (1 - _ss(0.0, 0.5, t)) + 0.05 * _ss(0.6, 1.0, t);
+    canvas.save();
+    canvas.translate(r, r);
+    canvas.rotate(tilt);
+    canvas.translate(-r, -r);
+
     canvas.drawCircle(
       c,
       r,
       Paint()
         ..shader = RadialGradient(
           center: const Alignment(-0.35, -0.45),
-          colors: [
-            Color.lerp(color, Colors.white, 0.28)!,
-            color,
-          ],
+          colors: [Color.lerp(color, Colors.white, 0.28)!, color],
         ).createShader(Rect.fromCircle(center: c, radius: r)),
     );
 
-    final ink = Paint()..color = Colors.white;
+    const ink = Colors.white;
+    final eyeY = r * 0.84;
+    final open = _ss(0.18, 0.5, t);
 
-    // Eyes — sleepy (flattened) when calm, round when energised.
-    final unit = r / 66; // drawn at 132px; scales with the box.
-    final eyeH = (7.0 + 8.0 * math.min(1.0, t * 1.6)) * unit;
-    final eyeW = 9.0 * unit;
-    final eyeY = r * 0.82;
-    for (final dx in [-r * 0.34, r * 0.34]) {
+    // Warm cheeks: strongest when calm.
+    final blush = Paint()
+      ..color = const Color(0xFFF7D2C4).withValues(alpha: 0.16 - 0.08 * t);
+    for (final dx in [-r * 0.5, r * 0.5]) {
       canvas.drawOval(
         Rect.fromCenter(
-          center: Offset(r + dx, eyeY),
-          width: eyeW,
-          height: eyeH,
+          center: Offset(r + dx, r * 1.08),
+          width: 18 * unit,
+          height: 10 * unit,
         ),
-        ink,
+        blush,
       );
     }
 
-    // Mouth — flat (0) → soft smile (0.5) → wide grin (1).
-    final mouthY = r * 1.22;
-    final halfW = r * (0.26 + 0.14 * t);
-    final curve = (14.0 * t * t * 1.4 + 10.0 * t) * unit;
-    final path = Path()
+    for (final dx in [-r * 0.33, r * 0.33]) {
+      final ec = Offset(r + dx, eyeY);
+      // Closed, contented eyes (soft arcs).
+      if (open < 1) {
+        canvas.drawArc(
+          Rect.fromCenter(center: ec, width: 15 * unit, height: 11 * unit),
+          0.25,
+          math.pi - 0.5,
+          false,
+          Paint()
+            ..color = ink.withValues(alpha: 1 - open)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 3.6 * unit
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+      // Open eyes, a little bigger and brighter as energy rises.
+      if (open > 0) {
+        // Natural blink twice per loop.
+        double blink = 1;
+        for (final at in [0.42, 0.88]) {
+          final d = (idle - at).abs();
+          if (d < 0.02) blink = math.min(blink, 0.1 + 0.9 * (d / 0.02));
+        }
+        final h = (11 + 4 * t) * unit * open * blink;
+        canvas.drawOval(
+          Rect.fromCenter(center: ec, width: 9.5 * unit, height: h),
+          Paint()..color = ink.withValues(alpha: open),
+        );
+      }
+    }
+
+    // Smile: gentle and small, to warm, to a friendly open smile.
+    final mouthY = r * 1.2;
+    final halfW = r * (0.17 + 0.13 * t);
+    final depth = (6 + 10 * t) * unit;
+    final smile = Path()
       ..moveTo(r - halfW, mouthY)
-      ..quadraticBezierTo(r, mouthY + curve * 1.6, r + halfW, mouthY);
+      ..quadraticBezierTo(r, mouthY + depth * 1.6, r + halfW, mouthY);
+    final openMouth = _ss(0.62, 1.0, t);
+    if (openMouth > 0) {
+      final fill = Path()
+        ..moveTo(r - halfW, mouthY)
+        ..quadraticBezierTo(r, mouthY + depth * 1.6, r + halfW, mouthY)
+        ..quadraticBezierTo(r, mouthY + 2 * unit, r - halfW, mouthY)
+        ..close();
+      canvas.drawPath(
+        fill,
+        Paint()..color = ink.withValues(alpha: 0.95 * openMouth),
+      );
+    }
     canvas.drawPath(
-      path,
+      smile,
       Paint()
-        ..color = Colors.white
+        ..color = ink
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 4.2 * unit
+        ..strokeWidth = 4 * unit
         ..strokeCap = StrokeCap.round,
     );
+    canvas.restore();
+    canvas.restore(); // bob
+
+    _drawCup(canvas, r, unit, 1 - _ss(0.08, 0.42, t));
+    _drawWave(canvas, r, unit, _ss(0.6, 0.95, t));
+
+    // A little sparkle of social energy around the extrovert.
+    final rays = _ss(0.7, 1.0, t);
+    if (rays > 0) {
+      void star(Offset p, double s) {
+        final path = Path()
+          ..moveTo(p.dx, p.dy - s)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx + s, p.dy)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy + s)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx - s, p.dy)
+          ..quadraticBezierTo(p.dx, p.dy, p.dx, p.dy - s)
+          ..close();
+        canvas.drawPath(path, Paint()..color = color.withValues(alpha: rays));
+      }
+
+      star(Offset(r * 1.98, r * 0.12), 9 * unit * rays);
+      star(Offset(r * 2.18, r * 0.62), 5.5 * unit * rays);
+      star(Offset(r * -0.12, r * 0.28), 6 * unit * rays);
+    }
+  }
+
+  /// Introvert: a warm cup of chai, steam curling up.
+  void _drawCup(Canvas canvas, double r, double unit, double a) {
+    if (a <= 0) return;
+    final base = Offset(r * 1.86, r * 1.72);
+    canvas.save();
+    canvas.translate(base.dx, base.dy);
+    canvas.scale(1.5);
+    canvas.translate(-base.dx, -base.dy);
+    final cream = const Color(0xFFFFFBF2).withValues(alpha: a);
+    final body = RRect.fromRectAndCorners(
+      Rect.fromCenter(center: base, width: 26 * unit, height: 22 * unit),
+      bottomLeft: Radius.circular(9 * unit),
+      bottomRight: Radius.circular(9 * unit),
+      topLeft: Radius.circular(3 * unit),
+      topRight: Radius.circular(3 * unit),
+    );
+    canvas.drawRRect(
+      body.shift(Offset(0, 2 * unit)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.10 * a)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
+    canvas.drawRRect(body, Paint()..color = cream);
+    // Chai line.
+    canvas.drawLine(
+      base.translate(-10 * unit, -6 * unit),
+      base.translate(10 * unit, -6 * unit),
+      Paint()
+        ..color = const Color(0xFFC89B6D).withValues(alpha: a)
+        ..strokeWidth = 2.4 * unit
+        ..strokeCap = StrokeCap.round,
+    );
+    // Handle.
+    canvas.drawArc(
+      Rect.fromCenter(
+        center: base.translate(14 * unit, 0),
+        width: 11 * unit,
+        height: 11 * unit,
+      ),
+      -math.pi / 2,
+      math.pi,
+      false,
+      Paint()
+        ..color = cream
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3 * unit,
+    );
+    // Two curls of steam, rising and fading on a loop.
+    for (var k = 0; k < 2; k++) {
+      final ph = (idle * 2 + k * 0.5) % 1.0;
+      final rise = ph * 16 * unit;
+      final fade = (math.sin(ph * math.pi)).clamp(0.0, 1.0) * a;
+      final x0 = base.dx + (k == 0 ? -5 : 4) * unit;
+      final y0 = base.dy - 14 * unit - rise;
+      final path = Path()
+        ..moveTo(x0, y0)
+        ..cubicTo(x0 - 4 * unit, y0 - 4 * unit, x0 + 4 * unit, y0 - 8 * unit,
+            x0, y0 - 12 * unit);
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = color.withValues(alpha: 0.85 * fade)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2 * unit
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  /// Extrovert: a friendly wave.
+  void _drawWave(Canvas canvas, double r, double unit, double a) {
+    if (a <= 0) return;
+    final wrist = Offset(r * 2.12, r * 1.18);
+    final swing = math.sin(idle * 2 * math.pi * 3) * 0.32;
+    canvas.save();
+    canvas.translate(wrist.dx, wrist.dy);
+    canvas.rotate(0.28 + swing);
+    canvas.scale(1.55 * a);
+    // One clean silhouette: palm, four fingers, thumb.
+    final hand = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(-10 * unit, -16 * unit, 20 * unit, 17 * unit),
+        Radius.circular(7 * unit),
+      ))
+      ..addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(-16 * unit, -13 * unit, 11 * unit, 5 * unit),
+        Radius.circular(2.5 * unit),
+      ));
+    for (var f = 0; f < 4; f++) {
+      final fx = (-7.5 + f * 5) * unit;
+      final len = (f == 0 || f == 3 ? 11 : 14) * unit;
+      hand.addRRect(RRect.fromRectAndRadius(
+        Rect.fromLTWH(fx - 2.4 * unit, -14 * unit - len, 4.8 * unit, len + 6 * unit),
+        Radius.circular(2.4 * unit),
+      ));
+    }
+    final merged = Path.combine(PathOperation.union, hand, Path());
+    canvas.drawPath(
+      merged.shift(Offset(0, 2 * unit)),
+      Paint()
+        ..color = Colors.black.withValues(alpha: 0.16)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
+    canvas.drawPath(
+      merged,
+      Paint()..color = Color.lerp(color, Colors.white, 0.3)!,
+    );
+    canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) => old.t != t || old.color != color;
+  bool shouldRepaint(_FacePainter old) =>
+      old.t != t || old.color != color || old.idle != idle;
 }

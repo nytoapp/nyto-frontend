@@ -20,7 +20,7 @@ Future<void> main() async {
       systemStatusBarContrastEnforced: false,
     ),
   );
-  await rootBundle.load('assets/brand/nyto_boot_splash.png');
+  await rootBundle.load('assets/brand/nyto_logo_wordmark.png');
   final signedIn = await apiClient.hasSession();
   runApp(NytoApp(signedIn: signedIn));
 }

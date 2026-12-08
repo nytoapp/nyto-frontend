@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:nyto_app/core/widgets/nyto_balanced_text.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/media/welcome_video_clip.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
@@ -268,12 +270,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
             if (carousel != null && _useVideo)
               _CarouselBackdrop(carousel: carousel)
             else
-              const Image(
-                image: AssetImage('assets/brand/nyto_boot_splash.png'),
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                filterQuality: FilterQuality.high,
-              ),
+              const ColoredBox(color: Color(0xFF05070A)),
             // The scrim and CTAs always render: if the clips fail to decode,
             // the guest must still be able to get started or sign in.
             const _CinematicScrim(),
@@ -283,6 +280,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _TopBar(carousel: _useVideo ? carousel : null),
                       const Spacer(),
                       AnimatedBuilder(
                         animation: _enter,
@@ -497,9 +495,8 @@ class _CopyBlock extends StatelessWidget {
             ),
           ),
           const SizedBox(height: NytoSpace.sm),
-          Text(
+          NytoBalancedText(
             caption,
-            textAlign: TextAlign.center,
             style: NytoText.body.copyWith(
               color: Colors.white.withValues(alpha: 0.86),
               shadows: _shadow,
@@ -523,14 +520,15 @@ class _CinematicScrim extends StatelessWidget {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
-              Colors.black.withValues(alpha: 0.16),
+              Colors.black.withValues(alpha: 0.42),
+              Colors.black.withValues(alpha: 0.12),
               Colors.transparent,
               Colors.black.withValues(alpha: 0.15),
               Colors.black.withValues(alpha: 0.72),
               Colors.black.withValues(alpha: 0.94),
               Colors.black,
             ],
-            stops: const [0.0, 0.28, 0.48, 0.62, 0.78, 1.0],
+            stops: const [0.0, 0.14, 0.28, 0.48, 0.62, 0.78, 1.0],
           ),
         ),
       ),
@@ -601,6 +599,131 @@ class _LegalLine extends StatelessWidget {
         ],
       ),
       textAlign: TextAlign.center,
+    );
+  }
+}
+
+/// Brand mark plus story-style progress for the four clips.
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.carousel});
+
+  final WelcomeCarouselController? carousel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _StoryProgress(carousel: carousel),
+        const SizedBox(height: 18),
+        const _Wordmark(height: 20),
+      ],
+    );
+  }
+}
+
+/// The manager's NYTO wordmark, letters only (tagline cropped away).
+class _Wordmark extends StatelessWidget {
+  const _Wordmark({required this.height});
+
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    // Letters span x 0.150-0.812, y 0.20-0.69 of the 2240x880 artwork.
+    final imgW = height / 0.49 / (880 / 2240);
+    final imgH = imgW * 880 / 2240;
+    return Semantics(
+      label: 'NYTO',
+      child: SizedBox(
+        width: imgW * 0.662,
+        height: height,
+        child: ClipRect(
+          child: OverflowBox(
+            alignment: Alignment.topLeft,
+            minWidth: imgW,
+            maxWidth: imgW,
+            minHeight: imgH,
+            maxHeight: imgH,
+            child: Transform.translate(
+              offset: Offset(-imgW * 0.150, -imgH * 0.20),
+              child: const Image(
+                image: AssetImage('assets/brand/nyto_logo_wordmark.png'),
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StoryProgress extends StatefulWidget {
+  const _StoryProgress({required this.carousel});
+
+  final WelcomeCarouselController? carousel;
+
+  @override
+  State<_StoryProgress> createState() => _StoryProgressState();
+}
+
+class _StoryProgressState extends State<_StoryProgress>
+    with SingleTickerProviderStateMixin {
+  late final Ticker _ticker = createTicker((_) {
+    if (mounted) setState(() {});
+  })..start();
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  double _progressOf(WelcomeCarouselController c) {
+    final i = c.activeIndex;
+    if (i >= c.controllers.length) return 0;
+    final v = c.controllers[i].value;
+    if (!v.isInitialized) return 0;
+    final end = c.clips[i].loopEnd.inMilliseconds;
+    final total = end > 0 ? end : v.duration.inMilliseconds;
+    if (total <= 0) return 0;
+    return (v.position.inMilliseconds / total).clamp(0.0, 1.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.carousel;
+    final count = WelcomeVideoClip.clips.length;
+    final shown = c?.displayClipIndex ?? 0;
+    final p = c == null ? 0.0 : _progressOf(c);
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          for (var i = 0; i < count; i++) ...[
+            if (i > 0) const SizedBox(width: 5),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: SizedBox(
+                  height: 2.5,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: Colors.white.withValues(alpha: 0.28)),
+                      FractionallySizedBox(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: i < shown ? 1 : (i == shown ? p : 0),
+                        child: const ColoredBox(color: Colors.white),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

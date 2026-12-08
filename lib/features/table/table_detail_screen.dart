@@ -268,8 +268,7 @@ class _TableDetailScreenState extends State<TableDetailScreen> {
                           children: [
                             const NytoSectionHeader(
                               title: 'From NYTO kitchens',
-                              subtitle: 'Moments from past dinners. '
-                                  'Your menu is listed above.',
+                              subtitle: 'A taste of past NYTO dinners.',
                             ),
                             const SizedBox(height: NytoSpace.sm),
                             TableMenuGallery(

@@ -565,10 +565,12 @@ class _RuleNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = table;
+    // The header already explains couples tables.
+    if (t.tableType == NytoTableType.couples) return const SizedBox.shrink();
     final (IconData icon, String text) = switch (t.tableType) {
       NytoTableType.womenLed => (
           Icons.verified_user_outlined,
-          'Women-Led tables can only be booked by verified women.',
+          'Women-led tables can only be booked by verified women.',
         ),
       NytoTableType.singles => (
           Icons.diversity_3_outlined,

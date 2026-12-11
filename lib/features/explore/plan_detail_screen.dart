@@ -1,0 +1,763 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/api/api_client.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
+import 'package:nyto_app/features/explore/data/explore_models.dart';
+import 'package:nyto_app/features/chats/data/chats_models.dart' show EntryPass;
+import 'package:nyto_app/features/chats/group_chat_screen.dart' show showPassQr;
+import 'package:nyto_app/features/explore/data/explore_repository.dart';
+import 'package:nyto_app/features/explore/explore_format.dart';
+import 'package:nyto_app/features/explore/plan_booking.dart';
+import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
+import 'package:nyto_app/features/clubs/club_screen.dart';
+import 'package:nyto_app/features/host/hosted_plan_screen.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Plan detail. Renders immediately from the card, then fills in the
+/// detail fields (gallery, readiness notes) when they arrive.
+class PlanDetailScreen extends StatefulWidget {
+  const PlanDetailScreen({super.key, required this.plan, this.position});
+
+  final PlanCard plan;
+  final Position? position;
+
+  static Route<void> route(PlanCard plan, {Position? position}) => PageRouteBuilder<void>(
+    transitionDuration: const Duration(milliseconds: 420),
+    reverseTransitionDuration: const Duration(milliseconds: 320),
+    pageBuilder: (_, __, ___) => PlanDetailScreen(plan: plan, position: position),
+    transitionsBuilder: (_, anim, __, child) => FadeTransition(
+      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+      child: child,
+    ),
+  );
+
+  @override
+  State<PlanDetailScreen> createState() => _PlanDetailScreenState();
+}
+
+class _PlanDetailScreenState extends State<PlanDetailScreen> {
+  late PlanCard _plan = widget.plan;
+  PlanDetail? _detail;
+  String? _error;
+  bool _booking = false;
+  bool _byCab = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final d = await exploreRepository.detail(_plan.source, _plan.id);
+      if (!mounted) return;
+      setState(() {
+        _detail = d;
+        _plan = d.card;
+        _error = null;
+      });
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Some details didn’t load. Pull down to retry.');
+    }
+  }
+
+  /// Hosts manage their plan (guests, door, cancel) on its own page.
+  Future<void> _manageHosting() async {
+    await HostedPlanScreen.open(context, _plan.id);
+    if (!mounted) return;
+    try {
+      await exploreRepository.detail(_plan.source, _plan.id);
+      await _load();
+    } catch (_) {
+      // Cancelled while managing: it is gone from Explore.
+      if (mounted) Navigator.of(context).maybePop();
+    }
+  }
+
+  Future<void> _reserve() async {
+    if (_booking) return;
+    setState(() => _booking = true);
+    HapticFeedback.mediumImpact();
+    try {
+      await PlanBooking.start(context, _plan);
+    } finally {
+      if (mounted) setState(() => _booking = false);
+      await _load();
+    }
+  }
+
+  void _share() {
+    final p = _plan;
+    SharePlus.instance.share(
+      ShareParams(text: '${p.title} · ${ExploreFormat.when(p.startsAt)} · ${p.venueName}, ${p.place}\nJoin me on NYTO.'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _plan;
+    final d = _detail;
+    final top = MediaQuery.paddingOf(context).top;
+    var i = 0;
+    Widget reveal(Widget w) => MediaQuery.disableAnimationsOf(context) ? w : NytoReveal(index: i++, child: w);
+
+    // Pushed above the shell, so it carries the design-system theme itself.
+    return Theme(
+      data: DsTheme.of(Theme.of(context)),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: DsColors.canvas,
+          body: Column(
+            children: [
+              Expanded(
+                child: RefreshIndicator(
+                  color: DsColors.terracotta,
+                  edgeOffset: top,
+                  onRefresh: _load,
+                  child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                    slivers: [
+                      _HeroHeader(plan: p, onShare: _share, onCommunity: _openCommunity),
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 24),
+                        sliver: SliverList.list(
+                          children: [
+                            if (p.location != null && widget.position != null) ...[
+                              reveal(
+                                _TravelCard(plan: p, position: widget.position!, byCab: _byCab, onMode: (v) => setState(() => _byCab = v)),
+                              ),
+                              const SizedBox(height: 14),
+                            ],
+                            if (d?.description case final desc? when desc.isNotEmpty && desc != p.subtitle) ...[
+                              reveal(Text(desc, style: DsText.body)),
+                              const SizedBox(height: 18),
+                            ] else if (p.subtitle case final s?) ...[
+                              reveal(Text(s, style: DsText.quote)),
+                              const SizedBox(height: 18),
+                            ],
+                            if (d == null && _error == null)
+                              const DsSkeleton(height: 190, radius: DsRadius.lg)
+                            else if (d != null) ...[
+                              reveal(_ReadinessCard(plan: p, detail: d)),
+                              const SizedBox(height: 22),
+                              if (d.gallery.length > 1 || d.photoUrls.isNotEmpty) ...[
+                                reveal(_Gallery(photos: d.gallery, category: p.category)),
+                                const SizedBox(height: 22),
+                              ],
+                            ],
+                            if (_error != null && d == null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 18),
+                                child: Text(_error!, style: DsText.callout),
+                              ),
+                            reveal(_GuaranteeCard(plan: p)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              _ReserveBar(
+                plan: p,
+                busy: _booking,
+                onReserve: _reserve,
+                myPass: _detail?.myPass,
+                onManageHosting: _detail?.hostedByMe == true ? _manageHosting : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openCommunity() {
+    final c = _plan.community;
+    if (c == null) return;
+    ClubScreen.open(context, c.id);
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _HeroHeader extends StatelessWidget {
+  const _HeroHeader({required this.plan, required this.onShare, required this.onCommunity});
+
+  final PlanCard plan;
+  final VoidCallback onShare;
+  final VoidCallback onCommunity;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = plan.category;
+    final badge = DsBadge(plan.badge, color: c.color, trailing: plan.community != null ? LucideIcons.chevronRight : null);
+    return SliverAppBar(
+      pinned: true,
+      stretch: true,
+      expandedHeight: 330,
+      backgroundColor: DsColors.ink,
+      surfaceTintColor: Colors.transparent,
+      automaticallyImplyLeading: false,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
+      leading: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: GlassCircle(icon: LucideIcons.arrowLeft, label: 'Back', onTap: () => Navigator.of(context).maybePop()),
+      ),
+      leadingWidth: 60,
+      actions: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: GlassCircle(icon: LucideIcons.share2, label: 'Share', onTap: onShare),
+        ),
+      ],
+      flexibleSpace: FlexibleSpaceBar(
+        stretchModes: const [StretchMode.zoomBackground],
+        centerTitle: true,
+        title: CollapsedTitle(plan.title),
+        background: Stack(
+          fit: StackFit.expand,
+          children: [
+            Hero(
+              tag: planHeroTag(plan),
+              child: DsPhoto(plan.photo, category: c),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x73000000), Color(0x1A000000), Color(0xE6000000)],
+                  stops: [0, 0.4, 1],
+                ),
+              ),
+            ),
+            Positioned(
+              left: DsSpace.gutter,
+              right: DsSpace.gutter,
+              bottom: 20,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: plan.community != null ? NytoPressable(onTap: onCommunity, scale: 0.95, child: badge) : badge,
+                      ),
+                      if (plan.paymentNote case final note?) ...[const SizedBox(width: 8), DsGlassPill(note)],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(ExploreFormat.when(plan.startsAt), style: DsText.labelSm.c(DsColors.dateGold)),
+                  const SizedBox(height: 4),
+                  Text(plan.title, style: DsText.title1.c(Colors.white)),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(LucideIcons.mapPin, size: 14, color: Colors.white70),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          '${plan.venueName} · ${plan.place}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.caption.c(Colors.white.withValues(alpha: 0.88)),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The bar's one-line title, shown only once the photo has scrolled away.
+/// Reads the collapse state Flutter's [FlexibleSpaceBar] already publishes,
+/// instead of measuring the bar a second time.
+class CollapsedTitle extends StatelessWidget {
+  const CollapsedTitle(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = context.dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
+    final collapsed = bar == null || bar.currentExtent <= bar.minExtent + 24;
+    return AnimatedOpacity(
+      opacity: collapsed ? 1 : 0,
+      duration: const Duration(milliseconds: 160),
+      child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.labelSm.c(Colors.white)),
+    );
+  }
+}
+
+class GlassCircle extends StatelessWidget {
+  const GlassCircle({super.key, required this.icon, required this.label, required this.onTap});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: NytoPressable(
+          onTap: onTap,
+          scale: 0.9,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), shape: BoxShape.circle),
+            child: Icon(icon, size: 19, color: Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TravelCard extends StatelessWidget {
+  const _TravelCard({required this.plan, required this.position, required this.byCab, required this.onMode});
+
+  final PlanCard plan;
+  final Position position;
+  final bool byCab;
+  final ValueChanged<bool> onMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final km = UserPosition.kmTo(plan.location, position)!;
+    final mins = byCab ? TravelEstimate.cabMinutes(km) : TravelEstimate.walkMinutes(km);
+    final c = plan.category;
+    return DsCard(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(DsRadius.sm)),
+            child: Icon(byCab ? LucideIcons.car : LucideIcons.footprints, size: 19, color: c.text),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('~$mins min ${byCab ? 'by cab' : 'walk'}', style: DsText.label),
+                Text('${km.toStringAsFixed(1)} km from where you are', style: DsText.caption),
+              ],
+            ),
+          ),
+          SizedBox(
+            width: 124,
+            child: DsSegmented(items: const ['Cab', 'Walk'], index: byCab ? 0 : 1, onChanged: (i) => onMode(i == 0)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReadinessCard extends StatelessWidget {
+  const _ReadinessCard({required this.plan, required this.detail});
+
+  final PlanCard plan;
+  final PlanDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = plan.category;
+    final rows = <Widget>[
+      _Row(
+        icon: LucideIcons.clock,
+        color: DsColors.terracotta,
+        title: 'Arrival',
+        body: detail.arrivalNote ?? 'Arrive 10–15 minutes early so everyone starts together.',
+      ),
+      if (detail.dressCode case final dress?) _Row(icon: LucideIcons.shirt, color: DsColors.violet, title: 'Dress code', body: dress),
+      if (detail.address case final address?) _Row(icon: LucideIcons.mapPin, color: DsColors.cobalt, title: 'Where', body: address),
+      if (detail.inclusions.isNotEmpty)
+        _Row(
+          icon: LucideIcons.sparkles,
+          color: DsColors.emerald,
+          title: 'What’s included',
+          bodyWidget: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final item in detail.inclusions)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Icon(LucideIcons.check, size: 14, color: c.text),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(child: Text(item, style: DsText.callout)),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+    ];
+    return DsCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text('Know before you go', style: DsText.title4)),
+              DsBadge.soft('Readiness guide', color: c.soft, fg: c.text),
+            ],
+          ),
+          for (final r in rows) ...[const SizedBox(height: 16), r],
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.color, required this.title, this.body, this.bodyWidget});
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String? body;
+  final Widget? bodyWidget;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(DsRadius.xs)),
+          child: Icon(icon, size: 17, color: color),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: DsText.label),
+              const SizedBox(height: 2),
+              bodyWidget ?? Text(body ?? '', style: DsText.callout),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Gallery extends StatelessWidget {
+  const _Gallery({required this.photos, required this.category});
+
+  final List<String> photos;
+  final DsCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(child: Text('A taste of the experience', style: DsText.title4)),
+            Text(photos.length == 1 ? '1 photo' : '${photos.length} photos', style: DsText.caption),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 124,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: photos.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, i) => NytoPressable(
+              onTap: () => _PhotoViewer.open(context, photos, i, category),
+              scale: 0.96,
+              child: Hero(
+                tag: 'gallery-$i-${photos[i]}',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(DsRadius.md),
+                  child: SizedBox(width: 184, child: DsPhoto(photos[i], category: category)),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PhotoViewer extends StatefulWidget {
+  const _PhotoViewer({required this.photos, required this.initial, required this.category});
+
+  final List<String> photos;
+  final int initial;
+  final DsCategory category;
+
+  static void open(BuildContext context, List<String> photos, int index, DsCategory category) {
+    Navigator.of(context).push(
+      PageRouteBuilder<void>(
+        opaque: false,
+        barrierColor: Colors.black,
+        pageBuilder: (_, __, ___) => _PhotoViewer(photos: photos, initial: index, category: category),
+        transitionsBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
+      ),
+    );
+  }
+
+  @override
+  State<_PhotoViewer> createState() => _PhotoViewerState();
+}
+
+class _PhotoViewerState extends State<_PhotoViewer> {
+  late final _page = PageController(initialPage: widget.initial);
+  late int _index = widget.initial;
+
+  @override
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _page,
+            itemCount: widget.photos.length,
+            onPageChanged: (i) => setState(() => _index = i),
+            itemBuilder: (_, i) => InteractiveViewer(
+              maxScale: 4,
+              child: Center(
+                child: Hero(
+                  tag: 'gallery-$i-${widget.photos[i]}',
+                  child: AspectRatio(
+                    aspectRatio: 3 / 2,
+                    child: DsPhoto(widget.photos[i], fit: BoxFit.contain, category: widget.category),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 8,
+            left: 12,
+            child: GlassCircle(icon: LucideIcons.x, label: 'Close', onTap: () => Navigator.pop(context)),
+          ),
+          Positioned(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+            left: 0,
+            right: 0,
+            child: Center(child: DsGlassPill('${_index + 1} / ${widget.photos.length}')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GuaranteeCard extends StatelessWidget {
+  const _GuaranteeCard({required this.plan});
+
+  final PlanCard plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final confirmed = plan.crowdConfirmed;
+    return DsCard(
+      color: DsColors.cream,
+      shadow: null,
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(LucideIcons.shieldCheck, size: 18, color: DsColors.emeraldDeep),
+              const SizedBox(width: 8),
+              Expanded(child: Text('Minimum crowd & fair play', style: DsText.label)),
+              DsBadge.soft(
+                confirmed ? '✓ Confirmed' : '${plan.taken}/${plan.minGuests} needed',
+                color: confirmed ? DsColors.emeraldSoft : DsColors.amberSoft,
+                fg: confirmed ? DsColors.emeraldDeep : DsColors.amberDeep,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _Bullet(
+            strong: 'Low-crowd protection.',
+            text: ' If fewer than ${plan.minGuests} people have booked 4 hours before the start, you get a full refund.',
+          ),
+          const SizedBox(height: 8),
+          const _Bullet(strong: 'Cancel freely', text: ' up to 24 hours before. Late cancellations and no-shows reset your outing streak.'),
+        ],
+      ),
+    );
+  }
+}
+
+class _Bullet extends StatelessWidget {
+  const _Bullet({required this.strong, required this.text});
+
+  final String strong;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: strong,
+            style: DsText.callout.copyWith(fontWeight: FontWeight.w700, color: DsColors.ink),
+          ),
+          TextSpan(text: text, style: DsText.callout),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReserveBar extends StatelessWidget {
+  const _ReserveBar({required this.plan, required this.busy, required this.onReserve, this.myPass, this.onManageHosting});
+
+  /// Set when the viewer hosts this plan.
+  final VoidCallback? onManageHosting;
+
+  final PlanCard plan;
+  final MyPass? myPass;
+  final bool busy;
+  final VoidCallback onReserve;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final opens = plan.bookingOpensAt;
+    final notOpen = opens != null && opens.isAfter(now);
+    final full = plan.spotsLeft == 0;
+
+    if (onManageHosting case final manage?) {
+      return DsActionBar(
+        leading: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(LucideIcons.crown, size: 18, color: DsColors.violet),
+              const SizedBox(width: 6),
+              Text('You’re hosting', style: DsText.price.c(DsColors.violet)),
+            ]),
+            const SizedBox(height: 2),
+            Text(plan.taken == 1 ? '1 person joined' : '${plan.taken} people joined', style: DsText.micro.c(DsColors.muted)),
+          ],
+        ),
+        action: DsButton('Manage', icon: LucideIcons.settings2, style: DsButtonStyle.ink, size: DsButtonSize.md, onTap: manage),
+      );
+    }
+
+    final mine = myPass;
+    if (mine != null) {
+      return DsActionBar(
+        leading: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(LucideIcons.circleCheck, size: 18, color: DsColors.emerald),
+                const SizedBox(width: 6),
+                Text('You’re going', style: DsText.price.c(DsColors.emeraldDeep)),
+              ],
+            ),
+            const SizedBox(height: 2),
+            Text(mine.seats == 1 ? '1 spot booked' : '${mine.seats} spots booked', style: DsText.micro.c(DsColors.muted)),
+          ],
+        ),
+        action: DsButton(
+          'View pass',
+          icon: LucideIcons.qrCode,
+          style: DsButtonStyle.ink,
+          size: DsButtonSize.md,
+          onTap: mine.code == null
+              ? null
+              : () => showPassQr(
+                    context,
+                    pass: EntryPass(code: mine.code!, seats: mine.seats, checkedIn: false),
+                    title: plan.title,
+                    when: plan.startsAt,
+                  ),
+        ),
+      );
+    }
+
+    final String label;
+    VoidCallback? action = onReserve;
+    if (notOpen) {
+      label = ExploreFormat.opensIn(opens, now);
+      action = null;
+    } else if (full) {
+      label = 'Fully booked';
+      action = null;
+    } else {
+      label = plan.isFree ? 'Request to join' : 'Reserve';
+    }
+
+    return DsActionBar(
+      leading: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (plan.isFree)
+            Text('Free to match', style: DsText.price.c(DsColors.violet))
+          else
+            Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: ExploreFormat.price(plan), style: DsText.price),
+                  TextSpan(text: ' / ${plan.priceUnit}', style: DsText.caption),
+                ],
+              ),
+            ),
+          const SizedBox(height: 2),
+          Text(
+            plan.isFree ? 'Book seats together in chat' : '${ExploreFormat.spotsLeft(plan)} · + 5% GST',
+            style: DsText.micro.c(DsColors.emeraldDeep),
+          ),
+        ],
+      ),
+      action: DsButton(label, style: DsButtonStyle.brand, size: DsButtonSize.md, loading: busy, onTap: action),
+    );
+  }
+}

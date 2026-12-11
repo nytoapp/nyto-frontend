@@ -58,6 +58,14 @@ class ChatSocket {
     _socket?.emit('table.leave', {'tableId': tableId});
   }
 
+  static void joinMeetup(String meetupId) {
+    _socket?.emit('meetup.join', {'meetupId': meetupId});
+  }
+
+  static void leaveMeetup(String meetupId) {
+    _socket?.emit('meetup.leave', {'meetupId': meetupId});
+  }
+
   static void joinDm(String threadId) {
     _socket?.emit('dm.join', {'threadId': threadId});
   }

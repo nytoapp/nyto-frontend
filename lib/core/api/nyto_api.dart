@@ -113,6 +113,7 @@ class BookingsApi {
     required String tableId,
     required String bookingType,
     required int seatsBooked,
+    bool lockRemaining = false,
   }) {
     return _api.post(
       '/bookings',
@@ -121,6 +122,7 @@ class BookingsApi {
         'tableId': tableId,
         'bookingType': bookingType,
         'seatsBooked': seatsBooked,
+        if (lockRemaining) 'lockRemaining': true,
       },
     );
   }
@@ -280,8 +282,9 @@ class MeetupsApi {
     return _api.get('/meetups/$id', auth: true);
   }
 
-  Future<Map<String, dynamic>> register(String meetupId) {
-    return _api.post('/meetups/$meetupId/registrations', auth: true);
+  /// Holds [seats] spots (the guest plus friends) on a meetup.
+  Future<Map<String, dynamic>> register(String meetupId, {int seats = 1}) {
+    return _api.post('/meetups/$meetupId/registrations', auth: true, body: {'seats': seats});
   }
 
   Future<List<Map<String, dynamic>>> listMyRegistrations() async {

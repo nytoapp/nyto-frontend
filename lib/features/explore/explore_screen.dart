@@ -1,0 +1,417 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
+import 'package:nyto_app/features/explore/data/explore_models.dart';
+import 'package:nyto_app/features/explore/explore_controller.dart';
+import 'package:nyto_app/features/explore/plan_booking.dart';
+import 'package:nyto_app/features/explore/plan_detail_screen.dart';
+import 'package:nyto_app/features/explore/widgets/explore_filters.dart';
+import 'package:nyto_app/features/explore/widgets/explore_header.dart';
+import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
+import 'package:nyto_app/features/activity/activity_sheet.dart';
+import 'package:nyto_app/features/clubs/club_screen.dart';
+import 'package:nyto_app/features/clubs/clubs_sheet.dart';
+import 'package:nyto_app/features/host/host_plan_screen.dart';
+
+/// The Explore tab: "What's alive near you".
+class ExploreScreen extends StatefulWidget {
+  const ExploreScreen({super.key, required this.controller, this.bottomInset = 0, this.onOpenRequests});
+
+  /// Takes the member to Chats › Requests (from the Activity sheet).
+  final VoidCallback? onOpenRequests;
+
+  final ExploreController controller;
+
+  /// Space reserved at the bottom for the floating navigation bar.
+  final double bottomInset;
+
+  @override
+  State<ExploreScreen> createState() => _ExploreScreenState();
+}
+
+class _ExploreScreenState extends State<ExploreScreen> {
+  ExploreController get _c => widget.controller;
+
+  Future<void> _openPlan(PlanCard plan) async {
+    await Navigator.of(context).push(PlanDetailScreen.route(plan, position: _c.position));
+    if (mounted) await _c.refresh();
+  }
+
+  Future<void> _book(PlanCard plan) async {
+    await PlanBooking.start(context, plan);
+    if (mounted) await _c.refresh();
+  }
+
+  void _openCommunity(PlanCommunity community) {
+    ClubScreen.open(context, community.id);
+  }
+
+  /// The host button folds to a round "+" while the user reads downward, so
+  /// it never sits on a card's call to action, and unfolds when they scroll
+  /// back up or stop at the top.
+  bool _fabExtended = true;
+
+  bool _onUserScroll(UserScrollNotification n) {
+    if (n.depth != 0) return false; // ignore the horizontal rails
+    final extended = switch (n.direction) {
+      ScrollDirection.reverse => false,
+      ScrollDirection.forward => true,
+      ScrollDirection.idle => n.metrics.pixels <= n.metrics.minScrollExtent + 8 || _fabExtended,
+    };
+    if (extended != _fabExtended) setState(() => _fabExtended = extended);
+    return false;
+  }
+
+  Future<void> _hostPlan() async {
+    final published = await HostPlanScreen.open(context);
+    if (published == true) await _c.refresh();
+  }
+
+  Future<void> _pickLocation() async {
+    final area = await showLocationSheet(context, city: _c.city, area: _c.area);
+    if (area != null) await _c.setArea(area);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _c,
+      builder: (context, _) => Stack(
+        children: [
+          Column(
+            children: [
+              SizedBox(height: MediaQuery.paddingOf(context).top),
+              ExploreTopBar(
+                city: _c.city,
+                area: _c.area,
+                onLocation: _pickLocation,
+                onClubs: () => showClubsSheet(context),
+                onNotifications: () => showActivitySheet(context, onOpenRequests: widget.onOpenRequests ?? () {}),
+              ),
+              SizedBox(
+                height: 2,
+                child: AnimatedOpacity(
+                  opacity: _c.loading && !_c.showSkeleton ? 1 : 0,
+                  duration: const Duration(milliseconds: 200),
+                  child: const LinearProgressIndicator(minHeight: 2, backgroundColor: Colors.transparent),
+                ),
+              ),
+              Expanded(
+                child: NotificationListener<UserScrollNotification>(
+                  onNotification: _onUserScroll,
+                  child: RefreshIndicator(
+                    color: DsColors.terracotta,
+                    backgroundColor: DsColors.card,
+                    onRefresh: _c.refresh,
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                      slivers: [
+                        SliverToBoxAdapter(child: _intro()),
+                        ..._body(),
+                        SliverToBoxAdapter(child: SizedBox(height: widget.bottomInset + 96)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: widget.bottomInset + 16,
+            child: _HostPlanButton(
+              extended: _fabExtended,
+              onTap: _hostPlan,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _intro() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 14),
+          child: DsSectionHeader(hero: true, eyebrow: 'Curated experiences • ${_c.city}', title: 'What’s alive near you'),
+        ),
+        CategoryRibbon(selected: _c.filters.category, onSelect: _c.selectCategory),
+        const SizedBox(height: 10),
+        SecondaryFilterBar(filters: _c.filters, onChanged: _c.setFilters),
+        const Padding(padding: EdgeInsets.only(top: 14), child: Divider()),
+      ],
+    );
+  }
+
+  List<Widget> _body() {
+    if (_c.showSkeleton) return [const SliverToBoxAdapter(child: _FeedSkeleton())];
+
+    final feed = _c.feed;
+    if (_c.error != null && feed.isEmpty) {
+      return [
+        SliverToBoxAdapter(
+          child: _Notice(
+            icon: LucideIcons.wifiOff,
+            title: 'Explore didn’t load',
+            message: _c.error!,
+            action: 'Try again',
+            onAction: _c.refresh,
+          ),
+        ),
+      ];
+    }
+
+    final now = DateTime.now();
+    final cat = _c.filters.category;
+    final filtered = cat != DsCategory.all || _c.filters.hasSecondary || !_c.isAllAreas;
+    var i = 0;
+    Widget reveal(Widget child) => MediaQuery.disableAnimationsOf(context) ? child : NytoReveal(index: i++, child: child);
+
+    return [
+      if (feed.instant.isNotEmpty)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'Go out today • Instant',
+                eyebrowIcon: LucideIcons.zap,
+                title: 'Seats you can book right now',
+              ),
+              child: SizedBox(
+                height: 306,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                  clipBehavior: Clip.none,
+                  itemCount: feed.instant.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, k) {
+                    final p = feed.instant[k];
+                    return InstantPlanCard(plan: p, position: _c.position, onOpen: () => _openPlan(p), onBook: () => _book(p));
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      SliverToBoxAdapter(
+        child: reveal(
+          _Section(
+            header: DsSectionHeader(
+              eyebrow: 'Open plans & communities',
+              eyebrowColor: DsColors.violet,
+              title: cat == DsCategory.all ? 'Curated experiences taking bookings' : '${cat.label} plans taking bookings',
+              subtitle: feed.open.isEmpty
+                  ? null
+                  : '${feed.open.length} verified ${feed.open.length == 1 ? 'experience' : 'experiences'} near you',
+            ),
+            child: const SizedBox.shrink(),
+          ),
+        ),
+      ),
+      if (feed.open.isEmpty)
+        SliverToBoxAdapter(
+          child: _Notice(
+            icon: LucideIcons.searchX,
+            title: filtered ? 'Nothing matches those filters' : 'No open plans right now',
+            message: filtered
+                ? 'Try another day or category, or look across all of ${_c.city}.'
+                : 'New plans drop every week. Check “Coming up” below.',
+            action: filtered ? 'Show all plans' : null,
+            onAction: filtered
+                ? () async {
+                    await _c.setArea('ALL');
+                    _c.clearFilters();
+                  }
+                : null,
+          ),
+        )
+      else
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.gutter),
+          sliver: SliverList.separated(
+            itemCount: feed.open.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 16),
+            itemBuilder: (_, k) {
+              final p = feed.open[k];
+              final community = p.community;
+              return EditorialPlanCard(
+                plan: p,
+                position: _c.position,
+                onOpen: () => _openPlan(p),
+                onOpenCommunity: community == null ? null : () => _openCommunity(community),
+              );
+            },
+          ),
+        ),
+      if (feed.comingSoon.isNotEmpty)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: DsSpace.section),
+            child: _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'Dropping soon',
+                eyebrowColor: DsColors.magenta,
+                title: 'Coming up next week',
+                subtitle: 'Booking opens on the date shown. Tap to see what’s planned.',
+              ),
+              child: SizedBox(
+                height: 168,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 8),
+                  clipBehavior: Clip.none,
+                  itemCount: feed.comingSoon.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (_, k) {
+                    final p = feed.comingSoon[k];
+                    return ComingSoonTile(plan: p, now: now, onTap: () => _openPlan(p));
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.header, required this.child});
+
+  final Widget header;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 0, DsSpace.gutter, 12), child: header),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.icon, required this.title, required this.message, this.action, this.onAction});
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? action;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 0),
+      child: DsCard(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 22),
+        child: Column(
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: DsColors.terracottaSoft, borderRadius: BorderRadius.circular(DsRadius.sm)),
+              child: Icon(icon, size: 22, color: DsColors.terracotta),
+            ),
+            const SizedBox(height: 12),
+            Text(title, textAlign: TextAlign.center, style: DsText.bodyStrong),
+            const SizedBox(height: 4),
+            Text(message, textAlign: TextAlign.center, style: DsText.callout),
+            if (action != null) ...[const SizedBox(height: 16), DsButton(action!, size: DsButtonSize.md, onTap: onAction)],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FeedSkeleton extends StatelessWidget {
+  const _FeedSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 24, 0, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const DsSkeleton(width: 150, height: 12),
+          const SizedBox(height: 8),
+          const DsSkeleton(width: 240, height: 22),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 290,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              physics: const NeverScrollableScrollPhysics(),
+              children: const [
+                DsSkeleton(width: InstantPlanCard.width, height: 290, radius: DsRadius.lg),
+                SizedBox(width: 12),
+                DsSkeleton(width: InstantPlanCard.width, height: 290, radius: DsRadius.lg),
+              ],
+            ),
+          ),
+          const SizedBox(height: 26),
+          const Padding(
+            padding: EdgeInsets.only(right: DsSpace.gutter),
+            child: DsSkeleton(height: 330, radius: DsRadius.lg),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HostPlanButton extends StatelessWidget {
+  const _HostPlanButton({required this.extended, required this.onTap});
+
+  final bool extended;
+  final VoidCallback onTap;
+
+  static const _duration = Duration(milliseconds: 240);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Host a plan',
+      child: NytoPressable(
+        onTap: onTap,
+        scale: 0.94,
+        child: Container(
+          height: 52,
+          constraints: const BoxConstraints(minWidth: 52),
+          padding: EdgeInsets.symmetric(horizontal: extended ? 20 : 0),
+          decoration: BoxDecoration(
+            gradient: DsGradients.brandWide,
+            borderRadius: BorderRadius.circular(DsRadius.pill),
+            boxShadow: DsShadow.glow(DsColors.terracotta),
+          ),
+          child: AnimatedSize(
+            duration: _duration,
+            curve: Curves.easeOutCubic,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(LucideIcons.plus, size: 20, color: Colors.white),
+                if (extended) ...[const SizedBox(width: 8), Text('Host a plan', maxLines: 1, style: DsText.button.c(Colors.white))],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

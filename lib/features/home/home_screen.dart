@@ -1,30 +1,26 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:nyto_app/core/api/api_client.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
-import 'package:nyto_app/core/widgets/nyto_glass.dart';
-import 'package:nyto_app/core/widgets/nyto_ui.dart';
-import 'package:nyto_app/domain/table.dart';
-import 'package:nyto_app/features/chat/chat_list_tab.dart';
-import 'package:nyto_app/features/home/home_header.dart';
-import 'package:nyto_app/features/home/home_lanes.dart';
-import 'package:nyto_app/features/home/home_table_cards.dart';
-import 'package:nyto_app/features/home/home_table_filters.dart';
-import 'package:nyto_app/features/meetups/meetups_lane_tab.dart';
-import 'package:nyto_app/features/profile/my_bookings_screen.dart';
-import 'package:nyto_app/features/profile/profile_screen.dart';
-import 'package:nyto_app/features/settings/area_settings_screen.dart';
-import 'package:nyto_app/features/settings/settings_chrome.dart';
-import 'package:nyto_app/features/table/table_detail_screen.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/features/chats/chats_tab.dart';
+import 'package:nyto_app/features/explore/explore_controller.dart';
+import 'package:nyto_app/features/explore/explore_screen.dart';
+import 'package:nyto_app/features/passes/passes_tab.dart';
+import 'package:nyto_app/features/profile/profile_tab.dart';
 
-enum _HomeProductLane { tables, meetups }
+/// Space the bottom navigation covers at the end of every tab's scroll view.
+const double kNytoNavClearance = 112;
 
+/// The signed-in app shell: Explore · Chats · Passes · Profile.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.initialTab = 0});
 
-  /// 0 Home · 1 Chats · 2 Bookings · 3 Profile
+  /// 0 Explore · 1 Chats · 2 Passes · 3 Profile
   final int initialTab;
 
   @override
@@ -32,50 +28,30 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  late int _tab;
-  _HomeProductLane _productLane = _HomeProductLane.tables;
-  List<UpcomingTable> _tables = const [];
-  bool _loading = true;
-  String? _loadError;
-  String _city = LocationPrefs.launchCity;
-  String _area = LocationPrefs.allAreas;
-  DateTime? _nextBookingOpensAt;
-  HomeTableFilters _filters = const HomeTableFilters();
-
-  Widget _productSwitch() {
-    return NytoSegmented(
-      segments: const [
-        NytoSegment('Tables', icon: Icons.restaurant_rounded),
-        NytoSegment('Meetups', icon: Icons.groups_rounded),
-      ],
-      index: _productLane.index,
-      onChanged: (i) =>
-          setState(() => _productLane = _HomeProductLane.values[i]),
-    );
-  }
+  late int _tab = widget.initialTab.clamp(0, 3);
+  final _explore = ExploreController();
 
   @override
   void initState() {
     super.initState();
-    _tab = widget.initialTab.clamp(0, 3);
     _boot();
   }
 
-  Future<void> _boot() async {
-    final city = await LocationPrefs.loadCity();
-    final area = await LocationPrefs.loadArea();
-    if (!mounted) return;
-    setState(() {
-      _city = city;
-      _area = area;
-    });
-    await _load();
-    // Explain first, then ask: never fire the system prompt cold.
-    await Future<void>.delayed(const Duration(milliseconds: 900));
-    if (mounted) await _maybeAskGps();
+  @override
+  void dispose() {
+    _explore.dispose();
+    _requestsPing.dispose();
+    super.dispose();
   }
 
-  Future<void> _maybeAskGps() async {
+  Future<void> _boot() async {
+    await _explore.init();
+    // Explain first, then ask: never fire the system prompt cold.
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    if (mounted) await _maybeAskLocation();
+  }
+
+  Future<void> _maybeAskLocation() async {
     if (await LocationPrefs.hasAskedGps()) return;
     try {
       var permission = await Geolocator.checkPermission();
@@ -84,565 +60,134 @@ class _HomeScreenState extends State<HomeScreen> {
         final yes = await _locationPrimer();
         await LocationPrefs.markGpsAsked();
         if (yes != true) return;
+        permission = await Geolocator.requestPermission();
       } else {
         await LocationPrefs.markGpsAsked();
       }
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        return;
-      }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 8),
-        ),
-      );
-      final res = await locationsApi.nearestArea(
-        lat: pos.latitude,
-        lng: pos.longitude,
-      );
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return;
+      await _explore.refreshPosition();
+      final pos = _explore.position;
+      if (pos == null) return;
+      final res = await locationsApi.nearestArea(lat: pos.latitude, lng: pos.longitude);
       final area = res['area'] as String?;
-      if (area == null || area.isEmpty || !mounted) return;
-      await LocationPrefs.saveArea(area);
-      setState(() => _area = area);
-      await _load();
+      if (area != null && area.isNotEmpty && mounted) await _explore.setArea(area);
     } catch (_) {
-      // Keep All areas — GPS is optional.
+      // Location is optional: Explore works across the whole city without it.
     }
   }
 
   Future<bool?> _locationPrimer() {
-    return showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: NytoColors.surfaceElevated,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(NytoRadius.sheet),
-        ),
-      ),
-      builder: (ctx) => SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            NytoSpace.xl,
-            NytoSpace.xl,
-            NytoSpace.xl,
-            NytoSpace.md,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                  color: NytoColors.ctaTint,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.near_me_rounded,
-                  color: NytoColors.cta,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(height: NytoSpace.lg),
-              Text('See what’s near you', style: NytoText.title2),
-              const SizedBox(height: NytoSpace.xs),
-              Text(
-                'We use your location once to pick your area, so the closest tables and meetups show first. You can change it any time.',
-                style: NytoText.callout,
-              ),
-              const SizedBox(height: NytoSpace.xl),
-              NytoButton(
-                label: 'Use my location',
-                onPressed: () => Navigator.of(ctx).pop(true),
-              ),
-              const SizedBox(height: NytoSpace.xs),
-              NytoButton.secondary(
-                label: 'Not now',
-                onPressed: () => Navigator.of(ctx).pop(false),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _load() async {
-    final showSkeleton = _tables.isEmpty;
-    if (showSkeleton && mounted) setState(() => _loading = true);
-
-    try {
-      final json = await tablesApi
-          .listRaw(
-            filter: 'this_week',
-            city: _city,
-            area: _area,
-            priceMin: _filters.priceMin,
-            priceMax: _filters.priceMax,
-            day: _filters.day,
-            tableType: _filters.tableType,
-            paymentType: _filters.paymentType,
-          )
-          .timeout(const Duration(seconds: 8));
-      if (!mounted) return;
-      final rows = json['tables'];
-      var parsed = rows is List
-          ? rows
-              .whereType<Map<String, dynamic>>()
-              .map(UpcomingTable.fromJson)
-              .toList()
-          : <UpcomingTable>[];
-      if (_filters.dayLabel == 'This weekend') {
-        parsed = parsed
-            .where((t) {
-              final w = t.weekday.toLowerCase();
-              return w.startsWith('sat') || w.startsWith('sun');
-            })
-            .toList();
-      } else if (_filters.dayLabel == 'Next 2-3 days') {
-        final now = DateTime.now();
-        final today = DateTime(now.year, now.month, now.day);
-        parsed = parsed.where((t) {
-          final start = t.startsAt;
-          if (start == null) return false;
-          final day = DateTime(start.year, start.month, start.day);
-          final diff = day.difference(today).inDays;
-          return diff >= 1 && diff <= 3;
-        }).toList();
-      }
-      DateTime? nextOpens;
-      final rawNext = json['nextBookingOpensAt'];
-      if (rawNext is String) {
-        nextOpens = DateTime.tryParse(rawNext)?.toLocal();
-      }
-      setState(() {
-        _tables = parsed;
-        _nextBookingOpensAt = nextOpens;
-        _loading = false;
-        _loadError = null;
-      });
-    } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        if (showSkeleton) _tables = const [];
-        _loading = false;
-        _loadError = e.message;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        if (showSkeleton) _tables = const [];
-        _loading = false;
-        _loadError = "We couldn’t reach NYTO. Check your connection and try again.";
-      });
-    }
-  }
-
-  Future<void> _changeArea() async {
-    final next = await openSettingsPage<String>(
+    return showDsSheet<bool>(
       context,
-      AreaSettingsScreen(selectedArea: _area),
+      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: const BoxDecoration(gradient: DsGradients.brand, shape: BoxShape.circle),
+          child: const Icon(LucideIcons.navigation, color: Colors.white, size: 24),
+        ),
+        const SizedBox(height: 18),
+        Text('See what’s near you', style: DsText.title2),
+        const SizedBox(height: 8),
+        Text(
+          'We use your location to show travel times and the closest plans first. You can change your area any time.',
+          style: DsText.callout,
+        ),
+        const SizedBox(height: 24),
+        DsButton('Use my location', style: DsButtonStyle.brand, expand: true, onTap: () => Navigator.pop(ctx, true)),
+        const SizedBox(height: 8),
+        DsButton('Not now', style: DsButtonStyle.soft, expand: true, onTap: () => Navigator.pop(ctx, false)),
+      ]),
     );
-    if (next == null || !mounted) return;
-    if (next == _area) return;
-    await LocationPrefs.saveArea(next);
-    if (!mounted) return;
-    setState(() => _area = next);
-    await _load();
   }
 
-  void _onLocationFromProfile(String area) {
-    if (area.isEmpty || area == _area) return;
-    setState(() => _area = area);
-    _load();
+  void _onAreaFromProfile(String area) {
+    if (area.isNotEmpty) _explore.setArea(area);
   }
 
-  Future<void> _openTable(UpcomingTable table) async {
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => TableDetailScreen(table: table),
-      ),
-    );
-    if (mounted) await _load();
+  /// Fires ChatsTab's Requests lane, e.g. from the Activity sheet.
+  final _requestsPing = ValueNotifier<int>(0);
+
+  void _openRequests() {
+    _select(1);
+    _requestsPing.value++;
   }
 
+  void _select(int i) {
+    if (i == _tab) return;
+    setState(() => _tab = i);
+    if (i == 0) _explore.refresh();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final locationLabel = LocationPrefs.headerLabel(_area);
-    final header = HomeHeader(
-      locationLabel: locationLabel,
-      onChangeLocation: _changeArea,
-      productSwitch: _productSwitch(),
-    );
+    final navHeight = _NavBar.height + MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
         systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
         systemNavigationBarContrastEnforced: false,
       ),
-      child: Scaffold(
-        backgroundColor: NytoColors.ground,
-        extendBody: true,
-        body: Stack(
-          children: [
-            const NytoAmbientField(intense: true),
-            SafeArea(
-              bottom: false,
-              child: IndexedStack(
-                index: _tab,
-                children: [
-                  _productLane == _HomeProductLane.meetups
-                      ? MeetupsLaneTab(header: header)
-                      : _HomeDiscoverTab(
-                          loading: _loading,
-                          error: _loadError,
-                          locationLabel: locationLabel,
-                          nextBookingOpensAt: _nextBookingOpensAt,
-                          lanes: HomeLanes.from(_tables),
-                          filters: _filters,
-                          onFiltersChanged: (next) {
-                            setState(() => _filters = next);
-                            _load();
-                          },
-                          onOpen: _openTable,
-                          onRefresh: _load,
-                          onChangeLocation: _changeArea,
-                          header: header,
-                        ),
-                  ChatListTab(active: _tab == 1),
-                  MyBookingsScreen(
-                    embedded: true,
-                    active: _tab == 2,
-                    onFindTable: () => setState(() => _tab = 0),
-                  ),
-                  ProfileScreen(
-                    key: ValueKey(_area),
-                    onCityChanged: _onLocationFromProfile,
-                  ),
-                ],
+      child: Theme(
+        data: DsTheme.of(Theme.of(context)),
+        child: Scaffold(
+          backgroundColor: DsColors.canvas,
+          extendBody: true,
+          body: IndexedStack(
+            index: _tab,
+            children: [
+              ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests),
+              SafeArea(bottom: false, child: ChatsTab(active: _tab == 1, onExplore: () => _select(0), openRequests: _requestsPing)),
+              SafeArea(bottom: false, child: PassesTab(active: _tab == 2, onExplore: () => _select(0))),
+              SafeArea(
+                bottom: false,
+                child: ProfileTab(active: _tab == 3, onCityChanged: _onAreaFromProfile),
               ),
-            ),
-          ],
-        ),
-        bottomNavigationBar: _NytoBottomNav(
-          index: _tab,
-          onChanged: (i) {
-            final returningHome = i == 0 && _tab != 0;
-            setState(() => _tab = i);
-            if (returningHome) _load();
-          },
-        ),
-      ),
-    );
-  }
-}
-
-/// Space the floating nav covers at the bottom of every tab's scroll view.
-const double kNytoNavClearance = 112;
-
-class _HomeDiscoverTab extends StatelessWidget {
-  const _HomeDiscoverTab({
-    required this.loading,
-    required this.error,
-    required this.locationLabel,
-    required this.nextBookingOpensAt,
-    required this.lanes,
-    required this.filters,
-    required this.onFiltersChanged,
-    required this.onOpen,
-    required this.onRefresh,
-    required this.onChangeLocation,
-    required this.header,
-  });
-
-  final bool loading;
-  final String? error;
-  final String locationLabel;
-  final DateTime? nextBookingOpensAt;
-  final HomeLanes lanes;
-  final HomeTableFilters filters;
-  final ValueChanged<HomeTableFilters> onFiltersChanged;
-  final ValueChanged<UpcomingTable> onOpen;
-  final Future<void> Function() onRefresh;
-  final VoidCallback onChangeLocation;
-  final Widget header;
-
-  static const _pad = EdgeInsets.symmetric(horizontal: NytoSpace.gutter);
-
-  @override
-  Widget build(BuildContext context) {
-    final open = lanes.open;
-    final featured = open.isNotEmpty ? open.first : null;
-    final rest = open.length > 1 ? open.sublist(1) : const <UpcomingTable>[];
-
-    return RefreshIndicator(
-      color: NytoColors.cta,
-      backgroundColor: NytoColors.surfaceElevated,
-      onRefresh: onRefresh,
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(
-          parent: BouncingScrollPhysics(),
-        ),
-        slivers: [
-          SliverToBoxAdapter(child: header),
-          const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.md)),
-          SliverToBoxAdapter(
-            child: HomeTableFiltersBar(
-              filters: filters,
-              onChanged: onFiltersChanged,
-            ),
+            ],
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.xl)),
-          if (loading)
-            const SliverToBoxAdapter(
-              child: Padding(padding: _pad, child: HomeTablesSkeleton()),
-            )
-          else if (lanes.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: kNytoNavClearance),
-                child: Center(child: _emptyOrError()),
-              ),
-            )
-          else ...[
-            if (lanes.instant.isNotEmpty) ...[
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: _pad,
-                  child: NytoSectionHeader(
-                    leading: Icons.bolt_rounded,
-                    title: 'Instant',
-                    subtitle: 'Seats you can still book right now.',
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
-              SliverToBoxAdapter(
-                child: _Rail(
-                  height: 214,
-                  itemCount: lanes.instant.length,
-                  builder: (i) => InstantTableCard(
-                    table: lanes.instant[i],
-                    onTap: () => onOpen(lanes.instant[i]),
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(
-                child: SizedBox(height: NytoSpace.section),
-              ),
-            ],
-            if (featured != null) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: _pad,
-                  child: NytoSectionHeader(
-                    title: 'Open tables',
-                    subtitle: open.length == 1
-                        ? '1 table taking bookings'
-                        : '${open.length} tables taking bookings',
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: _pad,
-                  child: NytoReveal(
-                    child: FeaturedTableCard(
-                      table: featured,
-                      onTap: () => onOpen(featured),
-                    ),
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
-              SliverPadding(
-                padding: _pad,
-                sliver: SliverList.separated(
-                  itemCount: rest.length,
-                  separatorBuilder: (_, __) =>
-                      const SizedBox(height: NytoSpace.sm),
-                  itemBuilder: (context, i) => NytoReveal(
-                    index: i + 1,
-                    child: OpenTableCard(
-                      table: rest[i],
-                      onTap: () => onOpen(rest[i]),
-                    ),
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(
-                child: SizedBox(height: NytoSpace.section),
-              ),
-            ],
-            if (lanes.comingUp.isNotEmpty) ...[
-              const SliverToBoxAdapter(
-                child: Padding(
-                  padding: _pad,
-                  child: NytoSectionHeader(
-                    title: 'Coming up',
-                    subtitle: 'Locked for now. Each card shows when it opens.',
-                  ),
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: NytoSpace.sm)),
-              SliverToBoxAdapter(
-                child: _Rail(
-                  height: 176,
-                  itemCount: lanes.comingUp.length,
-                  builder: (i) => ComingUpTableCard(
-                    table: lanes.comingUp[i],
-                    onTap: () => onOpen(lanes.comingUp[i]),
-                  ),
-                ),
-              ),
-            ],
-            const SliverToBoxAdapter(
-              child: SizedBox(height: kNytoNavClearance),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _emptyOrError() {
-    if (error != null) {
-      return NytoEmptyState(
-        icon: Icons.wifi_off_rounded,
-        title: 'Couldn’t load tables',
-        message: error!,
-        actionLabel: 'Try again',
-        onAction: onRefresh,
-      );
-    }
-    if (filters.hasActiveFilters) {
-      return NytoEmptyState(
-        icon: Icons.tune_rounded,
-        title: 'No tables match',
-        message: 'Filters stack together. Loosen one to see more seats.',
-        actionLabel: 'Clear filters',
-        onAction: () => onFiltersChanged(const HomeTableFilters()),
-      );
-    }
-    final countdown = _countdown(nextBookingOpensAt);
-    return NytoEmptyState(
-      icon: Icons.event_seat_outlined,
-      title: 'No tables in $locationLabel yet',
-      message: countdown == null
-          ? 'Try a nearby area, or pull down to refresh.'
-          : 'The next booking window opens in $countdown.',
-      actionLabel: 'Change area',
-      onAction: onChangeLocation,
-      secondaryLabel: 'Refresh',
-      onSecondary: onRefresh,
-    );
-  }
-
-  static String? _countdown(DateTime? opens) {
-    if (opens == null) return null;
-    final left = opens.difference(DateTime.now());
-    if (left.isNegative) return null;
-    final d = left.inDays;
-    final h = left.inHours % 24;
-    final m = left.inMinutes % 60;
-    if (d > 0) return '${d}d ${h}h';
-    if (h > 0) return '${h}h ${m}m';
-    return '${m}m';
-  }
-}
-
-/// Horizontal card rail with gutter-aligned edges.
-class _Rail extends StatelessWidget {
-  const _Rail({
-    required this.height,
-    required this.itemCount,
-    required this.builder,
-  });
-
-  final double height;
-  final int itemCount;
-  final Widget Function(int i) builder;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: height,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        clipBehavior: Clip.none,
-        padding: const EdgeInsets.symmetric(horizontal: NytoSpace.gutter),
-        itemCount: itemCount,
-        separatorBuilder: (_, __) => const SizedBox(width: NytoSpace.sm),
-        // Cards size to their content instead of stretching to the rail.
-        itemBuilder: (_, i) => Align(
-          alignment: Alignment.topLeft,
-          child: builder(i),
+          bottomNavigationBar: _NavBar(index: _tab, onChanged: _select),
         ),
       ),
     );
   }
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Floating pill nav — Home, Chats, Bookings, Profile
-// ═══════════════════════════════════════════════════════════════════════════
+/// Bottom navigation: frosted bar, active tab in a brand-gradient pill.
+class _NavBar extends StatelessWidget {
+  const _NavBar({required this.index, required this.onChanged});
 
-class _NytoBottomNav extends StatelessWidget {
-  const _NytoBottomNav({required this.index, required this.onChanged});
+  static const height = 68.0;
 
   final int index;
   final ValueChanged<int> onChanged;
 
-  static const _items = <(IconData, IconData, String)>[
-    (Icons.home_outlined, Icons.home_rounded, 'Home'),
-    (Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded, 'Chats'),
-    (
-      Icons.confirmation_number_outlined,
-      Icons.confirmation_number_rounded,
-      'Bookings',
-    ),
-    (Icons.person_outline_rounded, Icons.person_rounded, 'Profile'),
+  static const _items = <(IconData, String)>[
+    (LucideIcons.compass, 'Explore'),
+    (LucideIcons.messageCircle, 'Chats'),
+    (LucideIcons.ticket, 'Passes'),
+    (LucideIcons.user, 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: 10),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 2),
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: NytoColors.surfaceElevated,
-            borderRadius: BorderRadius.circular(NytoRadius.pill),
-            border: Border.all(color: NytoColors.border),
-            boxShadow: NytoShadow.float,
+          decoration: const BoxDecoration(
+            color: Color(0xF2FFFFFF),
+            border: Border(top: BorderSide(color: DsColors.border)),
           ),
-          child: Row(
-            children: [
+          padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+          child: SizedBox(
+            height: height,
+            child: Row(children: [
               for (var i = 0; i < _items.length; i++)
-                _NavItem(
-                  icon: index == i ? _items[i].$2 : _items[i].$1,
-                  label: _items[i].$3,
-                  selected: index == i,
-                  onTap: () => onChanged(i),
-                ),
-            ],
+                Expanded(child: _NavItem(icon: _items[i].$1, label: _items[i].$2, selected: i == index, onTap: () => onChanged(i))),
+            ]),
           ),
         ),
       ),
@@ -651,12 +196,7 @@ class _NytoBottomNav extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.icon,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -665,55 +205,43 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      flex: selected ? 5 : 3,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        label: label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (selected) return;
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (selected) return;
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutCubic,
-            height: 50,
+            width: selected ? 60 : 48,
+            height: 32,
             decoration: BoxDecoration(
-              color: selected ? NytoColors.primaryCta : Colors.transparent,
-              borderRadius: BorderRadius.circular(NytoRadius.pill),
+              gradient: selected ? DsGradients.brand : null,
+              borderRadius: BorderRadius.circular(DsRadius.pill),
+              boxShadow: selected
+                  ? [BoxShadow(color: DsColors.terracotta.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]
+                  : null,
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 22,
-                  color: selected ? Colors.white : NytoColors.subtext,
-                ),
-                if (selected) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      softWrap: false,
-                      style: NytoText.label.copyWith(
-                        fontSize: 14,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
+            child: Icon(icon, size: 19, color: selected ? Colors.white : DsColors.muted),
           ),
-        ),
+          const SizedBox(height: 4),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 200),
+            style: DsText.micro.copyWith(
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+              color: selected ? DsColors.ink : DsColors.muted,
+            ),
+            child: Text(label),
+          ),
+        ]),
       ),
     );
   }

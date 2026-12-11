@@ -91,6 +91,13 @@ class ApiClient {
     );
   }
 
+  Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body, bool auth = false}) {
+    return _send(
+      auth: auth,
+      run: (headers) => _client.put(_uri(path), headers: headers, body: jsonEncode(body ?? const {})),
+    );
+  }
+
   Future<Map<String, dynamic>> delete(String path, {bool auth = false}) {
     return _send(
       auth: auth,

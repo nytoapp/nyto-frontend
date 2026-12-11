@@ -5,13 +5,13 @@ import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/domain/meetup.dart';
+import 'package:nyto_app/domain/meetup_hold.dart';
 import 'package:nyto_app/features/meetups/meetup_checkout_screen.dart';
 import 'package:nyto_app/features/meetups/meetup_group_screen.dart';
 import 'package:nyto_app/features/meetups/meetup_pass_screen.dart';
 import 'package:nyto_app/features/verification/verify_identity_hub_screen.dart';
 
 /// Server-side meetup hold (`PENDING_PAYMENT_TTL_MS` in the backend).
-const _meetupHold = Duration(minutes: 15);
 
 /// Guests can release a free spot until this long before the start.
 const _releaseCutoff = Duration(hours: 3);
@@ -133,20 +133,6 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
 
   /// Earliest honest end of the payment hold. The server starts the clock at
   /// `createdAt`; `holdExpiresInMs` guards against a skewed device clock.
-  DateTime? _holdDeadline(Map<String, dynamic> res, Map<String, dynamic> reg) {
-    final now = DateTime.now();
-    final ms = res['holdExpiresInMs'];
-    final fromServer = ms is int ? now.add(Duration(milliseconds: ms)) : null;
-    final created = DateTime.tryParse(reg['createdAt'] as String? ?? '');
-    final fromCreated = created?.toLocal().add(_meetupHold);
-    if (fromCreated != null &&
-        fromCreated.isAfter(now) &&
-        (fromServer == null || fromCreated.isBefore(fromServer))) {
-      return fromCreated;
-    }
-    return fromServer;
-  }
-
   Future<void> _register() async {
     final meetup = _meetup;
     if (meetup == null || _busy) return;
@@ -176,7 +162,7 @@ class _MeetupDetailScreenState extends State<MeetupDetailScreen> {
             builder: (_) => MeetupCheckoutScreen(
               meetup: fresh,
               registrationId: reg.id,
-              holdExpiresAt: _holdDeadline(res, regRaw),
+              holdExpiresAt: meetupHoldDeadline(res, regRaw),
             ),
           ),
         );

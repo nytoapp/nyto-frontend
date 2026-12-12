@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/checkout/data/plan_hold.dart';
@@ -59,7 +60,7 @@ class _PlanConfirmedScreenState extends State<PlanConfirmedScreen> with SingleTi
       ShareParams(
         text:
             'I’ve booked ${seats == 1 ? 'a spot' : '$seats spots'} for ${p.title} '
-            '· ${ExploreFormat.when(p.startsAt)} · ${p.venueName}, ${p.place}. See you there! Find it on NYTO.',
+            '· ${ExploreFormat.when(p.startsAt)} · ${p.whereLine(', ')}. See you there! Find it on NYTO.',
       ),
     );
   }
@@ -117,7 +118,7 @@ class _PlanConfirmedScreenState extends State<PlanConfirmedScreen> with SingleTi
                     ),
                   ),
                   const SizedBox(height: 18),
-                  rise(0.15, Text('You’re going!', textAlign: TextAlign.center, style: DsText.hero)),
+                  NytoRiseText('You’re going!', textAlign: TextAlign.center, style: DsText.hero, delay: const Duration(milliseconds: 220)),
                   const SizedBox(height: 6),
                   rise(
                     0.2,
@@ -214,7 +215,7 @@ class _EntryPass extends StatelessWidget {
                     children: [
                       Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.title4.c(Colors.white)),
                       Text(
-                        '${p.venueName} · ${p.place}',
+                        p.whereLine(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: DsText.caption.c(Colors.white.withValues(alpha: 0.85)),
@@ -272,7 +273,7 @@ class _EntryPass extends StatelessWidget {
                 Text(q.isFree ? 'Free plan' : 'Paid', style: DsText.callout),
                 const Spacer(),
                 if (q.discount > 0) ...[DsBadge('${q.discountPct}% off', color: DsColors.emerald), const SizedBox(width: 8)],
-                Text(q.isFree ? '—' : NytoFormat.inr(q.total), style: DsText.label.copyWith(fontWeight: FontWeight.w800)),
+                Text(q.isFree ? 'Free' : NytoFormat.inr(q.total), style: DsText.label.copyWith(fontWeight: FontWeight.w800)),
               ],
             ),
           ),

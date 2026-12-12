@@ -1,49 +1,43 @@
-﻿import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
-/// NYTO colour tokens — "Linen & Forest" (chosen 2026-12-03, replaces the
-/// cool paper + #0E7A5F green of master prompt 7.2).
-///
-/// Warm linen canvas + warm ink buttons + ONE deep forest-green accent. Light mode
-/// only; dark is reserved for cinematic media, hero cards and the entry
-/// ticket. The flame orange is used by the streak flame and nothing else.
-///
-/// Type, spacing, radii and shadows live in `nyto_tokens.dart`; components
-/// live in `core/widgets/nyto_ui.dart`.
+/// Legacy NYTO colour names, mapped onto the District design system palette
+/// (lib/core/theme/ds_tokens.dart) so screens not yet rebuilt on DsColors
+/// still match the redesign: alabaster canvas, charcoal ink, coral accent.
+/// New code should use DsColors / DsText directly.
 class NytoColors {
   // ── Surfaces (Crisp Alabaster & Pure White) ─────────────────────────────
-  static const Color ground = Color(0xFFF4F0E8);
-  static const Color surfaceElevated = Color(0xFFFFFDF9);
-  static const Color surfaceSoft = Color(0xFFECE6DA);
-  static const Color surfaceHighlight = Color(0xFFE3DCCD);
-  static const Color border = Color(0xFFE6DFD2);
-  static const Color borderStrong = Color(0xFFD4CBBA);
+  static const Color ground = Color(0xFFFAF7F2);
+  static const Color surfaceElevated = Color(0xFFFFFFFF);
+  static const Color surfaceSoft = Color(0xFFF5EFE6);
+  static const Color surfaceHighlight = Color(0xFFEFE8DC);
+  static const Color border = Color(0xFFEAE4D8);
+  static const Color borderStrong = Color(0xFFD9D1C2);
 
   // ── Primary Interactive & Brand Accents ─────────────────────────────────
   /// Rich Obsidian Ink — primary CTA button fill (paired with [onPrimaryCta]).
-  static const Color primaryCta = Color(0xFF1C1A16);
+  static const Color primaryCta = Color(0xFF18181B);
   static const Color onPrimaryCta = Color(0xFFFFFDF9);
 
   /// Kept alias for primary CTA surfaces.
   static const Color champagne = primaryCta;
-  static const Color champagnePressed = Color(0xFF2E2A24);
+  static const Color champagnePressed = Color(0xFF2C2C30);
 
-  /// Signature deep green — Spotify / Timeleft style single accent.
-  static const Color cta = Color(0xFF2F5D45);
-  static const Color ctaDeep = Color(0xFF244A37);
-  static const Color ctaSoft = Color(0xFF3E7558);
-  static const Color ctaTint = Color(0xFFE1E8DC);
-  static const Color ctaDisabled = Color(0x522F5D45);
+  /// The single accent: NYTO coral (DsColors.terracotta).
+  static const Color cta = Color(0xFFE85D3F);
+  static const Color ctaDeep = Color(0xFFC94A2F);
+  static const Color ctaSoft = Color(0xFFF07A5F);
+  static const Color ctaTint = Color(0xFFFFF0EC);
+  static const Color ctaDisabled = Color(0x52E85D3F);
 
-  /// Kept for streaks / highlights — same green family, one-accent rule.
-  static const Color gold = Color(0xFF2F5D45);
-  static const Color goldSoft = Color(0xFFE1E8DC);
+  /// Kept for streaks / highlights — same accent.
+  static const Color gold = Color(0xFFE85D3F);
+  static const Color goldSoft = Color(0xFFFFF0EC);
 
   // ── Typography (Obsidian Ink & Cool Slate) ──────────────────────────────
-  static const Color headline = Color(0xFF1C1A16);
-  static const Color subtext = Color(0xFF625C51);
-  static const Color muted = Color(0xFF7A7365);
+  static const Color headline = Color(0xFF18181B);
+  static const Color subtext = Color(0xFF57534E);
+  static const Color muted = Color(0xFF6B6860);
 
   // ── App shell aliases (existing call sites) ─────────────────────────────
   static const Color bg = ground;
@@ -57,7 +51,7 @@ class NytoColors {
   /// Brand gradient stops (deep rose → coral → blush).
   static const Color brandViolet = ctaDeep;
   static const Color brandMagenta = cta;
-  static const Color brandPink = Color(0xFF3E7558);
+  static const Color brandPink = Color(0xFFF07A5F);
 
   static const Color glass = Color(0xCCFFFDF9);
   static const Color glassStrong = Color(0xF2FFFDF9);
@@ -65,9 +59,9 @@ class NytoColors {
   // ── Semantic ────────────────────────────────────────────────────────────
   static const Color orange = Color(0xFFEA580C);
   static const Color orangeDisabled = Color(0x59EA580C);
-  static const Color moss = Color(0xFF2F5D45);
-  static const Color mossSoft = Color(0xFFE1E8DC);
-  static const Color danger = Color(0xFFC0392B);
+  static const Color moss = Color(0xFF059669);
+  static const Color mossSoft = Color(0xFFE6F7F1);
+  static const Color danger = Color(0xFFDC2626);
 }
 
 class AppTheme {
@@ -101,11 +95,7 @@ class AppTheme {
         },
       ),
       dividerColor: NytoColors.border,
-      dividerTheme: const DividerThemeData(
-        color: NytoColors.border,
-        thickness: 1,
-        space: 1,
-      ),
+      dividerTheme: const DividerThemeData(color: NytoColors.border, thickness: 1, space: 1),
       splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
       splashColor: NytoColors.headline.withValues(alpha: 0.05),
       highlightColor: NytoColors.headline.withValues(alpha: 0.03),
@@ -124,23 +114,12 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: NytoColors.surfaceElevated,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        hintStyle: GoogleFonts.dmSans(
-          fontSize: 15,
-          color: NytoColors.muted,
-        ),
-        labelStyle: GoogleFonts.dmSans(
-          fontSize: 15,
-          color: NytoColors.subtext,
-        ),
-        floatingLabelStyle: GoogleFonts.dmSans(
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-          color: NytoColors.cta,
-        ),
-        helperStyle: GoogleFonts.dmSans(fontSize: 12, color: NytoColors.muted),
-        errorStyle: GoogleFonts.dmSans(fontSize: 12, color: NytoColors.danger),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        hintStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 15, color: NytoColors.muted),
+        labelStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 15, color: NytoColors.subtext),
+        floatingLabelStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 14, fontWeight: FontWeight.w600, color: NytoColors.cta),
+        helperStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 12, color: NytoColors.muted),
+        errorStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 12, color: NytoColors.danger),
         prefixIconColor: NytoColors.muted,
         suffixIconColor: NytoColors.muted,
         border: OutlineInputBorder(
@@ -176,10 +155,7 @@ class AppTheme {
           disabledForegroundColor: NytoColors.muted,
           minimumSize: const Size(64, 52),
           shape: const StadiumBorder(),
-          textStyle: GoogleFonts.dmSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -191,10 +167,7 @@ class AppTheme {
           elevation: 0,
           minimumSize: const Size(64, 52),
           shape: const StadiumBorder(),
-          textStyle: GoogleFonts.dmSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -204,20 +177,14 @@ class AppTheme {
           side: const BorderSide(color: NytoColors.borderStrong),
           minimumSize: const Size(64, 52),
           shape: const StadiumBorder(),
-          textStyle: GoogleFonts.dmSans(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: NytoColors.cta,
           minimumSize: const Size(44, 44),
-          textStyle: GoogleFonts.dmSans(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+          textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 15, fontWeight: FontWeight.w600),
         ),
       ),
       switchTheme: SwitchThemeData(
@@ -243,20 +210,15 @@ class AppTheme {
         }),
       ),
       tooltipTheme: TooltipThemeData(
-        decoration: BoxDecoration(
-          color: NytoColors.primaryCta,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        textStyle: GoogleFonts.dmSans(fontSize: 12, color: Colors.white),
+        decoration: BoxDecoration(color: NytoColors.primaryCta, borderRadius: BorderRadius.circular(10)),
+        textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 12, color: Colors.white),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: NytoColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         dragHandleColor: NytoColors.borderStrong,
         dragHandleSize: Size(36, 4),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: NytoColors.surfaceElevated,
@@ -286,49 +248,46 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: NytoColors.primaryCta,
-        contentTextStyle: GoogleFonts.dmSans(
-          color: Colors.white,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        contentTextStyle: TextStyle(fontFamily: 'PlusJakartaSans', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         behavior: SnackBarBehavior.floating,
       ),
       textTheme: TextTheme(
-        displayLarge: GoogleFonts.dmSerifDisplay(
+        displayLarge: TextStyle(
+          fontFamily: 'Fraunces',
+          fontWeight: FontWeight.w700,
           fontSize: 34,
-          fontWeight: FontWeight.w400,
+
           color: NytoColors.headline,
           height: 1.12,
           letterSpacing: -0.4,
         ),
-        headlineMedium: GoogleFonts.dmSerifDisplay(
+        headlineMedium: TextStyle(
+          fontFamily: 'Fraunces',
+          fontWeight: FontWeight.w700,
           fontSize: 26,
-          fontWeight: FontWeight.w400,
+
           color: NytoColors.headline,
           height: 1.2,
           letterSpacing: -0.2,
         ),
-        titleMedium: GoogleFonts.dmSans(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: NytoColors.headline,
-        ),
-        bodyLarge: GoogleFonts.dmSans(
+        titleMedium: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 15, fontWeight: FontWeight.w600, color: NytoColors.headline),
+        bodyLarge: TextStyle(
+          fontFamily: 'PlusJakartaSans',
           fontSize: 16,
           fontWeight: FontWeight.w400,
           color: NytoColors.headline,
           height: 1.45,
         ),
-        bodyMedium: GoogleFonts.dmSans(
+        bodyMedium: TextStyle(
+          fontFamily: 'PlusJakartaSans',
           fontSize: 14,
           fontWeight: FontWeight.w400,
           color: NytoColors.subtext,
           height: 1.5,
         ),
-        labelSmall: GoogleFonts.dmSans(
+        labelSmall: TextStyle(
+          fontFamily: 'PlusJakartaSans',
           fontSize: 11,
           fontWeight: FontWeight.w600,
           letterSpacing: 1.2,
@@ -341,4 +300,3 @@ class AppTheme {
   /// Alias for light theme.
   static ThemeData get light => dark;
 }
-

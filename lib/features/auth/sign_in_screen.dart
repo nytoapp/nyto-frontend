@@ -35,8 +35,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void initState() {
     super.initState();
     _ownsController = widget.controller == null;
-    _auth = (widget.controller ?? AuthController())
-      ..addListener(_onAuthChanged);
+    _auth = (widget.controller ?? AuthController())..addListener(_onAuthChanged);
   }
 
   @override
@@ -52,8 +51,7 @@ class _SignInScreenState extends State<SignInScreen> {
     final user = _auth.user;
     if (user == null || _entered) return;
     // A returning guest picked the account themselves — no confirm step.
-    if (_auth.state.stage == AuthStage.otpVerify ||
-        _auth.state.stage == AuthStage.confirm) {
+    if (_auth.state.stage == AuthStage.otpVerify || _auth.state.stage == AuthStage.confirm) {
       _entered = true;
       _enterApp(user);
     }
@@ -63,18 +61,10 @@ class _SignInScreenState extends State<SignInScreen> {
   void _enterApp(AuthUser user) {
     if (!mounted) return;
     if (onboardingNeedsCompletion(user)) {
-      Navigator.of(context).pushAndRemoveUntil(
-        onboardingRoute(
-          PostAuthOnboardingFlow(data: onboardingDataFromUser(user)),
-        ),
-        (_) => false,
-      );
+      Navigator.of(context).pushAndRemoveUntil(onboardingRoute(PostAuthOnboardingFlow(data: onboardingDataFromUser(user))), (_) => false);
       return;
     }
-    Navigator.of(context).pushAndRemoveUntil(
-      onboardingRoute(const HomeScreen()),
-      (_) => false,
-    );
+    Navigator.of(context).pushAndRemoveUntil(onboardingRoute(const HomeScreen()), (_) => false);
   }
 
   Future<void> _pickCountry() async {
@@ -121,8 +111,9 @@ class _SignInScreenState extends State<SignInScreen> {
                   onPickCountry: _pickCountry,
                   eyebrow: 'Welcome back',
                   title: 'Good to see you again',
-                  subtitle: 'Sign in the way you joined — number, email or '
-                      'account.',
+                  subtitle: 'Enter the number you joined with. We’ll text you a code.',
+                  // Phone sign-in only for now; Google and Apple come with the store listings.
+                  phoneOnly: true,
                 ),
         ),
       ),

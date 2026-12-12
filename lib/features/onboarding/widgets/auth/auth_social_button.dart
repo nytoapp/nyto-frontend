@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_flow_state.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_header.dart';
@@ -10,13 +11,7 @@ enum AuthSocialVariant { facebook, google, apple }
 /// Full-width provider button: white with a hairline border, or black for
 /// Apple (per Apple's guidelines). Logo sits left, label centred.
 class AuthSocialButton extends StatelessWidget {
-  const AuthSocialButton({
-    super.key,
-    required this.variant,
-    required this.onPressed,
-    this.loading = false,
-    this.enabled = true,
-  });
+  const AuthSocialButton({super.key, required this.variant, required this.onPressed, this.loading = false, this.enabled = true});
 
   final AuthSocialVariant variant;
   final VoidCallback? onPressed;
@@ -24,17 +19,17 @@ class AuthSocialButton extends StatelessWidget {
   final bool enabled;
 
   String get _provider => switch (variant) {
-        AuthSocialVariant.facebook => 'Facebook',
-        AuthSocialVariant.google => 'Google',
-        AuthSocialVariant.apple => 'Apple',
-      };
+    AuthSocialVariant.facebook => 'Facebook',
+    AuthSocialVariant.google => 'Google',
+    AuthSocialVariant.apple => 'Apple',
+  };
 
   bool get _dark => variant == AuthSocialVariant.apple;
 
   @override
   Widget build(BuildContext context) {
     final active = enabled && !loading && onPressed != null;
-    final fg = _dark ? Colors.white : NytoColors.headline;
+    final fg = _dark ? Colors.white : DsColors.ink;
 
     return Semantics(
       button: true,
@@ -51,9 +46,9 @@ class AuthSocialButton extends StatelessWidget {
             height: 52,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             decoration: BoxDecoration(
-              color: _dark ? Colors.black : NytoColors.surfaceElevated,
+              color: _dark ? Colors.black : DsColors.card,
               borderRadius: BorderRadius.circular(NytoRadius.pill),
-              border: _dark ? null : Border.all(color: NytoColors.borderStrong),
+              border: _dark ? null : Border.all(color: DsColors.borderStrong),
             ),
             child: Row(
               children: [
@@ -64,7 +59,7 @@ class AuthSocialButton extends StatelessWidget {
                     textAlign: TextAlign.center,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: NytoText.button.copyWith(fontSize: 15, color: fg),
+                    style: DsText.button.copyWith(fontSize: 15, color: fg),
                   ),
                 ),
                 const SizedBox(width: 24),
@@ -78,20 +73,12 @@ class AuthSocialButton extends StatelessWidget {
 
   Widget _logo() {
     if (loading) {
-      return SizedBox(
-        width: 18,
-        height: 18,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: _dark ? Colors.white : NytoColors.headline,
-        ),
-      );
+      return SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: _dark ? Colors.white : DsColors.ink));
     }
     return switch (variant) {
       AuthSocialVariant.facebook => const FacebookLogoMark(size: 22),
       AuthSocialVariant.google => const GoogleGLogo(size: 20),
-      AuthSocialVariant.apple =>
-        const AppleLogoMark(size: 20, color: Colors.white),
+      AuthSocialVariant.apple => const AppleLogoMark(size: 20, color: Colors.white),
     };
   }
 }
@@ -109,7 +96,7 @@ class AuthDivider extends StatelessWidget {
         const Expanded(child: NytoDivider()),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: NytoSpace.md),
-          child: Text(label, style: NytoText.caption),
+          child: Text(label, style: DsText.caption),
         ),
         const Expanded(child: NytoDivider()),
       ],
@@ -126,10 +113,10 @@ class AuthLegalFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strong = NytoText.caption.copyWith(color: NytoColors.subtext);
+    final strong = DsText.caption.copyWith(color: DsColors.muted);
     return Text.rich(
       TextSpan(
-        style: NytoText.caption.copyWith(height: 1.5),
+        style: DsText.caption.copyWith(height: 1.5),
         children: [
           const TextSpan(text: 'By continuing you agree to NYTO’s '),
           TextSpan(text: 'Terms', style: strong),

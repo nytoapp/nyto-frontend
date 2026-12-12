@@ -62,11 +62,9 @@ class _SessionResumeState extends State<SessionResume> {
       }
 
       if (onboardingNeedsCompletion(user)) {
-        // Unfinished signup: clear and return to welcome (do not open Home).
-        try {
-          await NytoSession.signOut();
-        } catch (_) {}
-        await go(const WelcomeScreen());
+        // Verified but not finished: resume at the first unanswered profile
+        // step. The number is already proven, so never ask for a code again.
+        await go(PostAuthOnboardingFlow(data: onboardingDataFromUser(user)));
         return;
       }
 

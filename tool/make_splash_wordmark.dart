@@ -5,9 +5,7 @@ import 'package:image/image.dart';
 
 /// Build transparent wordmark + native boot splash that MATCHES Flutter glow splash.
 void main() {
-  final src = decodePng(
-    File('assets/brand/nyto_logo_primary.png').readAsBytesSync(),
-  );
+  final src = decodePng(File('assets/brand/nyto_logo_primary.png').readAsBytesSync());
   if (src == null) {
     stderr.writeln('decode failed');
     exit(1);
@@ -32,14 +30,13 @@ void main() {
     }
   }
 
+  _stripTagline(flat);
   File('assets/brand/nyto_logo_wordmark.png').writeAsBytesSync(encodePng(flat));
 
   void writeDpi(String dir, int w) {
     Directory('android/app/src/main/res/$dir').createSync(recursive: true);
-    final resized =
-        copyResize(flat, width: w, interpolation: Interpolation.average);
-    File('android/app/src/main/res/$dir/nyto_splash_logo.png')
-        .writeAsBytesSync(encodePng(resized));
+    final resized = copyResize(flat, width: w, interpolation: Interpolation.average);
+    File('android/app/src/main/res/$dir/nyto_splash_logo.png').writeAsBytesSync(encodePng(resized));
   }
 
   writeDpi('drawable-mdpi', 240);
@@ -51,29 +48,63 @@ void main() {
   // Full-bleed boot frame — same look as Flutter glow splash (static).
   final boot = _glowFrame(1080, 1920, flat);
   Directory('android/app/src/main/res/drawable-nodpi').createSync(recursive: true);
-  File('android/app/src/main/res/drawable-nodpi/nyto_boot_splash.png')
-      .writeAsBytesSync(encodePng(boot));
+  File('android/app/src/main/res/drawable-nodpi/nyto_boot_splash.png').writeAsBytesSync(encodePng(boot));
 
   // Android 12 centered icon: ice-ink + baked glow + logo (no empty black).
   final a12 = _glowFrame(1152, 1152, flat, logoWidthFactor: 0.78);
   Directory('android/app/src/main/res/drawable-xxxhdpi').createSync(recursive: true);
-  File('android/app/src/main/res/drawable-xxxhdpi/nyto_android12_splash.png')
-      .writeAsBytesSync(encodePng(a12));
+  File('android/app/src/main/res/drawable-xxxhdpi/nyto_android12_splash.png').writeAsBytesSync(encodePng(a12));
   Directory('android/app/src/main/res/drawable').createSync(recursive: true);
-  File('android/app/src/main/res/drawable/nyto_android12_splash.png')
-      .writeAsBytesSync(encodePng(
-    copyResize(a12, width: 288, interpolation: Interpolation.average),
-  ));
+  File(
+    'android/app/src/main/res/drawable/nyto_android12_splash.png',
+  ).writeAsBytesSync(encodePng(copyResize(a12, width: 288, interpolation: Interpolation.average)));
 
   stdout.writeln('Boot splash matches Flutter glow splash');
 }
 
-Image _glowFrame(
-  int w,
-  int h,
-  Image logo, {
-  double logoWidthFactor = 0.62,
-}) {
+/// The source artwork carries a tagline under the mark. NYTO isn't a
+/// night-only product, so the splash shows the mark alone: keep the first
+/// band of ink (the wordmark), clear every band below it, then re-centre the
+/// mark vertically so it sits where the eye expects it.
+void _stripTagline(Image img) {
+  bool rowHasInk(int y) {
+    for (var x = 0; x < img.width; x++) {
+      if (img.getPixel(x, y).a > 0) return true;
+    }
+    return false;
+  }
+
+  final ink = [for (var y = 0; y < img.height; y++) rowHasInk(y)];
+  final top = ink.indexOf(true);
+  if (top < 0) return;
+  var bottom = top;
+  while (bottom + 1 < img.height && ink[bottom + 1]) {
+    bottom++;
+  }
+
+  final mark = Image(width: img.width, height: img.height, numChannels: 4);
+  final shift = ((img.height - 1 - bottom - top) / 2).round();
+  for (var y = top; y <= bottom; y++) {
+    for (var x = 0; x < img.width; x++) {
+      mark.setPixel(x, y + shift, img.getPixel(x, y));
+    }
+  }
+  img
+    ..clear(ColorRgba8(0, 0, 0, 0))
+    ..compositeFrom(mark);
+}
+
+extension on Image {
+  void compositeFrom(Image other) {
+    for (var y = 0; y < height; y++) {
+      for (var x = 0; x < width; x++) {
+        setPixel(x, y, other.getPixel(x, y));
+      }
+    }
+  }
+}
+
+Image _glowFrame(int w, int h, Image logo, {double logoWidthFactor = 0.62}) {
   const gr = 5, gg = 7, gb = 10; // #05070A
   final img = Image(width: w, height: h, numChannels: 4);
   fill(img, color: ColorRgba8(gr, gg, gb, 255));
@@ -92,16 +123,7 @@ Image _glowFrame(
   return img;
 }
 
-void _blob(
-  Image img,
-  double cx,
-  double cy,
-  double radius,
-  int r,
-  int g,
-  int b,
-  double strength,
-) {
+void _blob(Image img, double cx, double cy, double radius, int r, int g, int b, double strength) {
   final x0 = math.max(0, (cx - radius).floor());
   final x1 = math.min(img.width - 1, (cx + radius).ceil());
   final y0 = math.max(0, (cy - radius).floor());

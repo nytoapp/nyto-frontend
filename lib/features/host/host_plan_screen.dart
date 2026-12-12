@@ -85,6 +85,11 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     _Step.review => true,
   };
 
+  void _goTo(_Step step) {
+    if (!mounted) return;
+    setState(() => _step = step);
+  }
+
   void _go(int delta) {
     FocusScope.of(context).unfocus();
     final next = _step.index + delta;
@@ -97,11 +102,22 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
   }
 
   Future<void> _publish(HostProfile p) async {
+    // Re-check what can go stale while the host sits on the review step.
+    final category = _category?.apiId;
+    if (category == null) {
+      showDsToast(context, 'Pick a category for your plan.', icon: LucideIcons.circleAlert);
+      return _goTo(_Step.what);
+    }
+    final earliest = DateTime.now().add(Duration(minutes: p.minLeadMinutes));
+    if (_startsAt == null || _startsAt!.isBefore(earliest)) {
+      showDsToast(context, 'That time is too soon now. Pick a time at least ${p.minLeadMinutes ~/ 60} hours away.', icon: LucideIcons.clock);
+      return _goTo(_Step.where);
+    }
     setState(() => _publishing = true);
     try {
       final id = await _repo.publish(
         HostPlanDraft(
-          category: _category!.apiId!,
+          category: category,
           mode: _mode!,
           title: _title.text,
           description: _about.text,

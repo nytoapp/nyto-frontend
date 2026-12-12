@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
@@ -10,24 +11,30 @@ import 'package:nyto_app/features/onboarding/widgets/auth/auth_social_button.dar
 
 /// The auth hub: phone (or email) field with its own Continue, then the
 /// social providers. Code entry is a separate stage.
+///
+/// New members sign up by phone only ([phoneOnly]); returning members keep
+/// every way they may have joined (email, Google, Apple, Facebook).
 class AuthChoicePanel extends StatefulWidget {
   const AuthChoicePanel({
     super.key,
     required this.auth,
     required this.isIos,
     required this.onPickCountry,
-    this.eyebrow = 'Create your account',
-    this.title = 'Let’s make it yours',
-    this.subtitle = 'Sign up with your number, email or an account you '
-        'already use.',
+    this.eyebrow,
+    this.title = 'Let’s get you in.',
+    this.subtitle = 'Your number stays private — used only for verified booking alerts.',
+    this.phoneOnly = false,
   });
 
   final AuthController auth;
   final bool isIos;
   final VoidCallback onPickCountry;
-  final String eyebrow;
+  final String? eyebrow;
   final String title;
   final String subtitle;
+
+  /// Hide the email switch and social providers (sign-up).
+  final bool phoneOnly;
 
   @override
   State<AuthChoicePanel> createState() => _AuthChoicePanelState();
@@ -86,9 +93,7 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
   }
 
   void _switchChannel() {
-    final next = _auth.channel == AuthChannel.phone
-        ? AuthChannel.email
-        : AuthChannel.phone;
+    final next = _auth.channel == AuthChannel.phone ? AuthChannel.email : AuthChannel.phone;
     _auth.useChannel(next);
     Future.microtask(() {
       if (!mounted) return;
@@ -105,27 +110,18 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
     final state = _auth.state;
     final canInteract = state.canInteract;
     final sending = state.busy == AuthBusy.sendingCode;
-    final exchanging = state.busy == AuthBusy.exchangingCredential
-        ? state.exchangingProvider
-        : null;
+    final exchanging = state.busy == AuthBusy.exchangingCredential ? state.exchangingProvider : null;
     final viaEmail = _auth.channel == AuthChannel.email;
 
     // Show the validation hint only once something has been typed.
     final String? validation = viaEmail
-        ? (_auth.email.isNotEmpty &&
-                !_auth.isEmailValid &&
-                !_emailFocus.hasFocus
-            ? 'Enter a valid email address.'
-            : null)
+        ? (_auth.email.isNotEmpty && !_auth.isEmailValid && !_emailFocus.hasFocus ? 'Enter a valid email address.' : null)
         : _auth.phoneInput.error;
     final error = state.error ?? validation;
 
     // Google Sign-In has no iOS client ID in this build, so iOS offers Apple
     // in its place (as before).
-    final providers = <AuthProviderKind>[
-      widget.isIos ? AuthProviderKind.apple : AuthProviderKind.google,
-      AuthProviderKind.facebook,
-    ];
+    final providers = <AuthProviderKind>[widget.isIos ? AuthProviderKind.apple : AuthProviderKind.google, AuthProviderKind.facebook];
 
     return SingleChildScrollView(
       padding: const EdgeInsets.only(bottom: NytoSpace.lg),
@@ -134,11 +130,7 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AuthEditorialHeader(
-            eyebrow: widget.eyebrow,
-            title: widget.title,
-            subtitle: widget.subtitle,
-          ),
+          AuthEditorialHeader(eyebrow: widget.eyebrow, title: widget.title, subtitle: widget.subtitle),
           const SizedBox(height: NytoSpace.xl),
           NytoReveal(
             index: 2,
@@ -158,11 +150,7 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
                       key: const ValueKey('phone'),
                       child: Row(
                         children: [
-                          _CountryButton(
-                            country: _auth.country,
-                            enabled: canInteract,
-                            onTap: widget.onPickCountry,
-                          ),
+                          _CountryButton(country: _auth.country, enabled: canInteract, onTap: widget.onPickCountry),
                           const SizedBox(width: NytoSpace.xs),
                           Expanded(
                             child: _PhoneField(
@@ -185,10 +173,8 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
           ] else ...[
             const SizedBox(height: NytoSpace.xs),
             Text(
-              viaEmail
-                  ? 'We’ll email you a 6-digit code.'
-                  : '${_auth.phoneHint} · We’ll text you a 6-digit code.',
-              style: NytoText.caption,
+              viaEmail ? 'We’ll email you a 6-digit code.' : '${_auth.phoneHint} · We’ll text you a 6-digit code.',
+              style: DsText.caption,
             ),
           ],
           const SizedBox(height: NytoSpace.lg),
@@ -199,34 +185,33 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
               loading: sending,
               enabled: _auth.canSubmitContact,
               onPressed: _submit,
-              semanticsLabel:
-                  viaEmail ? 'Continue with email' : 'Continue with phone',
+              semanticsLabel: viaEmail ? 'Continue with email' : 'Continue with phone',
             ),
           ),
-          const SizedBox(height: NytoSpace.xs),
-          Center(
-            child: NytoButton.text(
-              label: viaEmail ? 'Use phone instead' : 'Use email instead',
-              icon: viaEmail
-                  ? Icons.smartphone_rounded
-                  : Icons.mail_outline_rounded,
-              onPressed: canInteract ? _switchChannel : null,
-            ),
-          ),
-          const SizedBox(height: NytoSpace.md),
-          const AuthDivider(),
-          const SizedBox(height: NytoSpace.lg),
-          for (var i = 0; i < providers.length; i++) ...[
-            if (i > 0) const SizedBox(height: 10),
-            NytoReveal(
-              index: 4 + i,
-              child: AuthSocialButton(
-                variant: socialVariant(providers[i]),
-                loading: exchanging == providers[i],
-                enabled: canInteract,
-                onPressed: canInteract ? () => _runProvider(providers[i]) : null,
+          if (!widget.phoneOnly) ...[
+            const SizedBox(height: NytoSpace.xs),
+            Center(
+              child: DsTextButton(
+                label: viaEmail ? 'Use phone instead' : 'Use email instead',
+                icon: viaEmail ? Icons.smartphone_rounded : Icons.mail_outline_rounded,
+                onPressed: canInteract ? _switchChannel : null,
               ),
             ),
+            const SizedBox(height: NytoSpace.md),
+            const AuthDivider(),
+            const SizedBox(height: NytoSpace.lg),
+            for (var i = 0; i < providers.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              NytoReveal(
+                index: 4 + i,
+                child: AuthSocialButton(
+                  variant: socialVariant(providers[i]),
+                  loading: exchanging == providers[i],
+                  enabled: canInteract,
+                  onPressed: canInteract ? () => _runProvider(providers[i]) : null,
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: NytoSpace.xl),
           const AuthLegalFooter(),
@@ -251,11 +236,7 @@ class _AuthChoicePanelState extends State<AuthChoicePanel> {
 }
 
 class _CountryButton extends StatelessWidget {
-  const _CountryButton({
-    required this.country,
-    required this.onTap,
-    required this.enabled,
-  });
+  const _CountryButton({required this.country, required this.onTap, required this.enabled});
 
   final CountryDial country;
   final VoidCallback onTap;
@@ -274,25 +255,18 @@ class _CountryButton extends StatelessWidget {
           height: 58,
           padding: const EdgeInsets.symmetric(horizontal: NytoSpace.sm),
           decoration: BoxDecoration(
-            color: NytoColors.surfaceElevated,
+            color: DsColors.card,
             borderRadius: BorderRadius.circular(NytoRadius.input),
-            border: Border.all(color: NytoColors.border),
+            border: Border.all(color: DsColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(country.flag, style: const TextStyle(fontSize: 20)),
               const SizedBox(width: 6),
-              Text(
-                country.dial,
-                style: NytoText.bodyStrong.copyWith(fontSize: 16),
-              ),
+              Text(country.dial, style: DsText.bodyStrong.copyWith(fontSize: 16)),
               const SizedBox(width: 2),
-              const Icon(
-                Icons.expand_more_rounded,
-                size: 20,
-                color: NytoColors.muted,
-              ),
+              const Icon(Icons.expand_more_rounded, size: 20, color: DsColors.faint),
             ],
           ),
         ),
@@ -327,25 +301,12 @@ class _PhoneField extends StatelessWidget {
       keyboardType: TextInputType.phone,
       textInputAction: TextInputAction.done,
       autofillHints: const [AutofillHints.telephoneNumberNational],
-      inputFormatters: [
-        FilteringTextInputFormatter.digitsOnly,
-        LengthLimitingTextInputFormatter(maxLen),
-      ],
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(maxLen)],
       onChanged: onChanged,
       onSubmitted: (_) => onSubmit(),
-      style: NytoText.headline.copyWith(
-        fontSize: 18,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.4,
-      ),
-      cursorColor: NytoColors.cta,
-      decoration: InputDecoration(
-        hintText: 'Mobile number',
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 18,
-        ),
-      ),
+      style: DsText.headline.copyWith(fontSize: 18, fontWeight: FontWeight.w500, letterSpacing: 0.4),
+      cursorColor: DsColors.ink,
+      decoration: InputDecoration(hintText: 'Mobile number', contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18)),
     );
   }
 }
@@ -380,11 +341,8 @@ class _EmailField extends StatelessWidget {
       autofillHints: const [AutofillHints.email],
       onChanged: onChanged,
       onSubmitted: (_) => onSubmit(),
-      style: NytoText.headline.copyWith(
-        fontSize: 17,
-        fontWeight: FontWeight.w500,
-      ),
-      cursorColor: NytoColors.cta,
+      style: DsText.headline.copyWith(fontSize: 17, fontWeight: FontWeight.w500),
+      cursorColor: DsColors.ink,
       decoration: const InputDecoration(
         hintText: 'you@example.com',
         prefixIcon: Icon(Icons.mail_outline_rounded, size: 20),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/theme/ds_tokens.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 import 'package:nyto_app/core/widgets/nyto_status_bar_veil.dart';
 import 'package:nyto_app/features/splash/splash_screen.dart';
@@ -13,7 +14,7 @@ class NytoApp extends StatelessWidget {
     return MaterialApp(
       title: 'NYTO',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark,
+      theme: DsTheme.of(AppTheme.dark),
       navigatorObservers: [NytoStatusBarVeil.observer],
       builder: (context, child) =>
           NytoStatusBarVeil(child: child ?? const SizedBox.shrink()),

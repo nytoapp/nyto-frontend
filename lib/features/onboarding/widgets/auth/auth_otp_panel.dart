@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_controller.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_flow_state.dart';
@@ -51,9 +52,7 @@ class _AuthOtpPanelState extends State<AuthOtpPanel> {
     final auth = widget.auth;
     final state = auth.state;
     final viaEmail = auth.channel == AuthChannel.email;
-    final destination = _spaceCountryCode(
-      state.maskedDestination ?? auth.destinationLabel,
-    );
+    final destination = _spaceCountryCode(state.maskedDestination ?? auth.destinationLabel);
     final verifying = state.busy == AuthBusy.verifyingCode;
     final hasError = state.error != null;
     final attemptsLeft = auth.attemptsLeft;
@@ -95,15 +94,9 @@ class _AuthOtpPanelState extends State<AuthOtpPanel> {
             const SizedBox(height: NytoSpace.md),
           ],
           if (verifying)
-            _StatusLine(
-              loading: true,
-              text: 'Checking your code…',
-            )
+            _StatusLine(loading: true, text: 'Checking your code…')
           else if (state.autofillActive && auth.code.isEmpty && !hasError)
-            const _StatusLine(
-              icon: Icons.sms_outlined,
-              text: 'We’ll fill the code in when the message arrives.',
-            ),
+            const _StatusLine(icon: Icons.sms_outlined, text: 'We’ll fill the code in when the message arrives.'),
           const SizedBox(height: NytoSpace.xs),
           _ResendRow(
             canResend: state.canResend,
@@ -131,18 +124,11 @@ class _StatusLine extends StatelessWidget {
       child: Row(
         children: [
           if (loading)
-            const SizedBox(
-              width: 14,
-              height: 14,
-              child: CircularProgressIndicator(
-                strokeWidth: 1.8,
-                color: NytoColors.cta,
-              ),
-            )
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8, color: DsColors.ink))
           else if (icon != null)
-            Icon(icon, size: 16, color: NytoColors.muted),
+            Icon(icon, size: 16, color: DsColors.faint),
           const SizedBox(width: NytoSpace.xs),
-          Expanded(child: Text(text, style: NytoText.footnote)),
+          Expanded(child: Text(text, style: DsText.caption)),
         ],
       ),
     );
@@ -150,12 +136,7 @@ class _StatusLine extends StatelessWidget {
 }
 
 class _ResendRow extends StatelessWidget {
-  const _ResendRow({
-    required this.canResend,
-    required this.countdown,
-    required this.isResending,
-    required this.onResend,
-  });
+  const _ResendRow({required this.canResend, required this.countdown, required this.isResending, required this.onResend});
 
   final bool canResend;
   final Duration countdown;
@@ -181,11 +162,8 @@ class _ResendRow extends StatelessWidget {
           height: 46,
           child: Row(
             children: [
-              Text('Didn’t get it? Resend in ', style: NytoText.footnote),
-              Text(
-                _clock,
-                style: NytoText.mono.copyWith(color: NytoColors.headline),
-              ),
+              Text('Didn’t get it? Resend in ', style: DsText.caption),
+              Text(_clock, style: DsText.label.c(DsColors.ink).copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
             ],
           ),
         ),
@@ -194,12 +172,9 @@ class _ResendRow extends StatelessWidget {
 
     return Row(
       children: [
-        Text('Didn’t get it?', style: NytoText.footnote),
+        Text('Didn’t get it?', style: DsText.caption),
         const SizedBox(width: NytoSpace.xxs),
-        NytoButton.text(
-          label: 'Resend code',
-          onPressed: canResend ? onResend : null,
-        ),
+        DsTextButton(label: 'Resend code', onPressed: canResend ? onResend : null),
       ],
     );
   }

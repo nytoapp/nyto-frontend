@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
-/// Linen shell shared by every onboarding, auth and verification step:
+/// Cream shell shared by every onboarding, auth and verification step:
 /// back button + progress on top, one question in the middle, one ink pill
-/// pinned at the bottom.
+/// pinned at the bottom. Styled with the app-wide design system (ds_ui).
 class OnboardingScaffold extends StatelessWidget {
   const OnboardingScaffold({
     super.key,
@@ -44,83 +46,100 @@ class OnboardingScaffold extends StatelessWidget {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: NytoColors.ground,
+        systemNavigationBarColor: DsColors.canvas,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
-      child: Scaffold(
-        backgroundColor: NytoColors.ground,
-        resizeToAvoidBottomInset: resizeForKeyboard,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(
-                height: 56,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 24, 0),
-                  child: Row(
-                    children: [
-                      if (showBack)
-                        NytoBackButton(onPressed: onBack)
-                      else
-                        const SizedBox(width: 44, height: 44),
-                      const SizedBox(width: NytoSpace.sm),
-                      Expanded(
-                        child: showProgress
-                            ? Semantics(
-                                label: 'Step $shownStep of $total',
-                                child: OnboardingProgressBar(
-                                  progress: progress,
-                                  from: previous,
-                                ),
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                      const SizedBox(width: NytoSpace.sm),
-                      SizedBox(
-                        width: 40,
-                        child: showProgress
-                            ? ExcludeSemantics(
-                                child: Text(
-                                  '$shownStep/$total',
-                                  textAlign: TextAlign.right,
-                                  style: NytoText.mono.copyWith(
-                                    fontSize: 12,
-                                    color: NytoColors.muted,
-                                  ),
-                                ),
-                              )
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, NytoSpace.md, 24, 0),
-                  child: child,
-                ),
-              ),
-              if (footer != null)
-                DecoratedBox(
-                  decoration: const BoxDecoration(color: NytoColors.ground),
+      // Text fields, pickers and sheets inside every step pick up the app-wide
+      // design system, not the legacy theme.
+      child: Theme(
+        data: DsTheme.of(Theme.of(context)),
+        child: Scaffold(
+          backgroundColor: DsColors.canvas,
+          resizeToAvoidBottomInset: resizeForKeyboard,
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: 56,
                   child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      24,
-                      NytoSpace.sm,
-                      24,
-                      keyboardUp && resizeForKeyboard
-                          ? NytoSpace.sm
-                          : NytoSpace.md + bottomSafe,
+                    padding: const EdgeInsets.fromLTRB(12, 0, 24, 0),
+                    child: Row(
+                      children: [
+                        if (showBack)
+                          DsIconButton(
+                            LucideIcons.arrowLeft,
+                            size: 44,
+                            tooltip: 'Back',
+                            onTap:
+                                onBack ??
+                                () => Navigator.of(context).maybePop(),
+                          )
+                        else
+                          const SizedBox(width: 44, height: 44),
+                        const SizedBox(width: NytoSpace.sm),
+                        Expanded(
+                          child: showProgress
+                              ? Semantics(
+                                  label: 'Step $shownStep of $total',
+                                  child: OnboardingProgressBar(
+                                    progress: progress,
+                                    from: previous,
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                        const SizedBox(width: NytoSpace.sm),
+                        SizedBox(
+                          width: 40,
+                          child: showProgress
+                              ? ExcludeSemantics(
+                                  child: Text(
+                                    '$shownStep/$total',
+                                    textAlign: TextAlign.right,
+                                    style: DsText.micro
+                                        .c(DsColors.muted)
+                                        .copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ],
                     ),
-                    child: footer!,
                   ),
-                )
-              else
-                SizedBox(height: bottomSafe),
-            ],
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, NytoSpace.md, 24, 0),
+                    // Content that scrolls under the footer fades out instead of
+                    // being cut off at a hard edge.
+                    child: footer == null ? child : _BottomFade(child: child),
+                  ),
+                ),
+                if (footer != null)
+                  DecoratedBox(
+                    decoration: const BoxDecoration(color: DsColors.canvas),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        NytoSpace.sm,
+                        24,
+                        keyboardUp && resizeForKeyboard
+                            ? NytoSpace.sm
+                            : NytoSpace.md + bottomSafe,
+                      ),
+                      child: footer!,
+                    ),
+                  )
+                else
+                  SizedBox(height: bottomSafe),
+              ],
+            ),
           ),
         ),
       ),
@@ -128,7 +147,7 @@ class OnboardingScaffold extends StatelessWidget {
   }
 }
 
-/// Hairline progress track with a forest fill. When [from] is given the fill
+/// Hairline progress track with the brand gradient fill. When [from] is given the fill
 /// eases from the previous step's position so each page feels like a step
 /// forward rather than a jump.
 class OnboardingProgressBar extends StatelessWidget {
@@ -156,21 +175,21 @@ class OnboardingProgressBar extends StatelessWidget {
 
   Widget _track(double value) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(NytoRadius.pill),
+      borderRadius: BorderRadius.circular(DsRadius.pill),
       child: SizedBox(
         height: 4,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: NytoColors.surfaceHighlight),
+            const ColoredBox(color: DsColors.cream),
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: value.clamp(0.0, 1.0),
               child: const DecoratedBox(
                 decoration: BoxDecoration(
-                  color: NytoColors.cta,
+                  gradient: DsGradients.brand,
                   borderRadius: BorderRadius.all(
-                    Radius.circular(NytoRadius.pill),
+                    Radius.circular(DsRadius.pill),
                   ),
                 ),
               ),
@@ -202,7 +221,7 @@ class OnboardingTitle extends StatelessWidget {
           NytoReveal(
             child: Text(
               eyebrow!.toUpperCase(),
-              style: NytoText.eyebrow.copyWith(color: NytoColors.cta),
+              style: DsText.eyebrow.c(DsColors.terracotta),
             ),
           ),
           const SizedBox(height: NytoSpace.sm),
@@ -210,17 +229,14 @@ class OnboardingTitle extends StatelessWidget {
         NytoReveal(
           child: Semantics(
             header: true,
-            child: Text(text, style: NytoText.title1),
+            child: Text(text, style: DsText.title1.c(DsColors.ink)),
           ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: NytoSpace.sm),
           NytoReveal(
             index: 1,
-            child: Text(
-              subtitle!,
-              style: NytoText.body.copyWith(color: NytoColors.subtext),
-            ),
+            child: Text(subtitle!, style: DsText.body.c(DsColors.muted)),
           ),
         ],
       ],
@@ -250,11 +266,12 @@ class NytoPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = enabled && onPressed != null;
-    return NytoButton(
-      label: label,
+    return DsButton(
+      label,
       icon: icon,
       loading: loading,
-      onPressed: active ? onPressed : null,
+      expand: true,
+      onTap: active ? onPressed : null,
     );
   }
 }
@@ -282,13 +299,7 @@ class NytoGhostButton extends StatelessWidget {
         child: SizedBox(
           height: 48,
           child: Center(
-            child: Text(
-              label,
-              style: NytoText.button.copyWith(
-                fontSize: 15,
-                color: NytoColors.subtext,
-              ),
-            ),
+            child: Text(label, style: DsText.button.c(DsColors.muted)),
           ),
         ),
       ),
@@ -330,4 +341,30 @@ Route<T> onboardingRoute<T>(Widget page) {
       );
     },
   );
+}
+
+/// Softens the bottom edge of a scrollable step body where it meets the footer.
+class _BottomFade extends StatelessWidget {
+  const _BottomFade({required this.child});
+
+  final Widget child;
+
+  static const double _fade = 28;
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) {
+        final stop = bounds.height <= _fade ? 0.0 : 1 - _fade / bounds.height;
+        return LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: const [Colors.black, Colors.black, Colors.transparent],
+          stops: [0, stop, 1],
+        ).createShader(bounds);
+      },
+      child: child,
+    );
+  }
 }

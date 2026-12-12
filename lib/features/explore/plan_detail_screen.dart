@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
@@ -94,9 +96,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 
   void _share() {
     final p = _plan;
-    SharePlus.instance.share(
-      ShareParams(text: '${p.title} · ${ExploreFormat.when(p.startsAt)} · ${p.venueName}, ${p.place}\nJoin me on NYTO.'),
-    );
+    SharePlus.instance.share(ShareParams(text: '${p.title} · ${ExploreFormat.when(p.startsAt)} · ${p.whereLine(', ')}\nJoin me on NYTO.'));
   }
 
   @override
@@ -257,7 +257,13 @@ class _HeroHeader extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(ExploreFormat.when(plan.startsAt), style: DsText.labelSm.c(DsColors.dateGold)),
                   const SizedBox(height: 4),
-                  Text(plan.title, style: DsText.title1.c(Colors.white)),
+                  Text(
+                    plan.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    // Long titles step down a size rather than lose words.
+                    style: (plan.title.length > 28 ? DsText.title2 : DsText.title1).c(Colors.white),
+                  ),
                   const SizedBox(height: 6),
                   Row(
                     children: [
@@ -265,7 +271,7 @@ class _HeroHeader extends StatelessWidget {
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          '${plan.venueName} · ${plan.place}',
+                          plan.whereLine(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: DsText.caption.c(Colors.white.withValues(alpha: 0.88)),
@@ -319,11 +325,21 @@ class GlassCircle extends StatelessWidget {
         child: NytoPressable(
           onTap: onTap,
           scale: 0.9,
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.35), shape: BoxShape.circle),
-            child: Icon(icon, size: 19, color: Colors.white),
+          // Frosted, with a hairline edge, so it reads on any photo: dark or light.
+          child: ClipOval(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.34),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                ),
+                child: Icon(icon, size: 20, color: Colors.white),
+              ),
+            ),
           ),
         ),
       ),
@@ -674,11 +690,13 @@ class _ReserveBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(children: [
-              const Icon(LucideIcons.crown, size: 18, color: DsColors.violet),
-              const SizedBox(width: 6),
-              Text('You’re hosting', style: DsText.price.c(DsColors.violet)),
-            ]),
+            Row(
+              children: [
+                const Icon(LucideIcons.crown, size: 18, color: DsColors.violet),
+                const SizedBox(width: 6),
+                Text('You’re hosting', style: DsText.price.c(DsColors.violet)),
+              ],
+            ),
             const SizedBox(height: 2),
             Text(plan.taken == 1 ? '1 person joined' : '${plan.taken} people joined', style: DsText.micro.c(DsColors.muted)),
           ],
@@ -713,11 +731,11 @@ class _ReserveBar extends StatelessWidget {
           onTap: mine.code == null
               ? null
               : () => showPassQr(
-                    context,
-                    pass: EntryPass(code: mine.code!, seats: mine.seats, checkedIn: false),
-                    title: plan.title,
-                    when: plan.startsAt,
-                  ),
+                  context,
+                  pass: EntryPass(code: mine.code!, seats: mine.seats, checkedIn: false),
+                  title: plan.title,
+                  when: plan.startsAt,
+                ),
         ),
       );
     }

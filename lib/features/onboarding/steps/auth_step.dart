@@ -52,13 +52,9 @@ class _AuthStepState extends State<AuthStep> {
     setState(() {});
 
     final user = _auth.user;
-    if (user != null &&
-        _auth.state.stage == AuthStage.otpVerify &&
-        !_didAdvance) {
+    if (user != null && _auth.state.stage == AuthStage.otpVerify && !_didAdvance) {
       _didAdvance = true;
-      _commit(
-        method: _auth.channel == AuthChannel.email ? 'email' : 'phone',
-      );
+      _commit(method: _auth.channel == AuthChannel.email ? 'email' : 'phone');
       widget.onContinue();
     }
   }
@@ -71,8 +67,7 @@ class _AuthStepState extends State<AuthStep> {
     widget.data.countryDial = _auth.country.dial;
     widget.data.countryCode = _auth.country.code;
 
-    final phone = user.phone ??
-        (method == 'phone' ? _auth.phoneInput.nationalNumber : null);
+    final phone = user.phone ?? (method == 'phone' ? _auth.phoneInput.nationalNumber : null);
     if (phone != null && phone.isNotEmpty) widget.data.phone = phone;
 
     final email = user.email ?? (method == 'email' ? _auth.email : null);
@@ -125,11 +120,7 @@ class _AuthStepState extends State<AuthStep> {
         );
 
       case AuthStage.confirm:
-        return AuthFooterButton(
-          label: 'Continue',
-          enabled: state.canInteract,
-          onPressed: state.canInteract ? _continueFromConfirm : null,
-        );
+        return AuthFooterButton(label: 'Continue', enabled: state.canInteract, onPressed: state.canInteract ? _continueFromConfirm : null);
     }
   }
 
@@ -143,15 +134,12 @@ class _AuthStepState extends State<AuthStep> {
         if (!didPop) _auth.goBack();
       },
       child: OnboardingScaffold(
-        step: 3,
+        step: state.stage == AuthStage.otpVerify ? 5 : 4,
         totalSteps: OnboardingData.totalSteps,
         resizeForKeyboard: true,
         onBack: _onBack,
         footer: _buildFooter(),
-        child: AuthStageSwitcher(
-          stage: state.stage,
-          child: _buildBody(),
-        ),
+        child: AuthStageSwitcher(stage: state.stage, child: _buildBody()),
       ),
     );
   }
@@ -162,11 +150,7 @@ class _AuthStepState extends State<AuthStep> {
     switch (state.stage) {
       case AuthStage.choice:
       case AuthStage.phoneInput:
-        return AuthChoicePanel(
-          auth: _auth,
-          isIos: _isIos,
-          onPickCountry: _pickCountry,
-        );
+        return AuthChoicePanel(auth: _auth, isIos: _isIos, onPickCountry: _pickCountry, phoneOnly: true);
 
       case AuthStage.otpVerify:
         return AuthOtpPanel(auth: _auth);
@@ -179,8 +163,8 @@ class _AuthStepState extends State<AuthStep> {
           onSwitch: state.confirmProvider == 'Apple'
               ? _auth.signInWithApple
               : state.confirmProvider == 'Facebook'
-                  ? _auth.signInWithFacebook
-                  : () => _auth.signInWithGoogle(switchAccount: true),
+              ? _auth.signInWithFacebook
+              : () => _auth.signInWithGoogle(switchAccount: true),
         );
     }
   }
@@ -188,11 +172,7 @@ class _AuthStepState extends State<AuthStep> {
 
 /// Calm crossfade between auth stages (hub → code → confirm).
 class AuthStageSwitcher extends StatelessWidget {
-  const AuthStageSwitcher({
-    super.key,
-    required this.stage,
-    required this.child,
-  });
+  const AuthStageSwitcher({super.key, required this.stage, required this.child});
 
   final AuthStage stage;
   final Widget child;
@@ -208,28 +188,19 @@ class AuthStageSwitcher extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           alignment: Alignment.topCenter,
-          children: [
-            ...previousChildren,
-            if (currentChild != null) currentChild,
-          ],
+          children: [...previousChildren, if (currentChild != null) currentChild],
         );
       },
       transitionBuilder: (child, animation) {
         return FadeTransition(
           opacity: animation,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 0.02),
-              end: Offset.zero,
-            ).animate(animation),
+            position: Tween<Offset>(begin: const Offset(0, 0.02), end: Offset.zero).animate(animation),
             child: child,
           ),
         );
       },
-      child: KeyedSubtree(
-        key: ValueKey(stage == AuthStage.phoneInput ? AuthStage.choice : stage),
-        child: child,
-      ),
+      child: KeyedSubtree(key: ValueKey(stage == AuthStage.phoneInput ? AuthStage.choice : stage), child: child),
     );
   }
 }

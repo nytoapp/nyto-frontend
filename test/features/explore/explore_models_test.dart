@@ -114,4 +114,25 @@ void main() {
     expect(TravelEstimate.cabMinutes(km), inInclusiveRange(25, 35));
     expect(TravelEstimate.walkMinutes(km), greaterThan(100));
   });
+
+  group('PlanCard.whereLine', () {
+    PlanCard card({String venue = '', String? area}) => PlanCard.fromJson({
+          'id': 'p',
+          'source': 'meetup',
+          'title': 'T',
+          'startsAt': '2026-12-20T14:00:00Z',
+          'venueName': venue,
+          if (area != null) 'area': area,
+          'city': 'Hyderabad',
+        });
+
+    test('joins venue and place', () {
+      expect(card(venue: 'Olive', area: 'Jubilee Hills').whereLine(), 'Olive · Jubilee Hills, Hyderabad');
+    });
+
+    test('never starts with a separator when the venue is missing', () {
+      expect(card().whereLine(), 'Hyderabad');
+      expect(card().whereLine(', '), 'Hyderabad');
+    });
+  });
 }

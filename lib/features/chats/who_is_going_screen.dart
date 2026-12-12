@@ -156,8 +156,8 @@ class _WhoIsGoingScreenState extends State<WhoIsGoingScreen> {
                     if (d.isPrivate)
                       const _SpotsRow(
                         icon: LucideIcons.lock,
-                        title: 'Private table',
-                        body: 'Your group closed the remaining seats. No one else will join.',
+                        title: 'Private group',
+                        body: 'Your group closed the remaining spots. No one else will join.',
                       )
                     else if (d.openSpots > 0)
                       _SpotsRow(

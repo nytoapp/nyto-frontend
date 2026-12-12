@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_header.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/facebook_logo_mark.dart';
@@ -7,13 +8,7 @@ import 'package:nyto_app/features/onboarding/widgets/google_g_logo.dart';
 /// Shown after a social provider signed the user in, so they can confirm which
 /// account NYTO will use before continuing.
 class AuthConfirmPanel extends StatelessWidget {
-  const AuthConfirmPanel({
-    super.key,
-    required this.provider,
-    required this.label,
-    required this.onBack,
-    required this.onSwitch,
-  });
+  const AuthConfirmPanel({super.key, required this.provider, required this.label, required this.onBack, required this.onSwitch});
 
   final String provider;
   final String label;
@@ -21,10 +16,10 @@ class AuthConfirmPanel extends StatelessWidget {
   final VoidCallback onSwitch;
 
   Widget _providerMark() => switch (provider) {
-        'Apple' => const AppleLogoMark(size: 14, color: Colors.white),
-        'Facebook' => const FacebookLogoMark(size: 16),
-        _ => const GoogleGLogo(size: 14),
-      };
+    'Apple' => const AppleLogoMark(size: 14, color: Colors.white),
+    'Facebook' => const FacebookLogoMark(size: 16),
+    _ => const GoogleGLogo(size: 14),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -35,18 +30,14 @@ class AuthConfirmPanel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AuthEditorialHeader(
-            eyebrow: 'Signed in',
-            title: 'Is this you?',
-            subtitle: 'We’ll use this account for your NYTO seat.',
-          ),
+          const AuthEditorialHeader(eyebrow: 'Signed in', title: 'Is this you?', subtitle: 'We’ll use this account for your NYTO seat.'),
           const SizedBox(height: NytoSpace.xl),
           NytoReveal(
             index: 2,
             child: Semantics(
               label: '$provider account, $label',
               excludeSemantics: true,
-              child: NytoCard(
+              child: DsCard(
                 padding: const EdgeInsets.all(NytoSpace.md),
                 child: Row(
                   children: [
@@ -57,16 +48,8 @@ class AuthConfirmPanel extends StatelessWidget {
                           width: 52,
                           height: 52,
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: NytoColors.ctaTint,
-                          ),
-                          child: Text(
-                            initial,
-                            style: NytoText.title2.copyWith(
-                              color: NytoColors.ctaDeep,
-                            ),
-                          ),
+                          decoration: const BoxDecoration(shape: BoxShape.circle, color: DsColors.cream),
+                          child: Text(initial, style: DsText.title2.copyWith(color: DsColors.ink)),
                         ),
                         Positioned(
                           right: -2,
@@ -77,13 +60,8 @@ class AuthConfirmPanel extends StatelessWidget {
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
-                              color: provider == 'Apple'
-                                  ? Colors.black
-                                  : NytoColors.surfaceElevated,
-                              border: Border.all(
-                                color: NytoColors.surfaceElevated,
-                                width: 2,
-                              ),
+                              color: provider == 'Apple' ? Colors.black : DsColors.card,
+                              border: Border.all(color: DsColors.card, width: 2),
                             ),
                             child: _providerMark(),
                           ),
@@ -99,18 +77,14 @@ class AuthConfirmPanel extends StatelessWidget {
                             label.isEmpty ? '$provider account' : label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: NytoText.bodyStrong,
+                            style: DsText.bodyStrong,
                           ),
                           const SizedBox(height: 2),
-                          Text('via $provider', style: NytoText.footnote),
+                          Text('via $provider', style: DsText.caption),
                         ],
                       ),
                     ),
-                    const Icon(
-                      Icons.check_circle_rounded,
-                      color: NytoColors.cta,
-                      size: 22,
-                    ),
+                    const Icon(Icons.check_circle_rounded, color: DsColors.ink, size: 22),
                   ],
                 ),
               ),
@@ -119,21 +93,11 @@ class AuthConfirmPanel extends StatelessWidget {
           const SizedBox(height: NytoSpace.md),
           Row(
             children: [
-              NytoButton.text(
-                label: provider == 'Google'
-                    ? 'Use another Google account'
-                    : 'Use another account',
-                onPressed: onSwitch,
-              ),
+              DsTextButton(label: provider == 'Google' ? 'Use another Google account' : 'Use another account', onPressed: onSwitch),
             ],
           ),
           Row(
-            children: [
-              NytoButton.text(
-                label: 'Other ways to sign in',
-                onPressed: onBack,
-              ),
-            ],
+            children: [DsTextButton(label: 'Other ways to sign in', onPressed: onBack)],
           ),
         ],
       ),

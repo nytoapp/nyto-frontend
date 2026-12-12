@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
@@ -94,16 +95,11 @@ class _OtpPinFieldState extends State<OtpPinField> {
               child: Row(
                 children: List.generate(OtpPinField.length, (i) {
                   final char = filled > i ? text[i] : '';
-                  final active = focused &&
-                      widget.enabled &&
-                      (filled == i ||
-                          (filled >= OtpPinField.length &&
-                              i == OtpPinField.length - 1));
+                  final active =
+                      focused && widget.enabled && (filled == i || (filled >= OtpPinField.length && i == OtpPinField.length - 1));
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        right: i < OtpPinField.length - 1 ? NytoSpace.xs : 0,
-                      ),
+                      padding: EdgeInsets.only(right: i < OtpPinField.length - 1 ? NytoSpace.xs : 0),
                       child: _Box(
                         char: char,
                         active: active,
@@ -150,12 +146,7 @@ class _OtpPinFieldState extends State<OtpPinField> {
 }
 
 class _Box extends StatelessWidget {
-  const _Box({
-    required this.char,
-    required this.active,
-    required this.error,
-    required this.gapAfter,
-  });
+  const _Box({required this.char, required this.active, required this.error, required this.gapAfter});
 
   final String char;
   final bool active;
@@ -168,16 +159,16 @@ class _Box extends StatelessWidget {
     final Color border;
     final double width;
     if (error) {
-      border = NytoColors.danger;
+      border = DsColors.danger;
       width = 1.5;
     } else if (active) {
-      border = NytoColors.cta;
+      border = DsColors.ink;
       width = 1.5;
     } else if (hasChar) {
-      border = NytoColors.borderStrong;
+      border = DsColors.borderStrong;
       width = 1;
     } else {
-      border = NytoColors.border;
+      border = DsColors.border;
       width = 1;
     }
 
@@ -190,24 +181,18 @@ class _Box extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(NytoRadius.sm + 2),
-          color: NytoColors.surfaceElevated,
+          color: DsColors.card,
           border: Border.all(color: border, width: width),
         ),
         child: hasChar
-            ? Text(
-                char,
-                style: NytoText.code.copyWith(letterSpacing: 0, fontSize: 24),
-              )
+            ? Text(char, style: DsText.figure.c(DsColors.ink))
             : active
-                ? Container(
-                    width: 2,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: NytoColors.cta,
-                      borderRadius: BorderRadius.circular(1),
-                    ),
-                  )
-                : null,
+            ? Container(
+                width: 2,
+                height: 24,
+                decoration: BoxDecoration(color: DsColors.ink, borderRadius: BorderRadius.circular(1)),
+              )
+            : null,
       ),
     );
   }

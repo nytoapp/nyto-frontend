@@ -123,11 +123,11 @@ class HelpTopics {
   ];
 
   static String summaryFor(String title) => switch (title) {
-        gettingStarted => 'How a NYTO table comes together.',
-        reservations => 'Seats, holds, cancelling and refunds.',
+        gettingStarted => 'How NYTO plans work, from booking to the door.',
+        reservations => 'Spots, holds, cancelling and refunds.',
         account => 'Signing in, your profile and your data.',
-        safety => 'Who you sit with and what to do if something’s off.',
-        partnerships => 'For restaurants and hosts.',
+        safety => 'Who you meet and what to do if something’s off.',
+        partnerships => 'Hosting your own plan, or partnering as a venue.',
         _ => 'Answers from the NYTO team.',
       };
 
@@ -138,21 +138,22 @@ class HelpTopics {
           (
             heading: 'How NYTO works',
             body:
-                'Book a seat at a shared table in a good Hyderabad restaurant. '
-                'Up to six guests, matched to get along. About 24 hours before '
-                'the night your table is revealed and a group chat opens.',
+                'Explore shows plans across Hyderabad: dinners, sports, films, '
+                'games and more, run by venues, clubs and verified members. '
+                'Book a spot for yourself or your crew, meet the group in chat, '
+                'and show your pass at the door.',
           ),
           (
             heading: 'Your first booking',
             body:
-                'Pick a table from Home, choose your seats and pay to confirm. '
-                'Your booking and entry code live in My bookings.',
+                'Pick a plan on Explore, choose your spots and pay to confirm. '
+                'Your booking and entry code live in Passes.',
           ),
           (
-            heading: 'On the night',
+            heading: 'On the day',
             body:
                 'Show your entry code at the door and the venue team will '
-                'check you in. Each night you attend adds to your streak.',
+                'check you in. Each plan you attend adds to your streak.',
           ),
         ];
       case reservations:
@@ -162,26 +163,27 @@ class HelpTopics {
           (
             heading: 'When booking opens',
             body:
-                'Weekend nights open on Thursday at 9 AM. Weekday nights open '
-                'three days before, also at 9 AM. Until then a table shows a '
-                'countdown.',
+                'Most plans take bookings straight away. Some open at a set '
+                'time, and show a countdown on Explore until they do.',
           ),
           (
-            heading: 'Your seat is held while you pay',
+            heading: 'Your spots are held while you pay',
             body:
-                'Starting checkout holds your seat for 20 minutes. If payment '
-                'doesn’t finish in that time, the seat goes back on the table.',
+                'Starting checkout holds your spots for 20 minutes. If payment '
+                'doesn’t finish in that time, the spots are released. If a '
+                'payment ever arrives after that, it’s refunded in full.',
           ),
           (
             heading: 'Cancelling and refunds',
             body:
-                'Cancel from the booking in My bookings. Paid seats are '
-                'refunded to your original payment method through Razorpay.',
+                'Cancel from Passes › Manage. More than 24 hours before: full refund. '
+                '3–24 hours before: 50% refund. In the last 3 hours a pass can’t be '
+                'cancelled. Refunds go back to your original payment method.',
           ),
           (
             heading: 'Prices and GST',
             body:
-                'The seat price is shown up front. GST at 5% is added at '
+                'The price per spot is shown up front. GST at 5% is added at '
                 'checkout, and you see the full total before you pay.',
           ),
         ];
@@ -191,20 +193,24 @@ class HelpTopics {
           (
             heading: 'Signing in',
             body:
-                'NYTO has no password. You sign in with Google, Apple, '
-                'Facebook, or a one-time code sent to your phone or email.',
+                'NYTO has no password. You join with a one-time code sent to '
+                'your phone. If you already have an account you can also sign '
+                'in with email, Google or Facebook.',
           ),
           (
             heading: 'Your profile',
             body:
-                'Your first name and table one-liner can be edited from '
-                'Profile. Your one-liner is shown to tablemates after the night.',
+                'Your first name and one-liner can be edited from Profile. '
+                'People on your plans see your first name, a verified tick, '
+                'your social energy and your one-liner, never your surname.',
           ),
           (
             heading: 'Deleting your account',
             body:
                 'Go to Profile, then Login & security, then Delete account. '
-                'This removes your account for good.',
+                'Cancel any upcoming passes first. Your personal details and '
+                'private chats are deleted; past bookings are kept without '
+                'your name for our payment records.',
           ),
         ];
       case safety:
@@ -213,14 +219,14 @@ class HelpTopics {
           (
             heading: 'Verified guests',
             body:
-                'Every guest verifies their identity before booking, and every '
-                'night is hosted at a real venue.',
+                'Every member verifies their identity before booking, and '
+                'every host is a verified member, club or venue.',
           ),
           (
-            heading: 'At the table',
+            heading: 'On the day',
             body:
                 'Be kind, listen as much as you talk, and leave if you ever '
-                'feel uncomfortable. The venue team is there to help.',
+                'feel uncomfortable. The host and venue team are there to help.',
           ),
           (
             heading: 'Blocking and reporting',
@@ -233,11 +239,17 @@ class HelpTopics {
       case 'Partnerships':
         return const [
           (
-            heading: 'Host with NYTO',
+            heading: 'Host your own plan',
             body:
-                'Restaurants can host NYTO tables. Message the NYTO team from '
-                'Help Center with your venue name and area, and we’ll get in '
-                'touch.',
+                'Tap Host a plan on Explore. Members can host up to 8 people; '
+                'approved organizers and clubs can host larger events.',
+          ),
+          (
+            heading: 'Partner with NYTO',
+            body:
+                'Venues, clubs and creators can partner with NYTO. Message the '
+                'team from Help Center with your name and area, and we’ll get '
+                'in touch.',
           ),
         ];
       default:

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
@@ -6,12 +7,12 @@ import 'package:nyto_app/core/widgets/nyto_ui.dart';
 class AuthEditorialHeader extends StatelessWidget {
   const AuthEditorialHeader({
     super.key,
-    required this.eyebrow,
+    this.eyebrow,
     required this.title,
     this.subtitle,
   });
 
-  final String eyebrow;
+  final String? eyebrow;
   final String title;
   final String? subtitle;
 
@@ -20,27 +21,26 @@ class AuthEditorialHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        NytoReveal(
-          child: Text(
-            eyebrow.toUpperCase(),
-            style: NytoText.eyebrow.copyWith(color: NytoColors.cta),
+        if (eyebrow case final eyebrow?) ...[
+          NytoReveal(
+            child: Text(
+              eyebrow.toUpperCase(),
+              style: DsText.eyebrow.c(DsColors.terracotta),
+            ),
           ),
-        ),
-        const SizedBox(height: NytoSpace.sm),
+          const SizedBox(height: NytoSpace.sm),
+        ],
         NytoReveal(
           child: Semantics(
             header: true,
-            child: Text(title, style: NytoText.title1),
+            child: Text(title, style: DsText.title1.c(DsColors.ink)),
           ),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: NytoSpace.sm),
           NytoReveal(
             index: 1,
-            child: Text(
-              subtitle!,
-              style: NytoText.body.copyWith(color: NytoColors.subtext),
-            ),
+            child: Text(subtitle!, style: DsText.body.c(DsColors.muted)),
           ),
         ],
       ],
@@ -48,7 +48,7 @@ class AuthEditorialHeader extends StatelessWidget {
   }
 }
 
-/// Small green text action ("Change number", "Use email instead").
+/// Small text action ("Change number", "Use email instead").
 class AuthBackLink extends StatelessWidget {
   const AuthBackLink({
     super.key,
@@ -65,12 +65,7 @@ class AuthBackLink extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.centerLeft,
-      child: NytoButton.text(
-        label: label,
-        icon: icon,
-        size: NytoButtonSize.medium,
-        onPressed: onTap,
-      ),
+      child: DsTextButton(label: label, icon: icon, onPressed: onTap),
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/profile/profile_name.dart';
@@ -89,7 +90,7 @@ class _FirstNameStepState extends State<FirstNameStep> {
     final preview = _name.text.trim();
 
     return OnboardingScaffold(
-      step: 5,
+      step: 7,
       totalSteps: OnboardingData.totalSteps,
       showBack: widget.allowBack,
       resizeForKeyboard: true,
@@ -105,7 +106,7 @@ class _FirstNameStepState extends State<FirstNameStep> {
         children: [
           const OnboardingTitle(
             'What’s your first name?',
-            subtitle: 'It’s how you’ll appear to the people at your table.',
+            subtitle: 'It’s how you’ll appear to everyone on your plans.',
           ),
           const SizedBox(height: NytoSpace.xl),
           NytoReveal(
@@ -126,8 +127,8 @@ class _FirstNameStepState extends State<FirstNameStep> {
               ],
               onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _go(),
-              style: NytoText.title3.copyWith(fontSize: 22),
-              cursorColor: NytoColors.cta,
+              style: DsText.title3.copyWith(fontSize: 22),
+              cursorColor: DsColors.ink,
               decoration: const InputDecoration(
                 hintText: 'First name',
                 contentPadding: EdgeInsets.symmetric(
@@ -149,7 +150,7 @@ class _FirstNameStepState extends State<FirstNameStep> {
               preview.isNotEmpty && !_valid
                   ? 'At least 2 letters.'
                   : 'You can change this later in your profile.',
-              style: NytoText.caption,
+              style: DsText.caption,
             ),
           const SizedBox(height: NytoSpace.lg),
           AnimatedSwitcher(

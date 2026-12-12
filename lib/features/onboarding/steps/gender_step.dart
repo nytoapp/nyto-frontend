@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
@@ -6,12 +7,7 @@ import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
 /// Single tap — picks and moves on.
 class GenderStep extends StatefulWidget {
-  const GenderStep({
-    super.key,
-    required this.data,
-    required this.onSelected,
-    this.allowBack = true,
-  });
+  const GenderStep({super.key, required this.data, required this.onSelected, this.allowBack = true});
 
   final OnboardingData data;
   final VoidCallback onSelected;
@@ -64,7 +60,7 @@ class _GenderStepState extends State<GenderStep> {
     }
 
     return OnboardingScaffold(
-      step: 4,
+      step: 6,
       totalSteps: OnboardingData.totalSteps,
       showBack: widget.allowBack,
       child: ListView(
@@ -72,9 +68,9 @@ class _GenderStepState extends State<GenderStep> {
         children: [
           const OnboardingTitle(
             'How do you identify?',
-            subtitle: 'It helps us keep every table balanced.',
+            subtitle: 'Helps keep every plan and table balanced, and unlocks women-led spaces.',
           ),
-          const SizedBox(height: NytoSpace.xxl),
+          const SizedBox(height: 28),
           for (var i = 0; i < OnboardingOptions.genders.length; i++)
             NytoReveal(
               index: i + 2,
@@ -82,21 +78,14 @@ class _GenderStepState extends State<GenderStep> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: _GenderTile(
                   label: OnboardingOptions.genders[i].label,
-                  selected:
-                      widget.data.gender == OnboardingOptions.genders[i].id,
+                  selected: widget.data.gender == OnboardingOptions.genders[i].id,
                   enabled: !_navigating,
                   onTap: () => _pick(OnboardingOptions.genders[i].id),
                 ),
               ),
             ),
           const SizedBox(height: NytoSpace.xs),
-          NytoReveal(
-            index: 6,
-            child: Text(
-              'Tap one and we’ll move on.',
-              style: NytoText.caption,
-            ),
-          ),
+          NytoReveal(index: 6, child: Text('Tap one and we’ll move on.', style: DsText.caption)),
         ],
       ),
     );
@@ -104,12 +93,7 @@ class _GenderStepState extends State<GenderStep> {
 }
 
 class _GenderTile extends StatelessWidget {
-  const _GenderTile({
-    required this.label,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-  });
+  const _GenderTile({required this.label, required this.selected, required this.enabled, required this.onTap});
 
   final String label;
   final bool selected;
@@ -125,23 +109,23 @@ class _GenderTile extends StatelessWidget {
       label: label,
       excludeSemantics: true,
       onTap: enabled ? onTap : null,
-      child: NytoCard(
+      child: NytoPressable(
         onTap: enabled ? onTap : null,
-        selected: selected,
-        flat: true,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: SizedBox(
-          height: 60,
+        scale: 0.98,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          height: 62,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          decoration: BoxDecoration(
+            color: DsColors.card,
+            borderRadius: BorderRadius.circular(DsRadius.lg),
+            border: Border.all(color: selected ? DsColors.ink : DsColors.border, width: selected ? 2 : 1),
+            boxShadow: selected ? DsShadow.card : null,
+          ),
           child: Row(
             children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: NytoText.headline.copyWith(
-                    color: selected ? NytoColors.ctaDeep : NytoColors.headline,
-                  ),
-                ),
-              ),
+              Expanded(child: Text(label, style: DsText.headline.c(DsColors.ink))),
               _Radio(selected: selected),
             ],
           ),
@@ -165,11 +149,8 @@ class _Radio extends StatelessWidget {
       height: 22,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? NytoColors.cta : NytoColors.borderStrong,
-          width: selected ? 6.5 : 1.5,
-        ),
-        color: NytoColors.surfaceElevated,
+        border: Border.all(color: selected ? DsColors.ink : DsColors.borderStrong, width: selected ? 6.5 : 1.5),
+        color: DsColors.card,
       ),
     );
   }

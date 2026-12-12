@@ -131,7 +131,7 @@ class _ActivityListState extends State<_ActivityList> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item.title, style: DsText.label),
+                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
                       const SizedBox(height: 2),
                       Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.caption),
                     ]),

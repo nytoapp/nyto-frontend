@@ -79,9 +79,9 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
   Future<void> _checkInCode(String code) async {
     try {
       final r = await _repo.checkIn(widget.planId, code: code);
+      if (!mounted) return;
       HapticFeedback.mediumImpact();
       _markIn(r.registrationId);
-      if (!mounted) return;
       final friends = r.seats - 1;
       final who = friends == 0 ? r.firstName : '${r.firstName} and $friends ${friends == 1 ? 'friend' : 'friends'}';
       showDsToast(context, r.alreadyCheckedIn ? '$who already checked in' : '$who checked in', icon: LucideIcons.circleCheck);
@@ -404,7 +404,7 @@ class _GuestRow extends StatelessWidget {
           CircleAvatar(
             radius: 18,
             backgroundColor: DsColors.violetSoft,
-            child: Text(g.firstName.characters.first.toUpperCase(), style: DsText.label.c(DsColors.violet)),
+            child: Text(g.firstName.isEmpty ? '?' : g.firstName.characters.first.toUpperCase(), style: DsText.label.c(DsColors.violet)),
           ),
           const SizedBox(width: 12),
           Expanded(

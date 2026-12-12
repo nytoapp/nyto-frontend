@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,7 +16,15 @@ class ProfileName {
   static String? real(String? raw) {
     final name = raw?.trim() ?? '';
     if (isPlaceholder(name)) return null;
-    return name;
+    return tidy(name);
+  }
+
+  /// "sai" → "Sai", "mary ann" → "Mary Ann". Names typed with any capitals
+  /// ("deVries", "McKay") are left exactly as the person wrote them.
+  static String tidy(String name) {
+    final words = name.trim().split(RegExp(r"\s+"));
+    if (name != name.toLowerCase()) return words.join(" ");
+    return words.map((w) => w.isEmpty ? w : w.characters.first.toUpperCase() + w.characters.skip(1).string).join(" ");
   }
 
   static Future<String?> loadLocal() async {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
@@ -10,11 +11,7 @@ import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 /// (Introverted → Ambiverted → Extroverted). The one deliberately playful
 /// moment in onboarding.
 class EnergyStep extends StatefulWidget {
-  const EnergyStep({
-    super.key,
-    required this.data,
-    required this.onContinue,
-  });
+  const EnergyStep({super.key, required this.data, required this.onContinue});
 
   final OnboardingData data;
   final VoidCallback onContinue;
@@ -23,13 +20,10 @@ class EnergyStep extends StatefulWidget {
   State<EnergyStep> createState() => _EnergyStepState();
 }
 
-class _EnergyStepState extends State<EnergyStep>
-    with TickerProviderStateMixin {
+class _EnergyStepState extends State<EnergyStep> with TickerProviderStateMixin {
   /// Slow idle loop: breathing, blinks, steam and the wave.
-  late final AnimationController _idle = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 6),
-  );
+  late final AnimationController _idle = AnimationController(vsync: this, duration: const Duration(seconds: 6));
+
   /// Continuous 0..1 (0 introverted · 0.5 ambiverted · 1 extroverted).
   double _t = 0.5;
   int _stop = 1;
@@ -37,21 +31,13 @@ class _EnergyStepState extends State<EnergyStep>
   double _snapFrom = 0.5;
   double _snapTo = 0.5;
 
-  static const _tags = <String>[
-    'Deep one-on-ones',
-    'Easy, balanced flow',
-    'Big table energy',
-  ];
+  static const _tags = <String>['Deep one-on-ones', 'Easy, balanced flow', 'Big table energy'];
 
   @override
   void initState() {
     super.initState();
-    _snap = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 260),
-    )..addListener(_onSnapTick);
-    final i = OnboardingOptions.socialEnergies
-        .indexWhere((e) => e.id == widget.data.socialEnergy);
+    _snap = AnimationController(vsync: this, duration: const Duration(milliseconds: 260))..addListener(_onSnapTick);
+    final i = OnboardingOptions.socialEnergies.indexWhere((e) => e.id == widget.data.socialEnergy);
     if (i >= 0) _stop = i;
     _t = _stop / 2.0;
   }
@@ -76,9 +62,9 @@ class _EnergyStepState extends State<EnergyStep>
   /// Soft green when calm → forest → deep forest when lively.
   Color get _color {
     if (_t < 0.5) {
-      return Color.lerp(NytoColors.ctaSoft, NytoColors.cta, _t / 0.5)!;
+      return Color.lerp(DsColors.ink2, DsColors.ink, _t / 0.5)!;
     }
-    return Color.lerp(NytoColors.cta, NytoColors.ctaDeep, (_t - 0.5) / 0.5)!;
+    return Color.lerp(DsColors.ink, DsColors.ink, (_t - 0.5) / 0.5)!;
   }
 
   void _setStop(int stop, {bool animate = true}) {
@@ -125,16 +111,13 @@ class _EnergyStepState extends State<EnergyStep>
     final color = _color;
 
     return OnboardingScaffold(
-      step: 7,
+      step: 9,
       totalSteps: OnboardingData.totalSteps,
       footer: NytoPrimaryButton(label: 'Continue', onPressed: _go),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const OnboardingTitle(
-            'What’s your social energy?',
-            subtitle: 'Slide to match how you show up at a table.',
-          ),
+          const OnboardingTitle('What’s your social energy?', subtitle: 'Slide to match how you show up on a plan.'),
           Expanded(
             child: LayoutBuilder(
               builder: (context, box) {
@@ -156,12 +139,7 @@ class _EnergyStepState extends State<EnergyStep>
                                 DecoratedBox(
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    gradient: RadialGradient(
-                                      colors: [
-                                        color.withValues(alpha: 0.18),
-                                        color.withValues(alpha: 0.0),
-                                      ],
-                                    ),
+                                    gradient: RadialGradient(colors: [color.withValues(alpha: 0.18), color.withValues(alpha: 0.0)]),
                                   ),
                                   child: SizedBox.square(dimension: faceBox),
                                 ),
@@ -171,11 +149,7 @@ class _EnergyStepState extends State<EnergyStep>
                                     animation: _idle,
                                     builder: (context, _) => CustomPaint(
                                       size: Size.square(faceBox * 0.7),
-                                      painter: _FacePainter(
-                                        t: _t,
-                                        color: color,
-                                        idle: _idle.value,
-                                      ),
+                                      painter: _FacePainter(t: _t, color: color, idle: _idle.value),
                                     ),
                                   ),
                                 ),
@@ -187,34 +161,22 @@ class _EnergyStepState extends State<EnergyStep>
                         AnimatedSwitcher(
                           duration: const Duration(milliseconds: 200),
                           switchInCurve: Curves.easeOutCubic,
-                          transitionBuilder: (child, anim) => FadeTransition(
-                            opacity: anim,
-                            child: child,
-                          ),
+                          transitionBuilder: (child, anim) => FadeTransition(opacity: anim, child: child),
                           child: Semantics(
                             key: ValueKey(_stop),
                             liveRegion: true,
                             child: Column(
                               children: [
-                                Text(
-                                  _tags[_stop].toUpperCase(),
-                                  style: NytoText.eyebrow.copyWith(
-                                    color: NytoColors.cta,
-                                  ),
-                                ),
+                                Text(_tags[_stop].toUpperCase(), style: DsText.eyebrow.copyWith(color: DsColors.ink)),
                                 const SizedBox(height: NytoSpace.xs),
-                                Text(opt.label, style: NytoText.title1),
+                                Text(opt.label, style: DsText.title1),
                                 const SizedBox(height: NytoSpace.xs),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: NytoSpace.md,
-                                  ),
+                                  padding: const EdgeInsets.symmetric(horizontal: NytoSpace.md),
                                   child: Text(
                                     opt.hint,
                                     textAlign: TextAlign.center,
-                                    style: NytoText.body.copyWith(
-                                      color: NytoColors.subtext,
-                                    ),
+                                    style: DsText.body.copyWith(color: DsColors.muted),
                                   ),
                                 ),
                               ],
@@ -226,16 +188,10 @@ class _EnergyStepState extends State<EnergyStep>
                           slider: true,
                           label: 'Social energy',
                           value: opt.label,
-                          increasedValue: _stop < 2
-                              ? OnboardingOptions.socialEnergies[_stop + 1].label
-                              : null,
-                          decreasedValue: _stop > 0
-                              ? OnboardingOptions.socialEnergies[_stop - 1].label
-                              : null,
-                          onIncrease:
-                              _stop < 2 ? () => _setStop(_stop + 1) : null,
-                          onDecrease:
-                              _stop > 0 ? () => _setStop(_stop - 1) : null,
+                          increasedValue: _stop < 2 ? OnboardingOptions.socialEnergies[_stop + 1].label : null,
+                          decreasedValue: _stop > 0 ? OnboardingOptions.socialEnergies[_stop - 1].label : null,
+                          onIncrease: _stop < 2 ? () => _setStop(_stop + 1) : null,
+                          onDecrease: _stop > 0 ? () => _setStop(_stop - 1) : null,
                           child: ExcludeSemantics(
                             child: _EnergySlider(
                               t: _t,
@@ -256,24 +212,17 @@ class _EnergyStepState extends State<EnergyStep>
                                     behavior: HitTestBehavior.opaque,
                                     onTap: () => _setStop(i),
                                     child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: NytoSpace.xs,
-                                      ),
+                                      padding: const EdgeInsets.symmetric(vertical: NytoSpace.xs),
                                       child: Text(
-                                        OnboardingOptions
-                                            .socialEnergies[i].label,
+                                        OnboardingOptions.socialEnergies[i].label,
                                         textAlign: switch (i) {
                                           0 => TextAlign.left,
                                           1 => TextAlign.center,
                                           _ => TextAlign.right,
                                         },
-                                        style: NytoText.caption.copyWith(
-                                          color: i == _stop
-                                              ? NytoColors.ctaDeep
-                                              : NytoColors.muted,
-                                          fontWeight: i == _stop
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
+                                        style: DsText.caption.copyWith(
+                                          color: i == _stop ? DsColors.ink : DsColors.faint,
+                                          fontWeight: i == _stop ? FontWeight.w700 : FontWeight.w500,
                                         ),
                                       ),
                                     ),
@@ -297,13 +246,7 @@ class _EnergyStepState extends State<EnergyStep>
 }
 
 class _EnergySlider extends StatelessWidget {
-  const _EnergySlider({
-    required this.t,
-    required this.color,
-    required this.onDrag,
-    required this.onRelease,
-    required this.onTapStop,
-  });
+  const _EnergySlider({required this.t, required this.color, required this.onDrag, required this.onRelease, required this.onTapStop});
 
   final double t;
   final Color color;
@@ -323,12 +266,10 @@ class _EnergySlider extends StatelessWidget {
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapUp: (d) {
-            final tt =
-                ((d.localPosition.dx - _thumb / 2) / usable).clamp(0.0, 1.0);
+            final tt = ((d.localPosition.dx - _thumb / 2) / usable).clamp(0.0, 1.0);
             onTapStop((tt * 2).round());
           },
-          onHorizontalDragUpdate: (d) =>
-              onDrag(d.localPosition.dx - _thumb / 2, usable),
+          onHorizontalDragUpdate: (d) => onDrag(d.localPosition.dx - _thumb / 2, usable),
           onHorizontalDragEnd: (_) => onRelease(),
           onHorizontalDragCancel: onRelease,
           child: SizedBox(
@@ -342,10 +283,7 @@ class _EnergySlider extends StatelessWidget {
                   right: _thumb / 2,
                   child: Container(
                     height: 6,
-                    decoration: BoxDecoration(
-                      color: NytoColors.surfaceHighlight,
-                      borderRadius: BorderRadius.circular(NytoRadius.pill),
-                    ),
+                    decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(NytoRadius.pill)),
                   ),
                 ),
                 Positioned(
@@ -353,10 +291,7 @@ class _EnergySlider extends StatelessWidget {
                   child: Container(
                     width: x,
                     height: 6,
-                    decoration: BoxDecoration(
-                      color: color,
-                      borderRadius: BorderRadius.circular(NytoRadius.pill),
-                    ),
+                    decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(NytoRadius.pill)),
                   ),
                 ),
                 for (final s in [0.0, 0.5, 1.0])
@@ -365,12 +300,7 @@ class _EnergySlider extends StatelessWidget {
                     child: Container(
                       width: 8,
                       height: 8,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: t >= s - 0.001
-                            ? color
-                            : NytoColors.borderStrong,
-                      ),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: t >= s - 0.001 ? color : DsColors.borderStrong),
                     ),
                   ),
                 Positioned(
@@ -380,9 +310,9 @@ class _EnergySlider extends StatelessWidget {
                     height: _thumb,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: NytoColors.surfaceElevated,
+                      color: DsColors.card,
                       border: Border.all(color: color, width: 3),
-                      boxShadow: NytoShadow.card,
+                      boxShadow: DsShadow.card,
                     ),
                   ),
                 ),
@@ -454,17 +384,9 @@ class _FacePainter extends CustomPainter {
     final open = _ss(0.18, 0.5, t);
 
     // Warm cheeks: strongest when calm.
-    final blush = Paint()
-      ..color = const Color(0xFFF7D2C4).withValues(alpha: 0.16 - 0.08 * t);
+    final blush = Paint()..color = const Color(0xFFF7D2C4).withValues(alpha: 0.16 - 0.08 * t);
     for (final dx in [-r * 0.5, r * 0.5]) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(r + dx, r * 1.08),
-          width: 18 * unit,
-          height: 10 * unit,
-        ),
-        blush,
-      );
+      canvas.drawOval(Rect.fromCenter(center: Offset(r + dx, r * 1.08), width: 18 * unit, height: 10 * unit), blush);
     }
 
     for (final dx in [-r * 0.33, r * 0.33]) {
@@ -492,10 +414,7 @@ class _FacePainter extends CustomPainter {
           if (d < 0.02) blink = math.min(blink, 0.1 + 0.9 * (d / 0.02));
         }
         final h = (11 + 4 * t) * unit * open * blink;
-        canvas.drawOval(
-          Rect.fromCenter(center: ec, width: 9.5 * unit, height: h),
-          Paint()..color = ink.withValues(alpha: open),
-        );
+        canvas.drawOval(Rect.fromCenter(center: ec, width: 9.5 * unit, height: h), Paint()..color = ink.withValues(alpha: open));
       }
     }
 
@@ -513,10 +432,7 @@ class _FacePainter extends CustomPainter {
         ..quadraticBezierTo(r, mouthY + depth * 1.6, r + halfW, mouthY)
         ..quadraticBezierTo(r, mouthY + 2 * unit, r - halfW, mouthY)
         ..close();
-      canvas.drawPath(
-        fill,
-        Paint()..color = ink.withValues(alpha: 0.95 * openMouth),
-      );
+      canvas.drawPath(fill, Paint()..color = ink.withValues(alpha: 0.95 * openMouth));
     }
     canvas.drawPath(
       smile,
@@ -586,11 +502,7 @@ class _FacePainter extends CustomPainter {
     );
     // Handle.
     canvas.drawArc(
-      Rect.fromCenter(
-        center: base.translate(14 * unit, 0),
-        width: 11 * unit,
-        height: 11 * unit,
-      ),
+      Rect.fromCenter(center: base.translate(14 * unit, 0), width: 11 * unit, height: 11 * unit),
       -math.pi / 2,
       math.pi,
       false,
@@ -608,8 +520,7 @@ class _FacePainter extends CustomPainter {
       final y0 = base.dy - 14 * unit - rise;
       final path = Path()
         ..moveTo(x0, y0)
-        ..cubicTo(x0 - 4 * unit, y0 - 4 * unit, x0 + 4 * unit, y0 - 8 * unit,
-            x0, y0 - 12 * unit);
+        ..cubicTo(x0 - 4 * unit, y0 - 4 * unit, x0 + 4 * unit, y0 - 8 * unit, x0, y0 - 12 * unit);
       canvas.drawPath(
         path,
         Paint()
@@ -633,21 +544,14 @@ class _FacePainter extends CustomPainter {
     canvas.scale(1.55 * a);
     // One clean silhouette: palm, four fingers, thumb.
     final hand = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(-10 * unit, -16 * unit, 20 * unit, 17 * unit),
-        Radius.circular(7 * unit),
-      ))
-      ..addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(-16 * unit, -13 * unit, 11 * unit, 5 * unit),
-        Radius.circular(2.5 * unit),
-      ));
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-10 * unit, -16 * unit, 20 * unit, 17 * unit), Radius.circular(7 * unit)))
+      ..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(-16 * unit, -13 * unit, 11 * unit, 5 * unit), Radius.circular(2.5 * unit)));
     for (var f = 0; f < 4; f++) {
       final fx = (-7.5 + f * 5) * unit;
       final len = (f == 0 || f == 3 ? 11 : 14) * unit;
-      hand.addRRect(RRect.fromRectAndRadius(
-        Rect.fromLTWH(fx - 2.4 * unit, -14 * unit - len, 4.8 * unit, len + 6 * unit),
-        Radius.circular(2.4 * unit),
-      ));
+      hand.addRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(fx - 2.4 * unit, -14 * unit - len, 4.8 * unit, len + 6 * unit), Radius.circular(2.4 * unit)),
+      );
     }
     final merged = Path.combine(PathOperation.union, hand, Path());
     canvas.drawPath(
@@ -656,14 +560,10 @@ class _FacePainter extends CustomPainter {
         ..color = Colors.black.withValues(alpha: 0.16)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
-    canvas.drawPath(
-      merged,
-      Paint()..color = Color.lerp(color, Colors.white, 0.3)!,
-    );
+    canvas.drawPath(merged, Paint()..color = Color.lerp(color, Colors.white, 0.3)!);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_FacePainter old) =>
-      old.t != t || old.color != color || old.idle != idle;
+  bool shouldRepaint(_FacePainter old) => old.t != t || old.color != color || old.idle != idle;
 }

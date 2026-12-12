@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'data/cancel_promise.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -105,7 +106,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       builder: (ctx) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DsButton('Keep my spots', style: DsButtonStyle.ink, expand: true, onTap: () => Navigator.of(ctx).pop(false)),
+          DsButton(
+            n == 1 ? 'Keep my spot' : 'Keep my spots',
+            style: DsButtonStyle.ink,
+            expand: true,
+            onTap: () => Navigator.of(ctx).pop(false),
+          ),
           const SizedBox(height: 10),
           DsButton('Leave', style: DsButtonStyle.outline, expand: true, onTap: () => Navigator.of(ctx).pop(true)),
         ],
@@ -131,7 +137,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           children: [
             DsTopBar(
               titleWidget: Center(
-                child: _HoldTimer(expiresAt: _hold.expiresAt, onExpired: () => setState(() {})),
+                child: _HoldTimer(expiresAt: _hold.expiresAt, plural: _hold.selection.seats > 1, onExpired: () => setState(() {})),
               ),
               onBack: () => Navigator.of(context).maybePop(),
             ),
@@ -196,7 +202,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     color: DsColors.emerald,
                     text: 'Minimum crowd guaranteed, or a 100% refund.',
                   ),
-                  const _Assurance(icon: LucideIcons.clock, color: DsColors.cobalt, text: 'Cancel for free up to 24 hours before.'),
+                  _Assurance(
+                    icon: LucideIcons.clock,
+                    color: DsColors.cobalt,
+                    text: cancelPromise(startsAt: _hold.plan.startsAt, isFree: _hold.quote.isFree),
+                  ),
                   if (_hold.selection.seats > 1)
                     const _Assurance(
                       icon: LucideIcons.userPlus,
@@ -260,7 +270,7 @@ class _Breakdown extends StatelessWidget {
         line('${NytoFormat.inr(q.unitPrice)} × ${q.seats}', NytoFormat.inr(q.subtotal)),
         if (q.discount > 0)
           line('Group offer (${q.discountPct}% off)', '−${NytoFormat.inr(q.discount)}', color: DsColors.emeraldDeep, bold: true),
-        if (q.holdFee > 0) line('Private table', NytoFormat.inr(q.holdFee)),
+        if (q.holdFee > 0) line('Private group', NytoFormat.inr(q.holdFee)),
         line('GST (5%)', NytoFormat.inr(q.gst), color: DsColors.muted),
         const Padding(padding: EdgeInsets.only(top: 2, bottom: 10), child: Divider(height: 1)),
         Row(
@@ -276,7 +286,9 @@ class _Breakdown extends StatelessWidget {
 
 /// "Seat held · 09:42". Turns amber in the last two minutes.
 class _HoldTimer extends StatefulWidget {
-  const _HoldTimer({required this.expiresAt, required this.onExpired});
+  const _HoldTimer({required this.expiresAt, required this.plural, required this.onExpired});
+
+  final bool plural;
 
   final DateTime? expiresAt;
   final VoidCallback onExpired;
@@ -287,6 +299,8 @@ class _HoldTimer extends StatefulWidget {
 
 class _HoldTimerState extends State<_HoldTimer> {
   Timer? _tick;
+
+  String get _what => widget.plural ? 'Spots' : 'Spot';
 
   @override
   void initState() {
@@ -315,7 +329,7 @@ class _HoldTimerState extends State<_HoldTimer> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.expiresAt == null) return Text('Spots held for you', style: DsText.labelSm);
+    if (widget.expiresAt == null) return Text('$_what held for you', style: DsText.labelSm);
     final left = _left;
     final urgent = left < const Duration(minutes: 2);
     final mm = left.inMinutes.toString().padLeft(2, '0');
@@ -327,7 +341,7 @@ class _HoldTimerState extends State<_HoldTimer> {
         : (DsColors.emeraldDeep, DsColors.emeraldSoft);
     return Semantics(
       liveRegion: urgent,
-      label: left == Duration.zero ? 'Hold expired' : 'Spots held for $mm minutes $ss seconds',
+      label: left == Duration.zero ? 'Hold expired' : '$_what held for $mm minutes $ss seconds',
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 300),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -338,7 +352,7 @@ class _HoldTimerState extends State<_HoldTimer> {
             Icon(LucideIcons.timer, size: 14, color: fg),
             const SizedBox(width: 6),
             Text(
-              left == Duration.zero ? 'Hold expired' : 'Spots held · $mm:$ss',
+              left == Duration.zero ? 'Hold expired' : '$_what held · $mm:$ss',
               style: DsText.labelSm.copyWith(fontWeight: FontWeight.w800, color: fg, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ],

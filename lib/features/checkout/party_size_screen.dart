@@ -122,7 +122,7 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 22, DsSpace.gutter, 28),
               children: [
-                Text('How many spots?', style: DsText.title1),
+                Text(modes.length == 1 && modes.first == PartyMode.solo ? 'Your spot' : 'How many spots?', style: DsText.title1),
                 const SizedBox(height: 6),
                 Text(_intro, style: DsText.callout),
                 const SizedBox(height: 18),
@@ -187,8 +187,8 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
   }
 
   String get _intro => switch (_plan.party.style) {
-    PartyStyle.couple => 'Couples tables are booked one couple at a time.',
-    PartyStyle.solo => 'This table is booked one seat at a time, so everyone arrives on equal footing.',
+    PartyStyle.couple => 'Couples plans are booked one couple at a time.',
+    PartyStyle.solo => 'This plan is booked one spot at a time, so everyone arrives on equal footing.',
     PartyStyle.open => _plan.isFree ? 'Come solo or bring friends.' : 'Come solo, bring a friend, or book for your whole group.',
   };
 }
@@ -277,7 +277,7 @@ class _ModeOption extends StatelessWidget {
     final (icon, line) = switch (mode) {
       PartyMode.solo => (LucideIcons.user, 'Just you · matched with the group'),
       PartyMode.duo => (LucideIcons.usersRound, 'You and a friend · seated together'),
-      PartyMode.couple => (LucideIcons.heart, 'One couple · 2 seats together'),
+      PartyMode.couple => (LucideIcons.heart, 'One couple · 2 spots together'),
       PartyMode.squad => (LucideIcons.users, ''),
     };
     return _OptionShell(
@@ -381,7 +381,7 @@ class _SquadOption extends StatelessWidget {
                   s.lockRemaining
                       ? 'Private group of ${s.seats} · no strangers matched'
                       : s.seats >= plan.spotsLeft
-                      ? (plan.taken == 0 ? 'Your group fills the whole table' : 'Your group takes the last ${s.seats} spots')
+                      ? (plan.taken == 0 ? 'Your group fills every spot' : 'Your group takes the last ${s.seats} spots')
                       : '${s.seats} of ${plan.spotsLeft} spots · others can still join',
                   style: DsText.caption.c(DsColors.ink2),
                 ),
@@ -406,10 +406,10 @@ class _SquadOption extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Keep the table to yourselves', style: DsText.labelSm.copyWith(fontWeight: FontWeight.w800)),
+                        Text('Keep the plan to yourselves', style: DsText.labelSm.copyWith(fontWeight: FontWeight.w800)),
                         Text(
                           'Close the other ${choices.lockedSeatsFor(PartySelection(mode: PartyMode.squad, seats: s.seats, lockRemaining: true))} '
-                          'seats so no one else joins · ${NytoFormat.inr(plan.party.privateHoldFee)}',
+                          'spots so no one else joins · ${NytoFormat.inr(plan.party.privateHoldFee)}',
                           style: DsText.micro.c(DsColors.muted),
                         ),
                       ],

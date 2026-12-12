@@ -23,18 +23,17 @@ class GroupChatScreen extends StatefulWidget {
   final GroupSummary? preview;
 
   static Future<void> open(BuildContext context, GroupSummary group) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => GroupChatScreen(ref: group.ref, preview: group)),
-      );
+    MaterialPageRoute<void>(
+      builder: (_) => GroupChatScreen(ref: group.ref, preview: group),
+    ),
+  );
 
   @override
   State<GroupChatScreen> createState() => _GroupChatScreenState();
 }
 
 class _GroupChatScreenState extends State<GroupChatScreen> {
-  late final ConversationController _chat = ConversationController(
-    channel: GroupChannel(widget.ref),
-    myId: '',
-  );
+  late final ConversationController _chat = ConversationController(channel: GroupChannel(widget.ref), myId: '');
   GroupDetail? _detail;
   String? _detailError;
 
@@ -118,7 +117,9 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 ChatComposer(
                   hint: 'Message your group…',
                   closedNotice: summary != null && !summary.window.canSend
-                      ? 'This chat closed after the plan. Your private chats stay open.'
+                      ? (summary.window.cancelled
+                            ? 'This plan was cancelled, so the chat is closed. Any payment is refunded in full.'
+                            : 'This chat closed after the plan. Your private chats stay open.')
                       : (d == null ? 'Opening chat…' : null),
                   onSend: (text) => _chat.send(text),
                 ),
@@ -136,14 +137,20 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
         icon: LucideIcons.wifiOff,
         title: 'This chat didn’t open',
         body: err,
-        action: DsButton('Try again', size: DsButtonSize.md, onTap: () {
-          setState(() => _detailError = null);
-          _boot();
-        }),
+        action: DsButton(
+          'Try again',
+          size: DsButtonSize.md,
+          onTap: () {
+            setState(() => _detailError = null);
+            _boot();
+          },
+        ),
       );
     }
     if (_detail == null || _chat.loading) {
-      return const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: DsColors.terracotta)));
+      return const Center(
+        child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: DsColors.terracotta)),
+      );
     }
     final d = _detail!;
     return ChatMessageView(
@@ -153,18 +160,10 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       onDiscard: _chat.discard,
       onLoadOlder: _chat.hasMore ? _chat.loadOlder : null,
       loadingOlder: _chat.loadingOlder,
-      header: _MatchCard(
-        detail: d,
-        onAsk: d.summary.window.canSend ? () => _chat.send(d.icebreaker) : null,
-        onRoster: _openRoster,
-      ),
+      header: _MatchCard(detail: d, onAsk: d.summary.window.canSend ? () => _chat.send(d.icebreaker) : null, onRoster: _openRoster),
       empty: Padding(
         padding: const EdgeInsets.only(top: 18),
-        child: Text(
-          'No messages yet. Break the ice!',
-          textAlign: TextAlign.center,
-          style: DsText.caption,
-        ),
+        child: Text('No messages yet. Break the ice!', textAlign: TextAlign.center, style: DsText.caption),
       ),
     );
   }
@@ -173,13 +172,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
 // ── Header ─────────────────────────────────────────────────────────────────
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.title,
-    required this.subtitle,
-    required this.coverUrl,
-    required this.category,
-    required this.onRoster,
-  });
+  const _Header({required this.title, required this.subtitle, required this.coverUrl, required this.category, required this.onRoster});
 
   final String title;
   final String subtitle;
@@ -263,14 +256,20 @@ class _PassStrip extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text.rich(
-                TextSpan(children: [
-                  TextSpan(text: pass.checkedIn ? 'Checked in · ' : 'Pass code · ', style: DsText.micro.c(Colors.white70)),
-                  TextSpan(
-                    text: pass.code,
-                    style: DsText.labelSm.copyWith(color: Colors.white, fontFeatures: const [FontFeature.tabularFigures()], letterSpacing: 1.2),
-                  ),
-                  if (pass.seats > 1) TextSpan(text: '  ·  ${pass.seats} seats', style: DsText.micro.c(Colors.white70)),
-                ]),
+                TextSpan(
+                  children: [
+                    TextSpan(text: pass.checkedIn ? 'Checked in · ' : 'Pass code · ', style: DsText.micro.c(Colors.white70)),
+                    TextSpan(
+                      text: pass.code,
+                      style: DsText.labelSm.copyWith(
+                        color: Colors.white,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    if (pass.seats > 1) TextSpan(text: '  ·  ${pass.seats} spots', style: DsText.micro.c(Colors.white70)),
+                  ],
+                ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -283,7 +282,10 @@ class _PassStrip extends StatelessWidget {
                 onTap: () => showPassQr(context, pass: pass, title: title, when: when),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Text('Show QR', style: DsText.micro.copyWith(color: DsColors.ink, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    'Show QR',
+                    style: DsText.micro.copyWith(color: DsColors.ink, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ),
             ),
@@ -324,15 +326,9 @@ Future<void> showPassQr(BuildContext context, {required EntryPass pass, required
           ),
         ),
         const SizedBox(height: 16),
-        SelectableText(
-          pass.code,
-          style: DsText.title2.copyWith(letterSpacing: 4, fontFeatures: const [FontFeature.tabularFigures()]),
-        ),
+        SelectableText(pass.code, style: DsText.title2.copyWith(letterSpacing: 4, fontFeatures: const [FontFeature.tabularFigures()])),
         const SizedBox(height: 6),
-        Text(
-          pass.seats > 1 ? 'Admits ${pass.seats}. Show this at the door.' : 'Show this at the door.',
-          style: DsText.caption,
-        ),
+        Text(pass.seats > 1 ? 'Admits ${pass.seats}. Show this at the door.' : 'Show this at the door.', style: DsText.caption),
       ],
     ),
   );
@@ -401,11 +397,23 @@ class _MatchCard extends StatelessWidget {
               children: [
                 if (onAsk != null)
                   Expanded(
-                    child: DsButton('Ask the group', icon: LucideIcons.send, style: DsButtonStyle.soft, size: DsButtonSize.sm, onTap: onAsk),
+                    child: DsButton(
+                      'Ask the group',
+                      icon: LucideIcons.send,
+                      style: DsButtonStyle.soft,
+                      size: DsButtonSize.sm,
+                      onTap: onAsk,
+                    ),
                   ),
                 if (onAsk != null) const SizedBox(width: 8),
                 Expanded(
-                  child: DsButton('Who’s going', icon: LucideIcons.users, style: DsButtonStyle.outline, size: DsButtonSize.sm, onTap: onRoster),
+                  child: DsButton(
+                    'Who’s going',
+                    icon: LucideIcons.users,
+                    style: DsButtonStyle.outline,
+                    size: DsButtonSize.sm,
+                    onTap: onRoster,
+                  ),
                 ),
               ],
             ),

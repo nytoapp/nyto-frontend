@@ -55,7 +55,7 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
     ('BOOKING', 'Booking', Icons.event_seat_outlined),
     ('PAYMENT', 'Payment', Icons.payments_outlined),
     ('DOOR', 'Check-in', Icons.qr_code_2_rounded),
-    ('NIGHT', 'The night', Icons.restaurant_outlined),
+    ('NIGHT', 'The plan', Icons.restaurant_outlined),
     ('FEEDBACK', 'Feedback', Icons.lightbulb_outline_rounded),
     ('OTHER', 'Something else', Icons.more_horiz_rounded),
   ];

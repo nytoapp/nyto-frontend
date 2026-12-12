@@ -153,7 +153,7 @@ class VerifyIdentityHubScreen extends StatefulWidget {
   const VerifyIdentityHubScreen({
     super.key,
     this.reason =
-        'Everyone at a NYTO table or meetup is verified. It takes about two minutes, once.',
+        'Everyone on a NYTO plan is verified. It takes about two minutes, once.',
     this.gateMode = false,
   });
 
@@ -391,10 +391,10 @@ class _StatusHeader extends StatelessWidget {
     final (String title, String body, NytoTag tag) = switch (stage) {
       _Stage.approved => (
         'You’re verified',
-        'You’re cleared to book tables and join meetups. Nothing more to do.',
+        'You’re cleared to book and join any plan. Nothing more to do.',
         const NytoTag(
           'Verified',
-          tone: NytoTagTone.accent,
+          tone: NytoTagTone.success,
           icon: Icons.verified_rounded,
         ),
       ),
@@ -497,7 +497,7 @@ class _StepTile extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: done ? NytoColors.cta : NytoColors.surfaceSoft,
+                  color: done ? NytoColors.moss : NytoColors.surfaceSoft,
                 ),
                 child: done
                     ? const Icon(
@@ -520,7 +520,7 @@ class _StepTile extends StatelessWidget {
                     Text(
                       subtitle,
                       style: NytoText.footnote.copyWith(
-                        color: done ? NytoColors.cta : NytoColors.subtext,
+                        color: done ? NytoColors.moss : NytoColors.subtext,
                       ),
                     ),
                   ],
@@ -552,7 +552,7 @@ class _WhyWeAsk extends StatelessWidget {
       (
         Icons.groups_outlined,
         'Everyone is who they say they are',
-        'Every guest at a table or meetup has been through the same check.',
+        'Everyone on your plans has been through the same check.',
       ),
       (
         Icons.lock_outline_rounded,

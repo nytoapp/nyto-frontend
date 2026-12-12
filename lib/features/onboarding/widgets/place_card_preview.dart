@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:nyto_app/core/theme/nyto_tokens.dart';
-import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 
 String _titleCase(String v) => v
     .split(RegExp(r'(?<=[ \-])'))
     .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
     .join();
 
-/// A dinner invitation with their name on it: shows, rather than tells,
-/// how tablemates will see them. Decorative only, never tappable.
+/// A reserved-spot card with their name on it: shows, rather than tells,
+/// how the people on a plan will see them. Charcoal card with a warm brand
+/// glow, matching the app's pass cards. Decorative only, never tappable.
 class PlaceCardPreview extends StatelessWidget {
   const PlaceCardPreview({super.key, required this.name});
 
   final String name;
 
-  static const cream = Color(0xFFF3EADB);
+  static const cream = Color(0xFFFAF7F2);
 
   @override
   Widget build(BuildContext context) {
@@ -50,24 +50,47 @@ class PlaceCardPreview extends StatelessWidget {
     return Container(
       height: 196,
       decoration: BoxDecoration(
-        gradient: NytoGradients.cinematic,
-        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [DsColors.ink, Color(0xFF27272A)],
+        ),
+        borderRadius: BorderRadius.circular(DsRadius.lg),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF16301F).withValues(alpha: 0.28),
+            color: DsColors.ink.withValues(alpha: 0.28),
             blurRadius: 30,
             offset: const Offset(0, 16),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(DsRadius.lg),
         child: Stack(
           children: [
-            // Soft candle-light glow, top right.
+            // Warm brand glow, top right, with a cooler echo bottom left.
             Positioned(
-              right: -60,
-              top: -70,
+              right: -70,
+              top: -80,
+              child: Container(
+                width: 240,
+                height: 240,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      DsColors.terracotta.withValues(alpha: 0.42),
+                      DsColors.magenta.withValues(alpha: 0.12),
+                      DsColors.magenta.withValues(alpha: 0),
+                    ],
+                    stops: const [0, 0.45, 1],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: -80,
+              bottom: -110,
               child: Container(
                 width: 220,
                 height: 220,
@@ -75,8 +98,8 @@ class PlaceCardPreview extends StatelessWidget {
                   shape: BoxShape.circle,
                   gradient: RadialGradient(
                     colors: [
-                      cream.withValues(alpha: 0.16),
-                      cream.withValues(alpha: 0),
+                      DsColors.violet.withValues(alpha: 0.22),
+                      DsColors.violet.withValues(alpha: 0),
                     ],
                   ),
                 ),
@@ -103,8 +126,8 @@ class PlaceCardPreview extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    'A SEAT IS SET FOR',
-                    style: NytoText.caption.copyWith(
+                    'YOUR SPOT IS RESERVED',
+                    style: DsText.caption.copyWith(
                       fontSize: 10.5,
                       letterSpacing: 2.4,
                       color: cream.withValues(alpha: 0.62),
@@ -121,7 +144,7 @@ class PlaceCardPreview extends StatelessWidget {
                       child: Text(
                         shown,
                         maxLines: 1,
-                        style: NytoText.display.copyWith(
+                        style: DsText.hero.copyWith(
                           fontSize: 44,
                           height: 1.05,
                           letterSpacing: -0.5,
@@ -134,8 +157,8 @@ class PlaceCardPreview extends StatelessWidget {
                   const _SeatRow(),
                   const SizedBox(height: 10),
                   Text(
-                    'First name only. Your surname stays private.',
-                    style: NytoText.caption.copyWith(
+                    'First name only until you meet in person.',
+                    style: DsText.caption.copyWith(
                       fontSize: 11.5,
                       color: cream.withValues(alpha: 0.6),
                     ),
@@ -168,12 +191,12 @@ class _SeatRow extends StatelessWidget {
                     width: 9,
                     height: 9,
                     decoration: BoxDecoration(
-                      color: cream,
+                      gradient: DsGradients.brand,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: cream.withValues(alpha: 0.6),
-                          blurRadius: 8,
+                          color: DsColors.terracotta.withValues(alpha: 0.7),
+                          blurRadius: 10,
                         ),
                       ],
                     ),

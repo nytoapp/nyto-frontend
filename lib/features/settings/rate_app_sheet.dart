@@ -90,7 +90,7 @@ class _RateAppSheetState extends State<_RateAppSheet> {
           ),
           const SizedBox(height: NytoSpace.xs),
           Text(
-            'An honest answer helps us set better tables.',
+            'An honest answer helps us make better plans.',
             textAlign: TextAlign.center,
             style: NytoText.callout,
           ),

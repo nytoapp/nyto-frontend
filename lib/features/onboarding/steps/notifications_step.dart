@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
-/// Last step — explains what updates are for before asking.
+/// Step 10 — "Never miss a plan." Shows what an update looks like before
+/// asking, then hands off to Home either way.
 class NotificationsStep extends StatefulWidget {
-  const NotificationsStep({
-    super.key,
-    required this.data,
-    required this.onFinish,
-  });
+  const NotificationsStep({super.key, required this.data, required this.onFinish});
 
   final OnboardingData data;
   final VoidCallback onFinish;
@@ -30,21 +29,27 @@ class _NotificationsStepState extends State<NotificationsStep> {
     widget.onFinish();
   }
 
-  static const _reasons = <({IconData icon, String title, String body})>[
+  static const _reasons = <({IconData icon, Color color, Color soft, String title, String body})>[
     (
-      icon: Icons.event_seat_rounded,
-      title: 'Your seat is confirmed',
-      body: 'Know the moment your table is set.',
+      icon: LucideIcons.ticket,
+      color: DsColors.terracotta,
+      soft: DsColors.terracottaSoft,
+      title: 'Spot & ticket confirmations',
+      body: 'Know the moment your spot, pass or crew link is claimed.',
     ),
     (
-      icon: Icons.chat_bubble_outline_rounded,
-      title: 'Your table chat opens',
-      body: 'Say hello before you sit down.',
+      icon: LucideIcons.messageSquare,
+      color: DsColors.violet,
+      soft: DsColors.violetSoft,
+      title: 'Group chat & match reveals',
+      body: 'Hear when your group unlocks so you can break the ice.',
     ),
     (
-      icon: Icons.schedule_rounded,
-      title: 'A reminder before you go',
-      body: 'Time, place and who to ask for.',
+      icon: LucideIcons.zap,
+      color: DsColors.amberDeep,
+      soft: DsColors.amberSoft,
+      title: 'Last-minute drops & reminders',
+      body: 'Same-day plans near you, and your entry code before you go.',
     ),
   ];
 
@@ -58,49 +63,71 @@ class _NotificationsStepState extends State<NotificationsStep> {
       footer: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          NytoPrimaryButton(
-            label: 'Keep me posted',
+          DsButton(
+            'Enable notifications',
+            style: DsButtonStyle.brand,
+            expand: true,
+            icon: LucideIcons.bellRing,
             loading: _finishingWith == true,
-            enabled: !busy,
-            onPressed: () => _finish(true),
+            onTap: busy ? null : () => _finish(true),
           ),
-          const SizedBox(height: NytoSpace.xxs),
+          const SizedBox(height: 4),
           IgnorePointer(
             ignoring: busy,
-            child: NytoGhostButton(
-              label: 'Not now',
-              onPressed: () => _finish(false),
-            ),
+            child: NytoGhostButton(label: 'Maybe later', onPressed: () => _finish(false)),
           ),
         ],
       ),
       child: ListView(
-        padding: const EdgeInsets.only(bottom: NytoSpace.xl),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
           const OnboardingTitle(
-            'Don’t miss your table',
-            subtitle:
-                'We only send what helps you show up. Mute anytime in settings.',
+            'Never miss a plan.',
+            subtitle: 'Real-time updates for your outings, match drops and group chats. Change it anytime.',
           ),
-          const SizedBox(height: NytoSpace.xl),
-          const NytoReveal(index: 2, child: _NotificationPreview()),
-          const SizedBox(height: NytoSpace.xl),
+          const SizedBox(height: 22),
+          const NytoReveal(
+            index: 2,
+            child: _Preview(
+              when: 'now',
+              category: DsCategory.sports,
+              title: 'Your spot is locked: Premier League watch party',
+              body: 'Thu · 8:30 PM. 5 others are joining you.',
+            ),
+          ),
+          const SizedBox(height: 10),
+          const NytoReveal(
+            index: 3,
+            child: _Preview(
+              when: '24h before',
+              category: DsCategory.movies,
+              title: 'Group chat is live for Indie Cinema Screening',
+              body: 'Meet your crew and check your pass.',
+            ),
+          ),
+          const SizedBox(height: 26),
           for (var i = 0; i < _reasons.length; i++)
             NytoReveal(
-              index: i + 3,
+              index: i + 4,
               child: Padding(
-                padding: const EdgeInsets.only(bottom: NytoSpace.md),
+                padding: const EdgeInsets.only(bottom: 16),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    NytoIconTile(icon: _reasons[i].icon, accent: true),
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: _reasons[i].soft, borderRadius: BorderRadius.circular(DsRadius.xs)),
+                      child: Icon(_reasons[i].icon, size: 19, color: _reasons[i].color),
+                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(_reasons[i].title, style: NytoText.bodyStrong),
+                          Text(_reasons[i].title, style: DsText.bodyStrong.c(DsColors.ink)),
                           const SizedBox(height: 2),
-                          Text(_reasons[i].body, style: NytoText.footnote),
+                          Text(_reasons[i].body, style: DsText.caption),
                         ],
                       ),
                     ),
@@ -115,17 +142,27 @@ class _NotificationsStepState extends State<NotificationsStep> {
 }
 
 /// A lock-screen style card showing what one update looks like.
-class _NotificationPreview extends StatelessWidget {
-  const _NotificationPreview();
+class _Preview extends StatelessWidget {
+  const _Preview({required this.when, required this.category, required this.title, required this.body});
+
+  final String when;
+  final DsCategory category;
+  final String title;
+  final String body;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Example notification: Your table is set. Friday, 8 PM. '
-          'Five others are joining you.',
+      label: 'Example notification, $when: $title. $body',
       excludeSemantics: true,
-      child: NytoCard(
+      child: Container(
         padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: DsColors.card,
+          borderRadius: BorderRadius.circular(DsRadius.lg),
+          border: Border.all(color: DsColors.border),
+          boxShadow: DsShadow.card,
+        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -133,36 +170,25 @@ class _NotificationPreview extends StatelessWidget {
               width: 36,
               height: 36,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: NytoColors.primaryCta,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(
-                'N',
-                style: NytoText.title3.copyWith(
-                  color: NytoColors.onPrimaryCta,
-                  fontSize: 18,
-                ),
-              ),
+              decoration: BoxDecoration(gradient: DsGradients.brand, borderRadius: BorderRadius.circular(10)),
+              child: Text('N', style: DsText.title4.c(Colors.white)),
             ),
-            const SizedBox(width: NytoSpace.sm),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Text('NYTO', style: NytoText.label),
+                      Text('NYTO · $when', style: DsText.micro.c(DsColors.muted)),
                       const Spacer(),
-                      Text('now', style: NytoText.caption),
+                      DsBadge.soft(category.label, color: category.soft, fg: category.text),
                     ],
                   ),
+                  const SizedBox(height: 6),
+                  Text(title, style: DsText.bodyStrong.c(DsColors.ink)),
                   const SizedBox(height: 2),
-                  Text('Your table is set', style: NytoText.bodyStrong),
-                  Text(
-                    'Friday · 8:00 PM. Five others are joining you.',
-                    style: NytoText.footnote,
-                  ),
+                  Text(body, style: DsText.caption),
                 ],
               ),
             ),

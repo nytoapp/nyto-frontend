@@ -7,6 +7,7 @@ import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/chats/data/chats_models.dart' show EntryPass;
+import 'package:nyto_app/features/host/host_plan_screen.dart';
 import 'package:nyto_app/features/host/hosted_plan_screen.dart';
 import 'package:nyto_app/features/chats/group_chat_screen.dart';
 import 'package:nyto_app/features/chats/widgets/chat_kit.dart';
@@ -45,6 +46,11 @@ class _PassesTabState extends State<PassesTab> {
     if (widget.active && !old.active) _load(silent: true);
   }
 
+  Future<void> _host() async {
+    final published = await HostPlanScreen.open(context);
+    if (published == true && mounted) await _load(silent: true);
+  }
+
   Future<void> _load({bool silent = false}) async {
     if (!silent && mounted) setState(() => _loading = true);
     try {
@@ -65,10 +71,10 @@ class _PassesTabState extends State<PassesTab> {
   }
 
   static String _describe(Object e) => switch (e) {
-        ApiException(:final message) => message,
-        TimeoutException() => 'The connection is slow. Pull down to try again.',
-        _ => 'Couldn’t reach NYTO. Pull down to try again.',
-      };
+    ApiException(:final message) => message,
+    TimeoutException() => 'The connection is slow. Pull down to try again.',
+    _ => 'Couldn’t reach NYTO. Pull down to try again.',
+  };
 
   Future<void> _manage(Pass pass) async {
     final cancelled = await ManagePassSheet.show(context, pass);
@@ -79,9 +85,7 @@ class _PassesTabState extends State<PassesTab> {
 
   Future<void> _openChat(Pass p) async {
     HapticFeedback.selectionClick();
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => GroupChatScreen(ref: p.chat)),
-    );
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => GroupChatScreen(ref: p.chat)));
   }
 
   @override
@@ -93,13 +97,15 @@ class _PassesTabState extends State<PassesTab> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-            decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: DsColors.border))),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: DsColors.border)),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Semantics(header: true, child: Text('Your passes', style: DsText.title1)),
                 const SizedBox(height: 4),
-                Text('Tickets, table passes and entry codes, all in one place.', style: DsText.caption),
+                Text('Tickets, passes and entry codes, all in one place.', style: DsText.caption),
                 const SizedBox(height: 12),
                 DsSegmented(
                   items: const ['Upcoming', 'Past', 'Hosted'],
@@ -140,42 +146,47 @@ class _PassesTabState extends State<PassesTab> {
     }
     final b = book!;
     Widget empty(String title, String body) => ChatsEmpty(
-          icon: LucideIcons.ticket,
-          title: title,
-          body: body,
-          action: widget.onExplore == null
-              ? null
-              : DsButton('Explore plans', style: DsButtonStyle.ink, size: DsButtonSize.md, onTap: widget.onExplore),
-        );
+      icon: LucideIcons.ticket,
+      title: title,
+      body: body,
+      action: widget.onExplore == null
+          ? null
+          : DsButton('Explore plans', style: DsButtonStyle.ink, size: DsButtonSize.md, onTap: widget.onExplore),
+    );
     return switch (_lane) {
-      _Lane.upcoming => b.upcoming.isEmpty
-          ? _list([empty('Nothing booked yet', 'Pick a plan on Explore. Your entry code lands here the moment you book.')])
-          : _list([
-              for (final p in b.upcoming)
-                _PassCard(pass: p, onManage: () => _manage(p), onChat: () => _openChat(p)),
-            ]),
-      _Lane.past => b.past.isEmpty
-          ? _list([empty('No past plans yet', 'Plans you’ve been to, missed or cancelled show up here.')])
-          : _list([for (final p in b.past) _PassCard(pass: p)]),
-      _Lane.hosted => b.hosted.isEmpty
-          ? _list(const [
-              ChatsEmpty(
-                icon: LucideIcons.sparkles,
-                title: 'You haven’t hosted yet',
-                body: 'Soon you’ll be able to host your own plan for up to 8 people, right from Explore.',
-              ),
-            ])
-          : _list([for (final h in b.hosted) _HostedCard(plan: h)]),
+      _Lane.upcoming =>
+        b.upcoming.isEmpty
+            ? _list([
+                b.past.isEmpty
+                    ? empty('Nothing booked yet', 'Pick a plan on Explore. Your entry code lands here the moment you book.')
+                    : empty('Nothing coming up', 'Your next plan is one tap away. Entry codes land here the moment you book.'),
+              ])
+            : _list([for (final p in b.upcoming) _PassCard(pass: p, onManage: () => _manage(p), onChat: () => _openChat(p))]),
+      _Lane.past =>
+        b.past.isEmpty
+            ? _list([empty('No past plans yet', 'Plans you’ve been to, missed or cancelled show up here.')])
+            : _list([for (final p in b.past) _PassCard(pass: p)]),
+      _Lane.hosted =>
+        b.hosted.isEmpty
+            ? _list([
+                ChatsEmpty(
+                  icon: LucideIcons.sparkles,
+                  title: 'You haven’t hosted yet',
+                  body: 'Post a plan for up to 8 people. Pick a place and a time, and NYTO fills the spots.',
+                  action: DsButton('Host a plan', style: DsButtonStyle.ink, size: DsButtonSize.md, onTap: _host),
+                ),
+              ])
+            : _list([for (final h in b.hosted) _HostedCard(plan: h)]),
     };
   }
 
   Widget _list(List<Widget> children) => ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-        itemCount: children.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 14),
-        itemBuilder: (_, i) => children[i],
-      );
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+    itemCount: children.length,
+    separatorBuilder: (_, __) => const SizedBox(height: 14),
+    itemBuilder: (_, i) => children[i],
+  );
 }
 
 // ── Pass card ──────────────────────────────────────────────────────────────
@@ -190,10 +201,13 @@ class _PassCard extends StatelessWidget {
 
   void _shareWithCrew() {
     final p = pass;
-    SharePlus.instance.share(ShareParams(
-      text: 'I’ve booked ${p.seats} spots for ${p.title} · ${ChatClock.plan(p.startsAt)} · ${p.place}. '
-          'One’s yours! Show code ${p.code ?? ''} at the door, or find the plan on NYTO.',
-    ));
+    SharePlus.instance.share(
+      ShareParams(
+        text:
+            'I’ve booked ${p.seats} spots for ${p.title} · ${ChatClock.plan(p.startsAt)} · ${p.place}. '
+            'One’s yours! Show code ${p.code ?? ''} at the door, or find the plan on NYTO.',
+      ),
+    );
   }
 
   @override
@@ -232,7 +246,12 @@ class _PassCard extends StatelessWidget {
                       children: [
                         Text(ChatClock.plan(p.startsAt), style: DsText.micro.c(DsColors.dateGold)),
                         const SizedBox(height: 2),
-                        Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.title4.copyWith(color: Colors.white)),
+                        Text(
+                          p.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.title4.copyWith(color: Colors.white),
+                        ),
                       ],
                     ),
                   ),
@@ -246,8 +265,7 @@ class _PassCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (_upcoming && p.code != null) _CodeBox(pass: p, onManage: onManage!),
-                  if (_upcoming && p.code == null)
-                    Text('Your entry code appears here shortly.', style: DsText.caption),
+                  if (_upcoming && p.code == null) Text('Your entry code appears here shortly.', style: DsText.caption),
                   if (_upcoming) const SizedBox(height: 12),
                   Row(
                     children: [
@@ -267,18 +285,34 @@ class _PassCard extends StatelessWidget {
                   ),
                   if (_upcoming && onChat != null) ...[
                     const SizedBox(height: 12),
-                    Row(children: [
-                      Expanded(
-                        child: DsButton('Group chat', icon: LucideIcons.messageCircle, style: DsButtonStyle.soft, size: DsButtonSize.sm, expand: true, onTap: onChat),
-                      ),
-                      // Group bookings: send the plan to the friends you booked for.
-                      if (p.seats > 1) ...[
-                        const SizedBox(width: 8),
+                    Row(
+                      children: [
                         Expanded(
-                          child: DsButton('Invite crew', icon: LucideIcons.share2, style: DsButtonStyle.outline, size: DsButtonSize.sm, expand: true, onTap: _shareWithCrew),
+                          child: DsButton(
+                            'Group chat',
+                            icon: LucideIcons.messageCircle,
+                            style: DsButtonStyle.soft,
+                            size: DsButtonSize.sm,
+                            expand: true,
+                            onTap: onChat,
+                          ),
                         ),
+                        // Group bookings: send the plan to the friends you booked for.
+                        if (p.seats > 1) ...[
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: DsButton(
+                              'Invite crew',
+                              icon: LucideIcons.share2,
+                              style: DsButtonStyle.outline,
+                              size: DsButtonSize.sm,
+                              expand: true,
+                              onTap: _shareWithCrew,
+                            ),
+                          ),
+                        ],
                       ],
-                    ]),
+                    ),
                   ],
                 ],
               ),
@@ -305,44 +339,41 @@ class _CodeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        decoration: BoxDecoration(
-          color: DsColors.canvas,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: DsColors.border),
+    padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+    decoration: BoxDecoration(
+      color: DsColors.canvas,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: DsColors.border),
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('ENTRY CODE', style: DsText.eyebrow.copyWith(fontSize: 10, color: DsColors.muted)),
+              const SizedBox(height: 2),
+              Text(pass.code!, style: DsText.label.copyWith(letterSpacing: 1.6, fontFeatures: const [FontFeature.tabularFigures()])),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('ENTRY CODE', style: DsText.eyebrow.copyWith(fontSize: 10, color: DsColors.muted)),
-                  const SizedBox(height: 2),
-                  Text(
-                    pass.code!,
-                    style: DsText.label.copyWith(letterSpacing: 1.6, fontFeatures: const [FontFeature.tabularFigures()]),
-                  ),
-                ],
-              ),
-            ),
-            DsButton(
-              'QR pass',
-              icon: LucideIcons.qrCode,
-              style: DsButtonStyle.brand,
-              size: DsButtonSize.sm,
-              onTap: () => showPassQr(
-                context,
-                pass: EntryPass(code: pass.code!, seats: pass.seats, checkedIn: pass.checkedIn),
-                title: pass.title,
-                when: pass.startsAt,
-              ),
-            ),
-            const SizedBox(width: 6),
-            DsButton('Manage', style: DsButtonStyle.outline, size: DsButtonSize.sm, onTap: onManage),
-          ],
+        DsButton(
+          'QR pass',
+          icon: LucideIcons.qrCode,
+          style: DsButtonStyle.brand,
+          size: DsButtonSize.sm,
+          onTap: () => showPassQr(
+            context,
+            pass: EntryPass(code: pass.code!, seats: pass.seats, checkedIn: pass.checkedIn),
+            title: pass.title,
+            when: pass.startsAt,
+          ),
         ),
-      );
+        const SizedBox(width: 6),
+        DsButton('Manage', style: DsButtonStyle.outline, size: DsButtonSize.sm, onTap: onManage),
+      ],
+    ),
+  );
 }
 
 class _StatusBadge extends StatelessWidget {
@@ -410,11 +441,11 @@ class ManagePassSheet extends StatefulWidget {
   final Pass pass;
 
   static Future<bool?> show(BuildContext context, Pass pass) => showDsSheet<bool>(
-        context,
-        title: 'Manage your spot',
-        subtitle: pass.title,
-        builder: (_) => ManagePassSheet(pass: pass),
-      );
+    context,
+    title: 'Manage your spot',
+    subtitle: pass.title,
+    builder: (_) => ManagePassSheet(pass: pass),
+  );
 
   @override
   State<ManagePassSheet> createState() => _ManagePassSheetState();
@@ -460,33 +491,33 @@ class _ManagePassSheetState extends State<ManagePassSheet> {
 
     final (Color bg, Color fg, IconData icon, String head, String body) = switch (t?.tier) {
       _ when p.isFree && (t?.allowed ?? false) => (
-          DsColors.emeraldSoft,
-          DsColors.emeraldDeep,
-          LucideIcons.circleCheck,
-          'Free plan, nothing to refund',
-          'Cancelling frees your spot for someone else.$seatsNote',
-        ),
+        DsColors.emeraldSoft,
+        DsColors.emeraldDeep,
+        LucideIcons.circleCheck,
+        'Free plan, nothing to refund',
+        'Cancelling frees your spot for someone else.$seatsNote',
+      ),
       CancelTier.full => (
-          DsColors.emeraldSoft,
-          DsColors.emeraldDeep,
-          LucideIcons.circleCheck,
-          'Full refund: ${NytoFormat.inr(t!.refundAmount)}',
-          'You’re more than 24 hours out. Cancel before ${_clock(t.fullRefundUntil)} for 100% back.$seatsNote',
-        ),
+        DsColors.emeraldSoft,
+        DsColors.emeraldDeep,
+        LucideIcons.circleCheck,
+        'Full refund: ${NytoFormat.inr(t!.refundAmount)}',
+        'You’re more than 24 hours out. Cancel before ${_clock(t.fullRefundUntil)} for 100% back.$seatsNote',
+      ),
       CancelTier.half => (
-          DsColors.amberSoft,
-          DsColors.amberDeep,
-          LucideIcons.clock,
-          'Half refund: ${NytoFormat.inr(t!.refundAmount)}',
-          'It’s under 24 hours to go, so 50% comes back. Cancelling closes at ${_clock(t.cancelClosesAt)}.$seatsNote',
-        ),
+        DsColors.amberSoft,
+        DsColors.amberDeep,
+        LucideIcons.clock,
+        'Half refund: ${NytoFormat.inr(t!.refundAmount)}',
+        'It’s under 24 hours to go, so 50% comes back. Cancelling closes at ${_clock(t.cancelClosesAt)}.$seatsNote',
+      ),
       _ => (
-          DsColors.cream,
-          DsColors.ink2,
-          LucideIcons.lock,
-          'Too close to cancel',
-          'Plans can’t be cancelled in the last 3 hours. If something’s come up, message NYTO and we’ll help.',
-        ),
+        DsColors.cream,
+        DsColors.ink2,
+        LucideIcons.lock,
+        'Too close to cancel',
+        'Plans can’t be cancelled in the last 3 hours. If something’s come up, message NYTO and we’ll help.',
+      ),
     };
     final allowed = t?.allowed ?? false;
     final refund = t?.refundAmount ?? 0;
@@ -518,10 +549,7 @@ class _ManagePassSheetState extends State<ManagePassSheet> {
         ),
         const SizedBox(height: 12),
         const _PolicyTable(),
-        if (_error != null) ...[
-          const SizedBox(height: 12),
-          Text(_error!, style: DsText.caption.c(DsColors.danger)),
-        ],
+        if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: DsText.caption.c(DsColors.danger))],
         const SizedBox(height: 18),
         if (allowed) ...[
           DsButton(
@@ -534,10 +562,15 @@ class _ManagePassSheetState extends State<ManagePassSheet> {
           const SizedBox(height: 10),
           DsButton('Keep my spot', style: DsButtonStyle.soft, expand: true, onTap: _busy ? null : () => Navigator.pop(context)),
         ] else ...[
-          DsButton('Message NYTO', icon: LucideIcons.messageCircle, expand: true, onTap: () {
-            Navigator.pop(context);
-            showOpenTicketSheet(context);
-          }),
+          DsButton(
+            'Message NYTO',
+            icon: LucideIcons.messageCircle,
+            expand: true,
+            onTap: () {
+              Navigator.pop(context);
+              showOpenTicketSheet(context);
+            },
+          ),
         ],
       ],
     );
@@ -550,14 +583,14 @@ class _PolicyTable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget row(String when, String what, {bool last = false}) => Padding(
-          padding: EdgeInsets.only(bottom: last ? 0 : 8),
-          child: Row(
-            children: [
-              Expanded(child: Text(when, style: DsText.caption)),
-              Text(what, style: DsText.micro.c(DsColors.ink)),
-            ],
-          ),
-        );
+      padding: EdgeInsets.only(bottom: last ? 0 : 8),
+      child: Row(
+        children: [
+          Expanded(child: Text(when, style: DsText.caption)),
+          Text(what, style: DsText.micro.c(DsColors.ink)),
+        ],
+      ),
+    );
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -580,27 +613,26 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: 3,
-        separatorBuilder: (_, __) => const SizedBox(height: 14),
-        itemBuilder: (_, __) => const DsCard(
-          padding: EdgeInsets.zero,
-          clip: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              DsSkeleton(height: 120, radius: 0),
-              Padding(
-                padding: EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [DsSkeleton(height: 48, radius: 16), SizedBox(height: 12), DsSkeleton(width: 180, height: 12)],
-                ),
-              ),
-            ],
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(16),
+    itemCount: 3,
+    separatorBuilder: (_, __) => const SizedBox(height: 14),
+    itemBuilder: (_, __) => const DsCard(
+      padding: EdgeInsets.zero,
+      clip: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DsSkeleton(height: 120, radius: 0),
+          Padding(
+            padding: EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [DsSkeleton(height: 48, radius: 16), SizedBox(height: 12), DsSkeleton(width: 180, height: 12)],
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }
-

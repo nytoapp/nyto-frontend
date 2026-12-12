@@ -161,14 +161,14 @@ class _NotificationPreferencesScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _GroupHeader(
-          title: 'Your booked nights',
-          body: 'Venue details, your table reveal and reminders.',
+          title: 'Your booked plans',
+          body: 'Venue details, your group chat opening and reminders.',
         ),
         _channels(_eventPush, _eventEmail, _eventSms),
         const SizedBox(height: NytoSpace.section),
         const _GroupHeader(
           title: 'Last-minute seats',
-          body: 'When a seat opens up close to dinner.',
+          body: 'When a spot opens up close to the start.',
         ),
         _channels(_lastPush, _lastEmail, _lastSms),
       ],

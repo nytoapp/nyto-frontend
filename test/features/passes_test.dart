@@ -21,7 +21,7 @@ void main() {
     });
     expect(p.status, PassStatus.cancelled);
     expect(p.code, isNull);
-    expect(p.spotsLine, '4 spots · private table');
+    expect(p.spotsLine, '4 spots · private group');
     expect(p.refundAmount, 859);
     expect(p.refundDone, isTrue);
     expect(p.cancel!.tier, CancelTier.half);

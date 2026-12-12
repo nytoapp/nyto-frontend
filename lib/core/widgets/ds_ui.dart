@@ -114,6 +114,50 @@ class DsButton extends StatelessWidget {
   }
 }
 
+/// Quiet text action ("Change number", "Resend code"). Ink by default; dims
+/// when [onPressed] is null. Keeps a 44px tap target.
+class DsTextButton extends StatelessWidget {
+  const DsTextButton({super.key, required this.label, required this.onPressed, this.icon, this.color = DsColors.ink});
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final fg = enabled ? color : DsColors.faint;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      excludeSemantics: true,
+      onTap: onPressed,
+      child: NytoPressable(
+        onTap: onPressed,
+        scale: 0.97,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[Icon(icon, size: 16, color: fg), const SizedBox(width: 6)],
+                Text(
+                  label,
+                  style: DsText.label.c(fg).copyWith(decoration: TextDecoration.underline, decorationColor: fg.withValues(alpha: 0.35)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Round icon button (back, share, bell). Optional red dot.
 class DsIconButton extends StatelessWidget {
   const DsIconButton(this.icon, {super.key, required this.onTap, this.dot = false, this.filled = true, this.size = 40, this.tooltip});
@@ -133,35 +177,46 @@ class DsIconButton extends StatelessWidget {
       child: NytoPressable(
         onTap: onTap,
         scale: 0.92,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: filled ? DsColors.card : Colors.transparent,
-            shape: BoxShape.circle,
-            border: filled ? Border.all(color: DsColors.border) : null,
-          ),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(icon, size: size * 0.46, color: DsColors.ink),
-              if (dot)
-                Positioned(
-                  top: size * 0.2,
-                  right: size * 0.22,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: DsColors.terracotta,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 1.6),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        // Small visual buttons still get a full-size finger target.
+        child: SizedBox.square(
+          dimension: size < minTapTarget ? minTapTarget : size,
+          child: Center(child: _face()),
         ),
+      ),
+    );
+  }
+
+  /// Minimum touch target (Apple HIG 44pt; Material asks for 48dp).
+  static const double minTapTarget = 44;
+
+  Widget _face() {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: filled ? DsColors.card : Colors.transparent,
+        shape: BoxShape.circle,
+        border: filled ? Border.all(color: DsColors.border) : null,
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Icon(icon, size: size * 0.46, color: DsColors.ink),
+          if (dot)
+            Positioned(
+              top: size * 0.2,
+              right: size * 0.22,
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: DsColors.terracotta,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.6),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -251,10 +306,7 @@ class DsFilterPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(label, style: DsText.labelSm.c(fg)),
-            if (dropdown) ...[
-              const SizedBox(width: 4),
-              Icon(LucideIcons.chevronDown, size: 15, color: fg.withValues(alpha: 0.7)),
-            ],
+            if (dropdown) ...[const SizedBox(width: 4), Icon(LucideIcons.chevronDown, size: 15, color: fg.withValues(alpha: 0.7))],
           ],
         ),
       ),

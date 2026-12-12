@@ -1,20 +1,19 @@
-import 'package:flutter/material.dart';
-
-import 'package:nyto_app/features/onboarding/models/bubble_carousel_item.dart';
 import 'package:nyto_app/features/onboarding/interest_catalog.dart';
 
 export 'package:nyto_app/features/onboarding/interest_catalog.dart';
 
 /// Shared onboarding state for the short Get started → home path.
 class OnboardingData {
-  /// Goals → … → notifications (verification is at booking / Profile).
+  /// Welcome → intents → interests → phone → code → gender → name →
+  /// birthday → social energy → notifications. Verification happens later,
+  /// at booking or from Profile.
   static const totalSteps = 10;
 
-  /// Max interests at signup; deeper topics come at booking.
-  static const maxInterests = 5;
+  /// Max interests at signup; the full catalogue is editable from Profile.
+  static const maxInterests = 8;
 
-  final Set<String> goals = {};
-  final Set<String> nightPreferences = {};
+  /// "What brings you to NYTO?" ids — see steps/intents_step.dart.
+  final Set<String> intents = {};
   String? gender;
   String authMethod = 'phone'; // phone | email | google | apple | facebook
   String? googleAccount;
@@ -25,11 +24,14 @@ class OnboardingData {
   String phone = '';
   String countryDial = '+91';
   String countryCode = 'IN';
+
   /// ISO yyyy-MM-dd when set.
   String? dateOfBirth;
+
   /// introverted | ambiverted | extroverted
   String? socialEnergy;
   final Set<String> interests = {};
+
   /// Custom interests added via search (id → display label). AI later.
   final Map<String, String> customInterestLabels = {};
   bool notificationsEnabled = false;
@@ -46,12 +48,6 @@ class OnboardingData {
     }
     return customInterestLabels[id]?.toLowerCase() ?? 'what you love';
   }
-
-  /// Display labels of the chosen evening types, in carousel order.
-  List<String> get nightPreferenceLabels => [
-        for (final item in OnboardingOptions.nightPreferences)
-          if (nightPreferences.contains(item.id)) item.title,
-      ];
 
   /// Display labels of the chosen interests, in picking order.
   List<String> get interestLabels {
@@ -80,9 +76,7 @@ class OnboardingData {
     if (name.isNotEmpty) body['firstName'] = name;
     if (gender != null && gender!.isNotEmpty) body['gender'] = gender;
     if (interests.isNotEmpty) body['interests'] = interests.toList();
-    if (nightPreferences.isNotEmpty) {
-      body['nightPreferences'] = nightPreferences.toList();
-    }
+    if (intents.isNotEmpty) body['intents'] = intents.toList();
     if (dateOfBirth != null && dateOfBirth!.isNotEmpty) {
       body['dateOfBirth'] = dateOfBirth;
     }
@@ -97,14 +91,7 @@ class OnboardingData {
 }
 
 class CountryDial {
-  const CountryDial({
-    required this.code,
-    required this.name,
-    required this.dial,
-    required this.flag,
-    this.minLen = 8,
-    this.maxLen = 12,
-  });
+  const CountryDial({required this.code, required this.name, required this.dial, required this.flag, this.minLen = 8, this.maxLen = 12});
 
   final String code;
   final String name;
@@ -115,82 +102,9 @@ class CountryDial {
 }
 
 class OnboardingOptions {
-  static const goals = <({String id, String label, String hint})>[
-    (
-      id: 'discover',
-      label: 'Discover',
-      hint: 'Show me evenings worth going out for.',
-    ),
-    (
-      id: 'meet',
-      label: 'Meet',
-      hint: 'I want to meet interesting new people.',
-    ),
-    (
-      id: 'join',
-      label: 'Join',
-      hint: 'I want to find my regular crowd.',
-    ),
-    (
-      id: 'build',
-      label: 'Build',
-      hint: 'I want to host and grow my own community.',
-    ),
-    (
-      id: 'surprise_me',
-      label: 'Surprise me',
-      hint: 'Take me somewhere I wouldn’t go on my own.',
-    ),
-  ];
-
-  static final nightPreferences = <BubbleCarouselItem>[
-    const BubbleCarouselItem(
-      id: 'dinner_supper',
-      title: 'Dinner & supper clubs',
-      description: 'Good food. New people. Great conversations.',
-      icon: Icons.restaurant_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'drinks_nightlife',
-      title: 'Drinks & nightlife',
-      description: 'Bars, lounges, parties and late nights.',
-      icon: Icons.local_bar_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'fitness_wellness',
-      title: 'Fitness & wellness',
-      description: 'Workouts, runs, sports and active experiences.',
-      icon: Icons.fitness_center_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'lunch_day',
-      title: 'Lunch & day plans',
-      description: 'Brunches, lunches and daytime experiences.',
-      icon: Icons.wb_sunny_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'parties_celebrations',
-      title: 'Parties & celebrations',
-      description: 'Something social, energetic and fun.',
-      icon: Icons.celebration_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'interesting_people',
-      title: 'Interesting people',
-      description: 'Founders, creatives, professionals and communities.',
-      icon: Icons.groups_rounded,
-    ),
-    const BubbleCarouselItem(
-      id: 'something_different',
-      title: 'Something different',
-      description: 'Give me experiences I wouldn’t normally find.',
-      icon: Icons.auto_awesome_rounded,
-    ),
-  ];
-
   static const genders = <({String id, String label})>[
-    (id: 'man', label: 'Man'),
     (id: 'woman', label: 'Woman'),
+    (id: 'man', label: 'Man'),
     (id: 'nonbinary', label: 'Non-binary'),
     (id: 'skip', label: 'Prefer not to say'),
   ];
@@ -199,59 +113,23 @@ class OnboardingOptions {
 
   /// Flat list for lookups / legacy.
   static List<({String id, String label})> get interests => [
-        for (final g in interestGroups)
-          for (final i in g.items) (id: i.id, label: i.label),
-      ];
+    for (final g in interestGroups)
+      for (final i in g.items) (id: i.id, label: i.label),
+  ];
 
   static const socialEnergies = <({String id, String label, String hint})>[
-    (
-      id: 'introverted',
-      label: 'Introverted',
-      hint: 'I prefer smaller groups or one-on-one conversations.',
-    ),
-    (
-      id: 'ambiverted',
-      label: 'Ambiverted',
-      hint: 'I enjoy both. It depends on the moment.',
-    ),
-    (
-      id: 'extroverted',
-      label: 'Extroverted',
-      hint: 'I love being around people. It gives me energy.',
-    ),
+    (id: 'introverted', label: 'Introverted', hint: 'I prefer smaller groups or one-on-one conversations.'),
+    (id: 'ambiverted', label: 'Ambiverted', hint: 'I enjoy both. It depends on the moment.'),
+    (id: 'extroverted', label: 'Extroverted', hint: 'I love being around people. It gives me energy.'),
   ];
 
   static const socialProof = <({String name, String city, String quote})>[
-    (
-      name: 'Ananya',
-      city: 'Hyderabad',
-      quote: 'I came for dinner. Left with three people I actually text.',
-    ),
-    (
-      name: 'Rahul',
-      city: 'Banjara Hills',
-      quote: 'No awkward apps. Just a table and good timing.',
-    ),
-    (
-      name: 'Meera',
-      city: 'Jubilee Hills',
-      quote: 'Felt curated, not random. That mattered.',
-    ),
-    (
-      name: 'Dev',
-      city: 'Gachibowli',
-      quote: 'Finally a Friday that isn’t the same group chat.',
-    ),
-    (
-      name: 'Sara',
-      city: 'Madhapur',
-      quote: 'Showed up alone. Didn’t feel alone for a second.',
-    ),
-    (
-      name: 'Arjun',
-      city: 'Hyderabad',
-      quote: 'The matching is quiet but spot on.',
-    ),
+    (name: 'Ananya', city: 'Hyderabad', quote: 'I came for dinner. Left with three people I actually text.'),
+    (name: 'Rahul', city: 'Banjara Hills', quote: 'No awkward apps. Just a table and good timing.'),
+    (name: 'Meera', city: 'Jubilee Hills', quote: 'Felt curated, not random. That mattered.'),
+    (name: 'Dev', city: 'Gachibowli', quote: 'Finally a Friday that isn’t the same group chat.'),
+    (name: 'Sara', city: 'Madhapur', quote: 'Showed up alone. Didn’t feel alone for a second.'),
+    (name: 'Arjun', city: 'Hyderabad', quote: 'The matching is quiet but spot on.'),
   ];
 
   static const countries = <CountryDial>[

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 
-/// Ink pill used across the auth flow — a thin wrapper over [NytoButton] so
+/// Ink pill used across the auth flow — a thin wrapper over [DsButton] so
 /// auth reads exactly like the rest of the app.
 class AuthPrimaryButton extends StatelessWidget {
   const AuthPrimaryButton({
@@ -23,11 +23,12 @@ class AuthPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final button = NytoButton(
-      label: label,
+    final button = DsButton(
+      label,
       icon: icon,
       loading: loading,
-      onPressed: enabled ? onPressed : null,
+      expand: true,
+      onTap: enabled ? onPressed : null,
     );
     if (semanticsLabel == null) return button;
     return Semantics(

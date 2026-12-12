@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 
 /// Searchable country-code sheet. Returns the chosen [CountryDial].
-Future<CountryDial?> showCountryCodeSheet(
-  BuildContext context, {
-  required CountryDial selected,
-}) {
+Future<CountryDial?> showCountryCodeSheet(BuildContext context, {required CountryDial selected}) {
   return showModalBottomSheet<CountryDial>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    barrierColor: NytoColors.headline.withValues(alpha: 0.4),
+    barrierColor: DsColors.ink.withValues(alpha: 0.4),
     builder: (ctx) => _CountrySheet(selected: selected),
   );
 }
@@ -35,10 +33,7 @@ class _CountrySheetState extends State<_CountrySheet> {
     final digits = q.replaceAll(RegExp(r'[^0-9]'), '');
     return [
       for (final c in OnboardingOptions.countries)
-        if (c.name.toLowerCase().contains(q) ||
-            c.code.toLowerCase() == q ||
-            (digits.isNotEmpty && c.dial.contains(digits)))
-          c,
+        if (c.name.toLowerCase().contains(q) || c.code.toLowerCase() == q || (digits.isNotEmpty && c.dial.contains(digits))) c,
     ];
   }
 
@@ -57,10 +52,8 @@ class _CountrySheetState extends State<_CountrySheet> {
         builder: (_, scroll) {
           return Container(
             decoration: const BoxDecoration(
-              color: NytoColors.surfaceElevated,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(NytoRadius.sheet),
-              ),
+              color: DsColors.card,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(NytoRadius.sheet)),
             ),
             child: Column(
               children: [
@@ -68,20 +61,14 @@ class _CountrySheetState extends State<_CountrySheet> {
                 Container(
                   width: 36,
                   height: 4,
-                  decoration: BoxDecoration(
-                    color: NytoColors.borderStrong,
-                    borderRadius: BorderRadius.circular(NytoRadius.pill),
-                  ),
+                  decoration: BoxDecoration(color: DsColors.borderStrong, borderRadius: BorderRadius.circular(NytoRadius.pill)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 18, 24, 12),
                   child: Row(
                     children: [
                       Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text('Country code', style: NytoText.title2),
-                        ),
+                        child: Semantics(header: true, child: Text('Country code', style: DsText.title2)),
                       ),
                     ],
                   ),
@@ -91,14 +78,11 @@ class _CountrySheetState extends State<_CountrySheet> {
                   child: TextField(
                     onChanged: (v) => setState(() => _query = v),
                     textInputAction: TextInputAction.search,
-                    style: NytoText.body,
+                    style: DsText.body,
                     decoration: const InputDecoration(
                       hintText: 'Search country or code',
                       prefixIcon: Icon(Icons.search_rounded, size: 20),
-                      contentPadding: EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     ),
                   ),
                 ),
@@ -111,8 +95,7 @@ class _CountrySheetState extends State<_CountrySheet> {
                             NytoEmptyState(
                               icon: Icons.public_rounded,
                               title: 'No matches',
-                              message:
-                                  'We don’t support numbers from “${_query.trim()}” yet.',
+                              message: 'We don’t support numbers from “${_query.trim()}” yet.',
                             ),
                           ],
                         )
@@ -120,17 +103,11 @@ class _CountrySheetState extends State<_CountrySheet> {
                           controller: scroll,
                           padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                           itemCount: matches.length,
-                          separatorBuilder: (_, __) =>
-                              const NytoDivider(indent: 56),
+                          separatorBuilder: (_, __) => const NytoDivider(indent: 56),
                           itemBuilder: (_, i) {
                             final c = matches[i];
-                            final isSelected = c.code == widget.selected.code &&
-                                c.dial == widget.selected.dial;
-                            return _CountryRow(
-                              country: c,
-                              selected: isSelected,
-                              onTap: () => Navigator.pop(context, c),
-                            );
+                            final isSelected = c.code == widget.selected.code && c.dial == widget.selected.dial;
+                            return _CountryRow(country: c, selected: isSelected, onTap: () => Navigator.pop(context, c));
                           },
                         ),
                 ),
@@ -144,11 +121,7 @@ class _CountrySheetState extends State<_CountrySheet> {
 }
 
 class _CountryRow extends StatelessWidget {
-  const _CountryRow({
-    required this.country,
-    required this.selected,
-    required this.onTap,
-  });
+  const _CountryRow({required this.country, required this.selected, required this.onTap});
 
   final CountryDial country;
   final bool selected;
@@ -169,39 +142,24 @@ class _CountryRow extends StatelessWidget {
           height: 56,
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: selected ? NytoColors.ctaTint : Colors.transparent,
+            color: selected ? DsColors.cream : Colors.transparent,
             borderRadius: BorderRadius.circular(NytoRadius.sm),
           ),
           child: Row(
             children: [
-              SizedBox(
-                width: 32,
-                child: Text(country.flag, style: const TextStyle(fontSize: 22)),
-              ),
+              SizedBox(width: 32, child: Text(country.flag, style: const TextStyle(fontSize: 22))),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(
-                  country.name,
-                  style: NytoText.bodyStrong.copyWith(
-                    color: selected ? NytoColors.ctaDeep : NytoColors.headline,
-                  ),
-                ),
+                child: Text(country.name, style: DsText.bodyStrong.copyWith(color: selected ? DsColors.ink : DsColors.ink)),
               ),
               Text(
                 country.dial,
-                style: NytoText.mono.copyWith(
-                  fontSize: 14,
-                  color: selected ? NytoColors.ctaDeep : NytoColors.subtext,
+                style: DsText.label.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: selected ? DsColors.ink : DsColors.muted,
                 ),
               ),
-              if (selected) ...[
-                const SizedBox(width: 10),
-                const Icon(
-                  Icons.check_rounded,
-                  size: 18,
-                  color: NytoColors.cta,
-                ),
-              ],
+              if (selected) ...[const SizedBox(width: 10), const Icon(Icons.check_rounded, size: 18, color: DsColors.ink)],
             ],
           ),
         ),

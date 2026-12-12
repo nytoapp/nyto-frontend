@@ -6,18 +6,12 @@ import 'package:nyto_app/core/theme/ds_tokens.dart';
 /// Every parser is forgiving: a missing or malformed field falls back to a
 /// safe default instead of throwing, so one odd row never blanks the list.
 
-String _str(Object? v, [String fallback = '']) =>
-    v is String ? v : (v == null ? fallback : '$v');
-int _int(Object? v, [int fallback = 0]) =>
-    v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? fallback);
+String _str(Object? v, [String fallback = '']) => v is String ? v : (v == null ? fallback : '$v');
+int _int(Object? v, [int fallback = 0]) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? fallback);
 bool _bool(Object? v) => v == true;
-DateTime? _time(Object? v) =>
-    v is String ? DateTime.tryParse(v)?.toLocal() : null;
-Map<String, dynamic> _map(Object? v) =>
-    v is Map ? v.cast<String, dynamic>() : const {};
-List<Map<String, dynamic>> _list(Object? v) => v is List
-    ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList()
-    : const [];
+DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
+Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
+List<Map<String, dynamic>> _list(Object? v) => v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
 
 // ── Group chats ────────────────────────────────────────────────────────────
 
@@ -25,8 +19,7 @@ enum GroupKind {
   table,
   meetup;
 
-  static GroupKind parse(Object? v) =>
-      _str(v).toUpperCase() == 'MEETUP' ? meetup : table;
+  static GroupKind parse(Object? v) => _str(v).toUpperCase() == 'MEETUP' ? meetup : table;
 
   /// Path segment and socket room prefix.
   String get key => name;
@@ -39,8 +32,7 @@ class GroupRef {
   final String id;
 
   @override
-  bool operator ==(Object other) =>
-      other is GroupRef && other.kind == kind && other.id == id;
+  bool operator ==(Object other) => other is GroupRef && other.kind == kind && other.id == id;
   @override
   int get hashCode => Object.hash(kind, id);
 }
@@ -52,34 +44,30 @@ enum ChatWindowState {
   closed;
 
   static ChatWindowState parse(Object? v) => switch (_str(v)) {
-        'ACTIVE' => active,
-        'GRACE_PERIOD' => grace,
-        _ => closed,
-      };
+    'ACTIVE' => active,
+    'GRACE_PERIOD' => grace,
+    _ => closed,
+  };
 }
 
 @immutable
 class ChatWindow {
-  const ChatWindow({required this.state, this.closesAt});
+  const ChatWindow({required this.state, this.closesAt, this.cancelled = false});
   final ChatWindowState state;
+
+  /// The plan was called off, rather than the chat having run its course.
+  final bool cancelled;
   final DateTime? closesAt;
 
   bool get canSend => state != ChatWindowState.closed;
 
-  factory ChatWindow.fromJson(Map<String, dynamic> j) => ChatWindow(
-        state: ChatWindowState.parse(j['state']),
-        closesAt: _time(j['chatClosesAt']),
-      );
+  factory ChatWindow.fromJson(Map<String, dynamic> j) =>
+      ChatWindow(state: ChatWindowState.parse(j['state']), closesAt: _time(j['chatClosesAt']), cancelled: j['cancelled'] == true);
 }
 
 @immutable
 class LastMessage {
-  const LastMessage({
-    required this.body,
-    required this.at,
-    required this.senderName,
-    required this.mine,
-  });
+  const LastMessage({required this.body, required this.at, required this.senderName, required this.mine});
   final String body;
   final DateTime at;
   final String senderName;
@@ -89,12 +77,7 @@ class LastMessage {
     final j = _map(raw);
     final at = _time(j['createdAt']);
     if (j.isEmpty || at == null) return null;
-    return LastMessage(
-      body: _str(j['body']).trim(),
-      at: at,
-      senderName: _str(j['senderName'], 'Someone'),
-      mine: _bool(j['mine']),
-    );
+    return LastMessage(body: _str(j['body']).trim(), at: at, senderName: _str(j['senderName'], 'Someone'), mine: _bool(j['mine']));
   }
 
   /// "You: …" / "Priya: …" preview line.
@@ -130,18 +113,18 @@ class GroupSummary {
   final int unreadCount;
 
   factory GroupSummary.fromJson(Map<String, dynamic> j) => GroupSummary(
-        ref: GroupRef(GroupKind.parse(j['kind']), _str(j['id'])),
-        title: _str(j['title'], 'Your plan'),
-        category: DsCategory.parse(_str(j['category'])),
-        coverImageUrl: j['coverImageUrl'] as String?,
-        place: _str(j['place']),
-        startsAt: _time(j['startsAt']) ?? DateTime.now(),
-        memberCount: _int(j['memberCount']),
-        capacity: _int(j['capacity'], 6),
-        window: ChatWindow.fromJson(_map(j['chat'])),
-        lastMessage: LastMessage.fromJson(j['lastMessage']),
-        unreadCount: _int(j['unreadCount']),
-      );
+    ref: GroupRef(GroupKind.parse(j['kind']), _str(j['id'])),
+    title: _str(j['title'], 'Your plan'),
+    category: DsCategory.parse(_str(j['category'])),
+    coverImageUrl: j['coverImageUrl'] as String?,
+    place: _str(j['place']),
+    startsAt: _time(j['startsAt']) ?? DateTime.now(),
+    memberCount: _int(j['memberCount']),
+    capacity: _int(j['capacity'], 6),
+    window: ChatWindow.fromJson(_map(j['chat'])),
+    lastMessage: LastMessage.fromJson(j['lastMessage']),
+    unreadCount: _int(j['unreadCount']),
+  );
 
   GroupSummary read() => unreadCount == 0
       ? this
@@ -170,11 +153,11 @@ enum HiState {
   connected;
 
   static HiState parse(Object? v) => switch (_str(v)) {
-        'sent' => sent,
-        'received' => received,
-        'connected' => connected,
-        _ => none,
-      };
+    'sent' => sent,
+    'received' => received,
+    'connected' => connected,
+    _ => none,
+  };
 }
 
 @immutable
@@ -232,19 +215,19 @@ class RosterMember {
   }
 
   RosterMember withHi(HiState hi, {String? threadId}) => RosterMember(
-        id: id,
-        firstName: firstName,
-        initial: initial,
-        verified: verified,
-        energy: energy,
-        oneLiner: oneLiner,
-        ageRange: ageRange,
-        isYou: isYou,
-        isHost: isHost,
-        guests: guests,
-        hi: hi,
-        threadId: threadId ?? this.threadId,
-      );
+    id: id,
+    firstName: firstName,
+    initial: initial,
+    verified: verified,
+    energy: energy,
+    oneLiner: oneLiner,
+    ageRange: ageRange,
+    isYou: isYou,
+    isHost: isHost,
+    guests: guests,
+    hi: hi,
+    threadId: threadId ?? this.threadId,
+  );
 }
 
 @immutable
@@ -272,10 +255,7 @@ class GroupMatch {
     final j = _map(raw);
     final line = _str(j['line']);
     if (line.isEmpty) return null;
-    return GroupMatch(
-      line: line,
-      interests: _list(j['interests']).map((i) => _str(i['label'])).where((s) => s.isNotEmpty).toList(),
-    );
+    return GroupMatch(line: line, interests: _list(j['interests']).map((i) => _str(i['label'])).where((s) => s.isNotEmpty).toList());
   }
 }
 
@@ -306,11 +286,7 @@ class GroupDetail {
     final s = _map(j['summary']);
     final roster = _list(j['roster']).map(RosterMember.fromJson).toList();
     return GroupDetail(
-      summary: GroupSummary.fromJson({
-        ...s,
-        'memberCount': roster.length,
-        'unreadCount': 0,
-      }),
+      summary: GroupSummary.fromJson({...s, 'memberCount': roster.length, 'unreadCount': 0}),
       pass: EntryPass.fromJson(j['pass']),
       roster: roster,
       openSpots: _int(j['openSpots']),
@@ -321,14 +297,14 @@ class GroupDetail {
   }
 
   GroupDetail withMember(RosterMember updated) => GroupDetail(
-        summary: summary,
-        pass: pass,
-        roster: [for (final m in roster) m.id == updated.id ? updated : m],
-        openSpots: openSpots,
-        isPrivate: isPrivate,
-        icebreaker: icebreaker,
-        match: match,
-      );
+    summary: summary,
+    pass: pass,
+    roster: [for (final m in roster) m.id == updated.id ? updated : m],
+    openSpots: openSpots,
+    isPrivate: isPrivate,
+    icebreaker: icebreaker,
+    match: match,
+  );
 }
 
 // ── Messages ───────────────────────────────────────────────────────────────
@@ -373,15 +349,15 @@ class ChatMessage {
   }
 
   ChatMessage copyWith({SendState? state}) => ChatMessage(
-        id: id,
-        body: body,
-        at: at,
-        senderId: senderId,
-        senderName: senderName,
-        senderInitial: senderInitial,
-        clientId: clientId,
-        state: state ?? this.state,
-      );
+    id: id,
+    body: body,
+    at: at,
+    senderId: senderId,
+    senderName: senderName,
+    senderInitial: senderInitial,
+    clientId: clientId,
+    state: state ?? this.state,
+  );
 }
 
 @immutable
@@ -390,10 +366,8 @@ class MessagePage {
   final List<ChatMessage> messages;
   final String? nextCursor;
 
-  factory MessagePage.fromJson(Map<String, dynamic> j) => MessagePage(
-        _list(j['messages']).map(ChatMessage.fromJson).toList(),
-        j['nextCursor'] as String?,
-      );
+  factory MessagePage.fromJson(Map<String, dynamic> j) =>
+      MessagePage(_list(j['messages']).map(ChatMessage.fromJson).toList(), j['nextCursor'] as String?);
 }
 
 // ── Private chats ──────────────────────────────────────────────────────────
@@ -404,10 +378,10 @@ enum ThreadStatus {
   declined;
 
   static ThreadStatus parse(Object? v) => switch (_str(v)) {
-        'ACTIVE' => active,
-        'DECLINED' => declined,
-        _ => pending,
-      };
+    'ACTIVE' => active,
+    'DECLINED' => declined,
+    _ => pending,
+  };
 }
 
 @immutable
@@ -457,12 +431,7 @@ class PrivateThread {
       originTitle: _map(j['origin'])['title'] as String?,
       lastMessage: lastAt == null
           ? null
-          : LastMessage(
-              body: _str(last['body']).trim(),
-              at: lastAt,
-              senderName: _str(last['senderName']),
-              mine: _bool(last['mine']),
-            ),
+          : LastMessage(body: _str(last['body']).trim(), at: lastAt, senderName: _str(last['senderName']), mine: _bool(last['mine'])),
       unreadCount: _int(j['unreadCount']),
       updatedAt: _time(j['updatedAt']) ?? DateTime.now(),
     );

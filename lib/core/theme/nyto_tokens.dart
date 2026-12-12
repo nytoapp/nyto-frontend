@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:nyto_app/core/theme/app_theme.dart';
 
 /// Spacing scale — 4/8/12/16/20/24/32. Use these, never ad-hoc numbers.
@@ -32,34 +31,13 @@ abstract final class NytoRadius {
 /// Elevation is a hairline plus one very soft shadow — never heavy.
 abstract final class NytoShadow {
   /// `0 8px 24px -12px rgba(15,23,42,.14)` from the spec.
-  static const card = [
-    BoxShadow(
-      color: Color(0x2E3A2E1C),
-      blurRadius: 24,
-      spreadRadius: -12,
-      offset: Offset(0, 8),
-    ),
-  ];
+  static const card = [BoxShadow(color: Color(0x2E3A2E1C), blurRadius: 24, spreadRadius: -12, offset: Offset(0, 8))];
 
   /// Floating chrome (bottom nav, sticky footers).
-  static const float = [
-    BoxShadow(
-      color: Color(0x293A2E1C),
-      blurRadius: 32,
-      spreadRadius: -10,
-      offset: Offset(0, 12),
-    ),
-  ];
+  static const float = [BoxShadow(color: Color(0x293A2E1C), blurRadius: 32, spreadRadius: -10, offset: Offset(0, 12))];
 
   /// Dark hero cards and tickets sitting on the paper ground.
-  static const hero = [
-    BoxShadow(
-      color: Color(0x3317211B),
-      blurRadius: 32,
-      spreadRadius: -14,
-      offset: Offset(0, 16),
-    ),
-  ];
+  static const hero = [BoxShadow(color: Color(0x3317211B), blurRadius: 32, spreadRadius: -14, offset: Offset(0, 16))];
 }
 
 /// Brand gradients — the only dark surfaces allowed on light screens.
@@ -101,129 +79,137 @@ abstract final class NytoGradients {
 /// use the `.on(color)` helper below.
 abstract final class NytoText {
   // ── Serif (DM Serif Display) ───────────────────────────────────────────
-  static TextStyle get display => GoogleFonts.dmSerifDisplay(
-        fontSize: 38,
-        height: 1.05,
-        letterSpacing: -0.8,
-        color: NytoColors.headline,
-      );
+  static TextStyle get display => TextStyle(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w700,
+    fontSize: 38,
+    height: 1.05,
+    letterSpacing: -0.8,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get title1 => GoogleFonts.dmSerifDisplay(
-        fontSize: 32,
-        height: 1.08,
-        letterSpacing: -0.6,
-        color: NytoColors.headline,
-      );
+  static TextStyle get title1 => TextStyle(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w700,
+    fontSize: 32,
+    height: 1.08,
+    letterSpacing: -0.6,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get title2 => GoogleFonts.dmSerifDisplay(
-        fontSize: 26,
-        height: 1.12,
-        letterSpacing: -0.4,
-        color: NytoColors.headline,
-      );
+  static TextStyle get title2 => TextStyle(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w700,
+    fontSize: 26,
+    height: 1.12,
+    letterSpacing: -0.4,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get title3 => GoogleFonts.dmSerifDisplay(
-        fontSize: 21,
-        height: 1.18,
-        letterSpacing: -0.2,
-        color: NytoColors.headline,
-      );
+  static TextStyle get title3 => TextStyle(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w700,
+    fontSize: 21,
+    height: 1.18,
+    letterSpacing: -0.2,
+    color: NytoColors.headline,
+  );
 
   /// Prices and big stat numbers.
-  static TextStyle get figure => GoogleFonts.dmSerifDisplay(
-        fontSize: 24,
-        height: 1.0,
-        letterSpacing: -0.4,
-        color: NytoColors.headline,
-      );
+  static TextStyle get figure => TextStyle(
+    fontFamily: 'Fraunces',
+    fontWeight: FontWeight.w700,
+    fontSize: 24,
+    height: 1.0,
+    letterSpacing: -0.4,
+    color: NytoColors.headline,
+  );
 
   // ── Sans (DM Sans) ─────────────────────────────────────────────────────
-  static TextStyle get headline => GoogleFonts.dmSans(
-        fontSize: 17,
-        height: 1.3,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.3,
-        color: NytoColors.headline,
-      );
+  static TextStyle get headline => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 17,
+    height: 1.3,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.3,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get body => GoogleFonts.dmSans(
-        fontSize: 15,
-        height: 1.5,
-        fontWeight: FontWeight.w400,
-        letterSpacing: -0.1,
-        color: NytoColors.headline,
-      );
+  static TextStyle get body => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 15,
+    height: 1.5,
+    fontWeight: FontWeight.w400,
+    letterSpacing: -0.1,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get bodyStrong => GoogleFonts.dmSans(
-        fontSize: 15,
-        height: 1.4,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
-        color: NytoColors.headline,
-      );
+  static TextStyle get bodyStrong => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 15,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get callout => GoogleFonts.dmSans(
-        fontSize: 14,
-        height: 1.45,
-        fontWeight: FontWeight.w400,
-        color: NytoColors.subtext,
-      );
+  static TextStyle get callout =>
+      TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 14, height: 1.45, fontWeight: FontWeight.w400, color: NytoColors.subtext);
 
-  static TextStyle get footnote => GoogleFonts.dmSans(
-        fontSize: 13,
-        height: 1.4,
-        fontWeight: FontWeight.w500,
-        color: NytoColors.subtext,
-      );
+  static TextStyle get footnote =>
+      TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 13, height: 1.4, fontWeight: FontWeight.w500, color: NytoColors.subtext);
 
-  static TextStyle get caption => GoogleFonts.dmSans(
-        fontSize: 12,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: NytoColors.muted,
-      );
+  static TextStyle get caption =>
+      TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 12, height: 1.3, fontWeight: FontWeight.w500, color: NytoColors.muted);
 
   /// 11px caps with wide tracking — sits above a serif title.
-  static TextStyle get eyebrow => GoogleFonts.dmSans(
-        fontSize: 11,
-        height: 1.2,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.4,
-        color: NytoColors.muted,
-      );
+  static TextStyle get eyebrow => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 11,
+    height: 1.2,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 1.4,
+    color: NytoColors.muted,
+  );
 
-  static TextStyle get button => GoogleFonts.dmSans(
-        fontSize: 16,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.2,
-        color: NytoColors.headline,
-      );
+  static TextStyle get button => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 16,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get label => GoogleFonts.dmSans(
-        fontSize: 13,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-        letterSpacing: -0.1,
-        color: NytoColors.headline,
-      );
+  static TextStyle get label => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontSize: 13,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.1,
+    color: NytoColors.headline,
+  );
 
   // ── Mono (JetBrains Mono) ──────────────────────────────────────────────
-  static TextStyle get code => GoogleFonts.jetBrainsMono(
-        fontSize: 22,
-        height: 1.1,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 4,
-        color: NytoColors.headline,
-      );
+  static TextStyle get code => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontFeatures: const [FontFeature.tabularFigures()],
+    fontSize: 22,
+    height: 1.1,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 4,
+    color: NytoColors.headline,
+  );
 
-  static TextStyle get mono => GoogleFonts.jetBrainsMono(
-        fontSize: 13,
-        height: 1.2,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.6,
-        color: NytoColors.headline,
-      );
+  static TextStyle get mono => TextStyle(
+    fontFamily: 'PlusJakartaSans',
+    fontFeatures: const [FontFeature.tabularFigures()],
+    fontSize: 13,
+    height: 1.2,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.6,
+    color: NytoColors.headline,
+  );
 }
 
 extension NytoTextColor on TextStyle {

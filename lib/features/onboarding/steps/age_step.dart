@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/onboarding_data.dart';
 import 'package:nyto_app/features/onboarding/widgets/age_reveal.dart';
@@ -6,11 +8,7 @@ import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
 /// Date of birth with the 18+ gate, then the age reveal.
 class AgeStep extends StatefulWidget {
-  const AgeStep({
-    super.key,
-    required this.data,
-    required this.onContinue,
-  });
+  const AgeStep({super.key, required this.data, required this.onContinue});
 
   final OnboardingData data;
   final VoidCallback onContinue;
@@ -46,8 +44,7 @@ class _AgeStepState extends State<AgeStep> {
     if (dob == null) return null;
     final now = DateTime.now();
     var age = now.year - dob.year;
-    if (now.month < dob.month ||
-        (now.month == dob.month && now.day < dob.day)) {
+    if (now.month < dob.month || (now.month == dob.month && now.day < dob.day)) {
       age--;
     }
     return age;
@@ -83,12 +80,18 @@ class _AgeStepState extends State<AgeStep> {
       builder: (context, child) {
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-                  primary: NytoColors.cta,
-                  onPrimary: Colors.white,
-                  surface: NytoColors.surfaceElevated,
-                  onSurface: NytoColors.headline,
-                ),
+            colorScheme: Theme.of(
+              context,
+            ).colorScheme.copyWith(primary: DsColors.ink, onPrimary: Colors.white, surface: DsColors.card, onSurface: DsColors.ink),
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: DsColors.terracotta, textStyle: DsText.button),
+            ),
+            datePickerTheme: DatePickerThemeData(
+              backgroundColor: DsColors.card,
+              headerBackgroundColor: DsColors.cream,
+              headerForegroundColor: DsColors.ink,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DsRadius.lg)),
+            ),
           ),
           child: child!,
         );
@@ -105,14 +108,13 @@ class _AgeStepState extends State<AgeStep> {
     final age = _age;
     if (!_ok || _dob == null) {
       setState(() {
-        _error = age != null && age < _minAge
-            ? 'NYTO is for people 18 and over.'
-            : 'Choose your date of birth to continue.';
+        _error = age != null && age < _minAge ? 'NYTO is for people 18 and over.' : 'Choose your date of birth to continue.';
       });
       return;
     }
     final d = _dob!;
-    widget.data.dateOfBirth = '${d.year.toString().padLeft(4, '0')}-'
+    widget.data.dateOfBirth =
+        '${d.year.toString().padLeft(4, '0')}-'
         '${d.month.toString().padLeft(2, '0')}-'
         '${d.day.toString().padLeft(2, '0')}';
     widget.onContinue();
@@ -125,77 +127,66 @@ class _AgeStepState extends State<AgeStep> {
     final display = _display;
 
     return OnboardingScaffold(
-      step: 6,
+      step: 8,
       totalSteps: OnboardingData.totalSteps,
-      footer: NytoPrimaryButton(
-        label: 'Continue',
-        enabled: _ok,
-        onPressed: _ok ? _go : null,
-      ),
+      footer: NytoPrimaryButton(label: 'Continue', enabled: _ok, onPressed: _ok ? _go : null),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const OnboardingTitle(
             'When’s your birthday?',
-            subtitle: 'NYTO is 18+. We seat you with people around your age.',
+            subtitle: 'You must be 18+ to join NYTO. We match plans with people in a similar life stage.',
           ),
           const SizedBox(height: NytoSpace.xl),
           NytoReveal(
             index: 2,
             child: Semantics(
               button: true,
-              label: display == null
-                  ? 'Choose date of birth'
-                  : 'Date of birth, $display. Tap to change',
+              label: display == null ? 'Choose date of birth' : 'Date of birth, $display. Tap to change',
               excludeSemantics: true,
               onTap: _pick,
-              child: NytoCard(
+              child: NytoPressable(
                 onTap: _pick,
-                selected: display != null,
-                flat: true,
-                radius: NytoRadius.input,
-                padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Date of birth',
-                            style: NytoText.caption.copyWith(
-                              color: display != null
-                                  ? NytoColors.ctaDeep
-                                  : NytoColors.subtext,
+                scale: 0.98,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+                  decoration: BoxDecoration(
+                    color: DsColors.card,
+                    borderRadius: BorderRadius.circular(DsRadius.md),
+                    border: Border.all(color: display != null ? DsColors.ink : DsColors.border, width: display != null ? 2 : 1),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Date of birth', style: DsText.caption.copyWith(color: display != null ? DsColors.ink : DsColors.muted)),
+                            const SizedBox(height: 4),
+                            Text(
+                              display ?? 'Choose a date',
+                              style: DsText.headline.copyWith(fontSize: 18, color: display != null ? DsColors.ink : DsColors.faint),
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            display ?? 'Choose a date',
-                            style: NytoText.headline.copyWith(
-                              fontSize: 18,
-                              color: display != null
-                                  ? NytoColors.headline
-                                  : NytoColors.muted,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                    NytoIconTile(
-                      icon: Icons.calendar_today_rounded,
-                      size: 40,
-                      accent: display != null,
-                    ),
-                  ],
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: display != null ? DsColors.ink : DsColors.cream,
+                          borderRadius: BorderRadius.circular(DsRadius.xs),
+                        ),
+                        child: Icon(LucideIcons.calendarDays, size: 18, color: display != null ? Colors.white : DsColors.ink),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: NytoSpace.sm),
-            NytoErrorBanner(message: _error!),
-          ],
+          if (_error != null) ...[const SizedBox(height: NytoSpace.sm), NytoErrorBanner(message: _error!)],
           Expanded(
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 260),

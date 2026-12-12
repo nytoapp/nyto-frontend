@@ -9,11 +9,9 @@ import 'package:nyto_app/features/onboarding/steps/auth_step.dart';
 import 'package:nyto_app/features/onboarding/steps/energy_step.dart';
 import 'package:nyto_app/features/onboarding/steps/first_name_step.dart';
 import 'package:nyto_app/features/onboarding/steps/gender_step.dart';
-import 'package:nyto_app/features/onboarding/steps/goals_step.dart';
+import 'package:nyto_app/features/onboarding/steps/intents_step.dart';
 import 'package:nyto_app/features/onboarding/steps/interests_step.dart';
 import 'package:nyto_app/features/onboarding/steps/notifications_step.dart';
-import 'package:nyto_app/features/onboarding/steps/night_preferences_step.dart';
-import 'package:nyto_app/features/onboarding/steps/we_know_you_step.dart';
 import 'package:nyto_app/features/onboarding/widgets/onboarding_chrome.dart';
 
 /// Signed-in but profile onboarding still incomplete.
@@ -40,9 +38,9 @@ OnboardingData onboardingDataFromUser(AuthUser user) {
   return data;
 }
 
-/// PHASE 1 — Authentication boundary (pre-auth only).
+/// PHASE 1 — before sign-in. Steps 2–5 of 10 (step 1 is the welcome video).
 ///
-/// Goals → night prefs → Auth (phone / OTP / social).
+/// What brings you → what you're into → phone → code.
 ///
 /// On OTP/social success the entire stack (Welcome included) is wiped via
 /// [Navigator.pushAndRemoveUntil] and replaced by [PostAuthOnboardingFlow].
@@ -62,44 +60,32 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     Navigator.of(context).push(onboardingRoute(page));
   }
 
-  void _toNightPreferences() => _open(
-        NightPreferencesStep(data: _data, onContinue: _toAuth),
-      );
+  void _toInterests() => _open(InterestsStep(data: _data, onContinue: _toAuth));
 
   void _toAuth() {
     if (_openingAuth) return;
     _openingAuth = true;
-    Navigator.of(context)
-        .push(
-          onboardingRoute(
-            AuthStep(data: _data, onContinue: _enterPostAuth),
-          ),
-        )
-        .whenComplete(() {
+    Navigator.of(context).push(onboardingRoute(AuthStep(data: _data, onContinue: _enterPostAuth))).whenComplete(() {
       if (mounted) _openingAuth = false;
     });
   }
 
   /// Hard auth boundary — no auth routes remain in history.
   void _enterPostAuth() {
-    Navigator.of(context).pushAndRemoveUntil(
-      onboardingRoute(PostAuthOnboardingFlow(data: _data)),
-      (_) => false,
-    );
+    Navigator.of(context).pushAndRemoveUntil(onboardingRoute(PostAuthOnboardingFlow(data: _data)), (_) => false);
   }
 
   @override
   Widget build(BuildContext context) {
-    return GoalsStep(
-      data: _data,
-      onContinue: _toNightPreferences,
-    );
+    return IntentsStep(data: _data, onContinue: _toInterests);
   }
 }
 
-/// PHASE 2 — Profile onboarding (post-auth only).
+/// PHASE 2 — after sign-in. Steps 6–10 of 10.
 ///
-/// Gender → first name → age → energy → interests → … → Home.
+/// Gender → first name → birthday → social energy → notifications → Home.
+/// Answers from phase 1 (intents, interests) are saved the moment the
+/// account exists, so a cold start can never lose them.
 ///
 /// [GenderStep] is the stack root. Android / in-app Back never crosses into
 /// authentication. Name may pop back to Gender; Gender cannot pop further.
@@ -121,10 +107,21 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
   void initState() {
     super.initState();
     // Resume at the first missing required field (gender → name → DOB).
+    _savePreAuthAnswers();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _resumeFromProfile();
     });
+  }
+
+  /// Phase-1 answers were collected before there was an account to save
+  /// them to; persist them now.
+  void _savePreAuthAnswers() {
+    final body = <String, dynamic>{
+      if (_data.intents.isNotEmpty) 'intents': _data.intents.toList(),
+      if (_data.interests.isNotEmpty) 'interests': _data.interests.toList(),
+    };
+    _patchMe(body);
   }
 
   void _resumeFromProfile() {
@@ -178,10 +175,7 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
 
   void _goHome() {
     if (!mounted) return;
-    Navigator.of(context).pushAndRemoveUntil(
-      onboardingRoute(const HomeScreen()),
-      (_) => false,
-    );
+    Navigator.of(context).pushAndRemoveUntil(onboardingRoute(const HomeScreen()), (_) => false);
   }
 
   Future<void> _finish() async {
@@ -215,8 +209,8 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
           ),
         )
         .whenComplete(() {
-      if (mounted) _openingName = false;
-    });
+          if (mounted) _openingName = false;
+        });
   }
 
   void _openAge() {
@@ -238,27 +232,16 @@ class _PostAuthOnboardingFlowState extends State<PostAuthOnboardingFlow> {
           ),
         )
         .whenComplete(() {
-      if (mounted) _openingAge = false;
-    });
+          if (mounted) _openingAge = false;
+        });
   }
 
-  void _toEnergy() => _open(
-        EnergyStep(data: _data, onContinue: _toInterests),
-      );
+  void _toEnergy() => _open(EnergyStep(data: _data, onContinue: _toNotifications));
 
-  void _toInterests() => _open(
-        InterestsStep(data: _data, onContinue: _toCurating),
-      );
-
-  /// Straight to the summary — one recap screen, not two in a row.
-  void _toCurating() {
+  void _toNotifications() {
     _syncProfile();
-    _open(WeKnowYouStep(data: _data, onContinue: _toNotifications));
+    _open(NotificationsStep(data: _data, onFinish: _finish));
   }
-
-  void _toNotifications() => _open(
-        NotificationsStep(data: _data, onFinish: _finish),
-      );
 
   @override
   Widget build(BuildContext context) {

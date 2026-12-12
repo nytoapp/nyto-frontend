@@ -229,6 +229,9 @@ class PlanCard {
   /// Neighbourhood plus city, e.g. "Jubilee Hills, Hyderabad".
   String get place => area == null ? city : '$area, $city';
 
+  /// "Venue · Area, City", skipping whatever is missing.
+  String whereLine([String separator = ' · ']) => [venueName, place].where((s) => s.trim().isNotEmpty).join(separator);
+
   /// Badge text, e.g. "★ NYTO Original" or "Venue · SkyDeck Sports Collective".
   String get badge {
     final c = community;

@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:nyto_app/core/widgets/nyto_ui.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/onboarding/models/bubble_carousel_item.dart';
 
-/// Horizontal bubble field — PageView + continuous center scaling (stable on device).
+/// Horizontal bubble field — PageView + continuous centre scaling.
+///
+/// The centred bubble grows into a full-colour orb in its own gradient; the
+/// ones either side shrink and fade. Tapping a side bubble brings it to the
+/// centre; tapping the centred one calls [onToggleSelection] (if given).
 class BubbleCarousel extends StatefulWidget {
   const BubbleCarousel({
     super.key,
     required this.items,
     required this.selectedIds,
-    required this.onToggleSelection,
+    this.onToggleSelection,
     this.pageController,
     this.onFocusedIndexChanged,
     this.initialIndex = 0,
@@ -18,7 +23,7 @@ class BubbleCarousel extends StatefulWidget {
 
   final List<BubbleCarouselItem> items;
   final Set<String> selectedIds;
-  final ValueChanged<String> onToggleSelection;
+  final ValueChanged<String>? onToggleSelection;
   final PageController? pageController;
   final ValueChanged<int>? onFocusedIndexChanged;
   final int initialIndex;
@@ -40,15 +45,10 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
   void initState() {
     super.initState();
     if (widget.items.isNotEmpty) {
-      _focusedIndex =
-          widget.initialIndex.clamp(0, widget.items.length - 1);
+      _focusedIndex = widget.initialIndex.clamp(0, widget.items.length - 1);
     }
     _ownsPageController = widget.pageController == null;
-    _pageController = widget.pageController ??
-        PageController(
-          viewportFraction: _viewportFraction,
-          initialPage: _focusedIndex,
-        );
+    _pageController = widget.pageController ?? PageController(viewportFraction: _viewportFraction, initialPage: _focusedIndex);
     _pageController.addListener(_onPageMoved);
   }
 
@@ -62,8 +62,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
   }
 
   void _onPageMoved() {
-    if (!_pageController.hasClients ||
-        !_pageController.position.haveDimensions) {
+    if (!_pageController.hasClients || !_pageController.position.haveDimensions) {
       return;
     }
     final page = _pageController.page;
@@ -76,8 +75,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
   }
 
   double _currentPage() {
-    if (!_pageController.hasClients ||
-        !_pageController.position.haveDimensions) {
+    if (!_pageController.hasClients || !_pageController.position.haveDimensions) {
       return _focusedIndex.toDouble();
     }
     return _pageController.page ?? _focusedIndex.toDouble();
@@ -94,7 +92,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
     // Nearest bubble = select immediately (even while scroll is still settling).
     if (index == nearest) {
       HapticFeedback.lightImpact();
-      widget.onToggleSelection(widget.items[index].id);
+      widget.onToggleSelection?.call(widget.items[index].id);
       return;
     }
 
@@ -145,9 +143,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
         controller: _pageController,
         itemCount: widget.items.length,
         clipBehavior: Clip.none,
-        physics: const PageScrollPhysics(
-          parent: ClampingScrollPhysics(),
-        ),
+        physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),
         onPageChanged: (index) {
           _focusedIndex = index;
           widget.onFocusedIndexChanged?.call(index);
@@ -179,12 +175,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
                           width: _baseSize,
                           height: _baseSize,
                           child: RepaintBoundary(
-                            child: _BubbleOrb(
-                              item: item,
-                              selected: selected,
-                              focus: focus,
-                              iconScale: scale,
-                            ),
+                            child: _BubbleOrb(item: item, selected: selected, focus: focus, iconScale: scale),
                           ),
                         ),
                       ),
@@ -201,12 +192,7 @@ class _BubbleCarouselState extends State<BubbleCarousel> {
 }
 
 class _BubbleOrb extends StatelessWidget {
-  const _BubbleOrb({
-    required this.item,
-    required this.selected,
-    required this.focus,
-    required this.iconScale,
-  });
+  const _BubbleOrb({required this.item, required this.selected, required this.focus, required this.iconScale});
 
   final BubbleCarouselItem item;
   final bool selected;
@@ -214,31 +200,19 @@ class _BubbleOrb extends StatelessWidget {
   final double iconScale;
 
   Color _fill(int index) {
-    final rest = selected
-        ? BubbleCarouselTokens.selectedGradient
-        : BubbleCarouselTokens.unfocusedGradient;
-    return Color.lerp(
-          rest[index],
-          BubbleCarouselTokens.focusedGradient[index],
-          focus,
-        ) ??
-        rest[index];
+    final rest = selected ? [item.soft, item.soft] : const [DsColors.card, DsColors.cream];
+    final lit = item.gradient[index.clamp(0, item.gradient.length - 1)];
+    return Color.lerp(rest[index], lit, focus) ?? rest[index];
   }
 
   @override
   Widget build(BuildContext context) {
     final state = selected ? 'Selected' : 'Not selected';
-    final restIcon = selected ? NytoColors.cta : NytoColors.subtext;
+    final restIcon = selected ? item.accent : DsColors.muted;
     final iconColor = Color.lerp(restIcon, Colors.white, focus) ?? Colors.white;
-    final restBorder = selected ? NytoColors.cta : NytoColors.border;
-    final borderColor = Color.lerp(
-          restBorder,
-          selected
-              ? Colors.white.withValues(alpha: 0.9)
-              : Colors.white.withValues(alpha: 0.18),
-          focus,
-        ) ??
-        restBorder;
+    final restBorder = selected ? item.accent : DsColors.border;
+    final borderColor =
+        Color.lerp(restBorder, selected ? Colors.white.withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.18), focus) ?? restBorder;
 
     return Semantics(
       label: '${item.title}. ${item.description} $state.',
@@ -252,38 +226,25 @@ class _BubbleOrb extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [_fill(0), _fill(1)],
-                ),
-                border: Border.all(
-                  color: borderColor,
-                  width: selected ? 1.5 : 1,
-                ),
+                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_fill(0), _fill(1)]),
+                border: Border.all(color: borderColor, width: selected ? 1.5 : 1),
                 boxShadow: [
                   if (focus > 0.04)
                     BoxShadow(
-                      color: NytoColors.ctaDeep.withValues(alpha: 0.26 * focus),
+                      color: item.accent.withValues(alpha: 0.34 * focus),
                       blurRadius: 10 + focus * 10,
                       spreadRadius: -2,
                       offset: Offset(0, 3 + focus * 4),
                     ),
                   BoxShadow(
-                    color: NytoColors.headline.withValues(
-                      alpha: 0.05 * (1 - focus),
-                    ),
+                    color: DsColors.ink.withValues(alpha: 0.05 * (1 - focus)),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
                 ],
               ),
               child: Center(
-                child: Icon(
-                  item.icon,
-                  color: iconColor,
-                  size: 24 * iconScale.clamp(0.75, 1.05),
-                ),
+                child: Icon(item.icon, color: iconColor, size: 24 * iconScale.clamp(0.75, 1.05)),
               ),
             ),
           ),
@@ -295,18 +256,11 @@ class _BubbleOrb extends StatelessWidget {
                 width: 18,
                 height: 18,
                 decoration: BoxDecoration(
-                  color: Color.lerp(NytoColors.cta, Colors.white, focus),
+                  color: Color.lerp(item.accent, Colors.white, focus),
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: NytoColors.surfaceElevated,
-                    width: 1.5,
-                  ),
+                  border: Border.all(color: DsColors.card, width: 1.5),
                 ),
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 11,
-                  color: Color.lerp(Colors.white, NytoColors.ctaDeep, focus),
-                ),
+                child: Icon(LucideIcons.check, size: 11, color: Color.lerp(Colors.white, item.accent, focus)),
               ),
             ),
         ],
@@ -317,7 +271,9 @@ class _BubbleOrb extends StatelessWidget {
 
 /// Short affordance line — swipe + tap (kept minimal).
 class BubbleCarouselHint extends StatelessWidget {
-  const BubbleCarouselHint({super.key});
+  const BubbleCarouselHint({super.key, this.label = 'Swipe to explore, tap to choose'});
+
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -325,13 +281,9 @@ class BubbleCarouselHint extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.swipe_rounded, size: 15, color: NytoColors.muted),
+          const Icon(LucideIcons.moveHorizontal, size: 15, color: DsColors.faint),
           const SizedBox(width: 6),
-          Text(
-            'Swipe to explore, tap to choose',
-            textAlign: TextAlign.center,
-            style: NytoText.caption,
-          ),
+          Text(label, textAlign: TextAlign.center, style: DsText.caption.c(DsColors.faint)),
         ],
       ),
     );
@@ -340,12 +292,7 @@ class BubbleCarouselHint extends StatelessWidget {
 
 /// Title + description crossfaded to scroll position (same signal as bubbles).
 class BubbleFocusCopySynced extends StatelessWidget {
-  const BubbleFocusCopySynced({
-    super.key,
-    required this.items,
-    required this.pageController,
-    this.height = 96,
-  });
+  const BubbleFocusCopySynced({super.key, required this.items, required this.pageController, this.height = 96});
 
   final List<BubbleCarouselItem> items;
   final PageController pageController;
@@ -357,8 +304,7 @@ class BubbleFocusCopySynced extends StatelessWidget {
   }
 
   double _readPage() {
-    if (!pageController.hasClients ||
-        !pageController.position.haveDimensions) {
+    if (!pageController.hasClients || !pageController.position.haveDimensions) {
       return pageController.initialPage.toDouble();
     }
     return pageController.page ?? pageController.initialPage.toDouble();
@@ -411,12 +357,8 @@ class BubbleFocusCopySynced extends StatelessWidget {
   }
 }
 
-
 class _BubbleCopyBlock extends StatelessWidget {
-  const _BubbleCopyBlock({
-    required this.item,
-    required this.opacity,
-  });
+  const _BubbleCopyBlock({required this.item, required this.opacity});
 
   final BubbleCarouselItem item;
   final double opacity;
@@ -434,16 +376,10 @@ class _BubbleCopyBlock extends StatelessWidget {
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: NytoText.title2,
+              style: DsText.title2.c(DsColors.ink),
             ),
-            const SizedBox(height: NytoSpace.xs),
-            Text(
-              item.description,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: NytoText.body.copyWith(color: NytoColors.subtext),
-            ),
+            const SizedBox(height: 6),
+            Text(item.description, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.callout),
           ],
         ),
       ),

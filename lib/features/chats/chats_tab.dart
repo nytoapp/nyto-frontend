@@ -40,6 +40,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
   void _showRequests() {
     if (mounted) setState(() => _lane = _Lane.requests);
   }
+
   bool _loading = true;
   String? _error;
   List<GroupSummary> _groups = const [];
@@ -93,8 +94,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
   /// Group badges move without a socket room per chat: a light refresh every
   /// 20 seconds while the tab is on screen, never in the background.
   void _syncPolling() {
-    final visible = widget.active &&
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+    final visible = widget.active && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (visible && _poll == null) {
       _poll = Timer.periodic(const Duration(seconds: 20), (_) => _load(silent: true));
     } else if (!visible) {
@@ -111,11 +111,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
   Future<void> _load({bool silent = false}) async {
     if (!silent && mounted) setState(() => _loading = true);
     try {
-      final results = await Future.wait<Object>([
-        _repo.groups(),
-        _repo.threads(requests: false),
-        _repo.threads(requests: true),
-      ]);
+      final results = await Future.wait<Object>([_repo.groups(), _repo.threads(requests: false), _repo.threads(requests: true)]);
       final groups = results[0] as List<GroupSummary>;
       final private = results[1] as List<PrivateThread>;
       final requests = results[2] as List<PrivateThread>;
@@ -138,10 +134,10 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
   }
 
   static String _describe(Object e) => switch (e) {
-        ApiException(:final message) => message,
-        TimeoutException() => 'The connection is slow. Pull down to try again.',
-        _ => 'Couldn’t reach NYTO. Pull down to try again.',
-      };
+    ApiException(:final message) => message,
+    TimeoutException() => 'The connection is slow. Pull down to try again.',
+    _ => 'Couldn’t reach NYTO. Pull down to try again.',
+  };
 
   // ── Navigation ────────────────────────────────────────────────────────
 
@@ -243,10 +239,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
                 DsSegmented(
                   items: const ['Groups', 'Private', 'Requests'],
                   index: _lane.index,
-                  badges: {
-                    if (privateUnread > 0) 1: privateUnread,
-                    if (_requests.isNotEmpty) 2: _requests.length,
-                  },
+                  badges: {if (privateUnread > 0) 1: privateUnread, if (_requests.isNotEmpty) 2: _requests.length},
                   onChanged: (i) => setState(() => _lane = _Lane.values[i]),
                 ),
               ],
@@ -283,59 +276,58 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
       ]);
     }
     return switch (_lane) {
-      _Lane.groups => _groups.isEmpty
-          ? _scroll([
-              ChatsEmpty(
-                icon: LucideIcons.messagesSquare,
-                title: 'No group chats yet',
-                body: 'Book a plan and its group chat opens here, so you can meet everyone before you go.',
-                action: widget.onExplore == null
-                    ? null
-                    : DsButton('Find a plan', style: DsButtonStyle.brand, size: DsButtonSize.md, onTap: widget.onExplore),
-              ),
-            ])
-          : _scroll([
-              for (final g in _groups) _GroupRow(group: g, onTap: () => _openGroup(g)),
-            ]),
-      _Lane.private => _private.isEmpty
-          ? _scroll(const [
-              ChatsEmpty(
-                icon: LucideIcons.messageCircleHeart,
-                title: 'No private chats yet',
-                body: 'Open a group chat and tap “Who’s going”. Say hi to someone, and if they say hi back you can chat here.',
-              ),
-            ])
-          : _scroll([
-              for (final t in _private) _PrivateRow(thread: t, onTap: () => _openThread(t)),
-            ]),
-      _Lane.requests => _requests.isEmpty
-          ? _scroll(const [
-              ChatsEmpty(
-                icon: LucideIcons.hand,
-                title: 'No hellos waiting',
-                body: 'When someone on your plan says hi, it shows up here. Nothing reaches you until you accept.',
-              ),
-            ])
-          : _scroll([
-              for (final t in _requests)
-                _RequestCard(
-                  thread: t,
-                  busy: _busy.contains(t.id),
-                  onAccept: () => _accept(t),
-                  onIgnore: () => _ignore(t),
-                  onMore: () => _safety(t),
+      _Lane.groups =>
+        _groups.isEmpty
+            ? _scroll([
+                ChatsEmpty(
+                  icon: LucideIcons.messagesSquare,
+                  title: 'No group chats yet',
+                  body: 'Book a plan and its group chat opens here, so you can meet everyone before you go.',
+                  action: widget.onExplore == null
+                      ? null
+                      : DsButton('Find a plan', style: DsButtonStyle.brand, size: DsButtonSize.md, onTap: widget.onExplore),
                 ),
-            ]),
+              ])
+            : _scroll([for (final g in _groups) _GroupRow(group: g, onTap: () => _openGroup(g))]),
+      _Lane.private =>
+        _private.isEmpty
+            ? _scroll(const [
+                ChatsEmpty(
+                  icon: LucideIcons.messageCircleHeart,
+                  title: 'No private chats yet',
+                  body: 'Open a group chat and tap “Who’s going”. Say hi to someone, and if they say hi back you can chat here.',
+                ),
+              ])
+            : _scroll([for (final t in _private) _PrivateRow(thread: t, onTap: () => _openThread(t))]),
+      _Lane.requests =>
+        _requests.isEmpty
+            ? _scroll(const [
+                ChatsEmpty(
+                  icon: LucideIcons.hand,
+                  title: 'No hellos waiting',
+                  body: 'When someone on your plan says hi, it shows up here. Nothing reaches you until you accept.',
+                ),
+              ])
+            : _scroll([
+                for (final t in _requests)
+                  _RequestCard(
+                    thread: t,
+                    busy: _busy.contains(t.id),
+                    onAccept: () => _accept(t),
+                    onIgnore: () => _ignore(t),
+                    onMore: () => _safety(t),
+                  ),
+              ]),
     };
   }
 
   Widget _scroll(List<Widget> children) => ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-        itemCount: children.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (_, i) => children[i],
-      );
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+    itemCount: children.length,
+    separatorBuilder: (_, __) => const SizedBox(height: 10),
+    itemBuilder: (_, i) => children[i],
+  );
 }
 
 // ── Rows ───────────────────────────────────────────────────────────────────
@@ -354,8 +346,10 @@ class _GroupRow extends StatelessWidget {
     final preview = last != null
         ? last.preview
         : closed
-            ? 'Chat closed'
-            : 'Group chat is open. Say hi to everyone!';
+        ? 'No messages'
+        : 'Group chat is open. Say hi to everyone!';
+    final ended = g.window.state == ChatWindowState.grace;
+    final closedLabel = g.window.cancelled ? 'Plan cancelled' : 'Chat closed';
 
     return Opacity(
       opacity: closed ? 0.72 : 1,
@@ -382,7 +376,10 @@ class _GroupRow extends StatelessWidget {
                       if (unread)
                         UnreadBadge(g.unreadCount)
                       else if (last != null)
-                        Text(ChatClock.stamp(last.at), style: DsText.micro.copyWith(color: DsColors.faint, fontWeight: FontWeight.w600)),
+                        Text(
+                          ChatClock.stamp(last.at),
+                          style: DsText.micro.copyWith(color: DsColors.faint, fontWeight: FontWeight.w600),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 3),
@@ -398,16 +395,22 @@ class _GroupRow extends StatelessWidget {
                   const SizedBox(height: 5),
                   Row(
                     children: [
-                      Icon(closed ? LucideIcons.lock : LucideIcons.calendar, size: 12, color: closed ? DsColors.faint : DsColors.emeraldDeep),
+                      Icon(
+                        closed ? LucideIcons.lock : (ended ? LucideIcons.calendarCheck : LucideIcons.calendar),
+                        size: 12,
+                        color: closed ? DsColors.faint : (ended ? DsColors.muted : DsColors.emeraldDeep),
+                      ),
                       const SizedBox(width: 5),
                       Expanded(
                         child: Text(
                           closed
-                              ? 'Chat closed · ${ChatClock.plan(g.startsAt)}'
+                              ? '$closedLabel · ${ChatClock.plan(g.startsAt)}'
+                              : ended
+                              ? 'Ended · ${ChatClock.plan(g.startsAt)} · chat open a little longer'
                               : '${ChatClock.plan(g.startsAt)} · ${g.memberCount} going',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: DsText.micro.c(closed ? DsColors.faint : DsColors.emeraldDeep),
+                          style: DsText.micro.c(closed ? DsColors.faint : (ended ? DsColors.muted : DsColors.emeraldDeep)),
                         ),
                       ),
                     ],
@@ -436,8 +439,8 @@ class _PrivateRow extends StatelessWidget {
     final preview = waiting
         ? 'Hi sent · ${t.peerName} can accept when they’re ready'
         : last == null
-            ? 'Say something'
-            : (last.mine ? 'You: ${last.body}' : last.body);
+        ? 'Say something'
+        : (last.mine ? 'You: ${last.body}' : last.body);
 
     return DsCard(
       onTap: onTap,
@@ -458,7 +461,10 @@ class _PrivateRow extends StatelessWidget {
                     if (unread)
                       UnreadBadge(t.unreadCount)
                     else if (last != null)
-                      Text(ChatClock.stamp(last.at), style: DsText.micro.copyWith(color: DsColors.faint, fontWeight: FontWeight.w600)),
+                      Text(
+                        ChatClock.stamp(last.at),
+                        style: DsText.micro.copyWith(color: DsColors.faint, fontWeight: FontWeight.w600),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 3),
@@ -485,13 +491,7 @@ class _PrivateRow extends StatelessWidget {
 }
 
 class _RequestCard extends StatelessWidget {
-  const _RequestCard({
-    required this.thread,
-    required this.busy,
-    required this.onAccept,
-    required this.onIgnore,
-    required this.onMore,
-  });
+  const _RequestCard({required this.thread, required this.busy, required this.onAccept, required this.onIgnore, required this.onMore});
 
   final PrivateThread thread;
   final bool busy;
@@ -559,30 +559,30 @@ class _Skeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListView.separated(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        itemCount: 5,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (_, __) => const DsCard(
-          padding: EdgeInsets.all(12),
-          child: Row(
-            children: [
-              DsSkeleton(width: 56, height: 56, radius: 16),
-              SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    DsSkeleton(width: 160, height: 14),
-                    SizedBox(height: 8),
-                    DsSkeleton(height: 12),
-                    SizedBox(height: 8),
-                    DsSkeleton(width: 120, height: 10),
-                  ],
-                ),
-              ),
-            ],
+    physics: const AlwaysScrollableScrollPhysics(),
+    padding: const EdgeInsets.all(16),
+    itemCount: 5,
+    separatorBuilder: (_, __) => const SizedBox(height: 10),
+    itemBuilder: (_, __) => const DsCard(
+      padding: EdgeInsets.all(12),
+      child: Row(
+        children: [
+          DsSkeleton(width: 56, height: 56, radius: 16),
+          SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                DsSkeleton(width: 160, height: 14),
+                SizedBox(height: 8),
+                DsSkeleton(height: 12),
+                SizedBox(height: 8),
+                DsSkeleton(width: 120, height: 10),
+              ],
+            ),
           ),
-        ),
-      );
+        ],
+      ),
+    ),
+  );
 }

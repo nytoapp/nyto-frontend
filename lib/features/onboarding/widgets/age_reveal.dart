@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/onboarding/widgets/age_band_copy.dart';
 
@@ -17,17 +18,13 @@ class AgeReveal extends StatefulWidget {
   State<AgeReveal> createState() => _AgeRevealState();
 }
 
-class _AgeRevealState extends State<AgeReveal>
-    with SingleTickerProviderStateMixin {
+class _AgeRevealState extends State<AgeReveal> with SingleTickerProviderStateMixin {
   late final AnimationController _enter;
 
   @override
   void initState() {
     super.initState();
-    _enter = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
+    _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
   }
 
   @override
@@ -103,9 +100,9 @@ class _AgeRevealState extends State<AgeReveal>
                           shape: BoxShape.circle,
                           gradient: RadialGradient(
                             colors: [
-                              NytoColors.cta.withValues(alpha: 0.16),
-                              NytoColors.cta.withValues(alpha: 0.05),
-                              NytoColors.cta.withValues(alpha: 0),
+                              DsColors.ink.withValues(alpha: 0.16),
+                              DsColors.ink.withValues(alpha: 0.05),
+                              DsColors.ink.withValues(alpha: 0),
                             ],
                             stops: const [0.0, 0.55, 1.0],
                           ),
@@ -116,25 +113,17 @@ class _AgeRevealState extends State<AgeReveal>
                       animation: ringT,
                       builder: (context, _) => CustomPaint(
                         size: Size(stageH * 1.2, stageH),
-                        painter: _AgeFramePainter(
-                          enter: ringT.value,
-                          seed: widget.age,
-                        ),
+                        painter: _AgeFramePainter(enter: ringT.value, seed: widget.age),
                       ),
                     ),
                     FadeTransition(
                       opacity: numberT,
                       child: ScaleTransition(
-                        scale:
-                            Tween<double>(begin: 0.94, end: 1).animate(numberT),
+                        scale: Tween<double>(begin: 0.94, end: 1).animate(numberT),
                         child: Text(
                           '${widget.age}',
                           textAlign: TextAlign.center,
-                          style: NytoText.display.copyWith(
-                            fontSize: ageSize,
-                            height: 1,
-                            letterSpacing: -ageSize * 0.04,
-                          ),
+                          style: DsText.hero.copyWith(fontSize: ageSize, height: 1, letterSpacing: -ageSize * 0.04),
                         ),
                       ),
                     ),
@@ -145,20 +134,13 @@ class _AgeRevealState extends State<AgeReveal>
               FadeTransition(
                 opacity: copyT,
                 child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.15),
-                    end: Offset.zero,
-                  ).animate(copyT),
+                  position: Tween<Offset>(begin: const Offset(0, 0.15), end: Offset.zero).animate(copyT),
                   child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: NytoSpace.lg),
+                    padding: const EdgeInsets.symmetric(horizontal: NytoSpace.lg),
                     child: Text(
                       caption,
                       textAlign: TextAlign.center,
-                      style: NytoText.title3.copyWith(
-                        color: NytoColors.subtext,
-                        fontSize: 19,
-                      ),
+                      style: DsText.title3.copyWith(color: DsColors.muted, fontSize: 19),
                     ),
                   ),
                 ),
@@ -195,7 +177,7 @@ class _AgeFramePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round
-        ..color = NytoColors.cta.withValues(alpha: 0.55 * t),
+        ..color = DsColors.ink.withValues(alpha: 0.55 * t),
     );
 
     canvas.drawArc(
@@ -207,17 +189,13 @@ class _AgeFramePainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1
         ..strokeCap = StrokeCap.round
-        ..color = NytoColors.headline.withValues(alpha: 0.14 * t),
+        ..color = DsColors.ink.withValues(alpha: 0.14 * t),
     );
 
     for (final frac in [0.0, 1.0]) {
       final a = start + math.pi * 1.35 * t * frac;
       final p = Offset(c.dx + math.cos(a) * r, c.dy + math.sin(a) * r);
-      canvas.drawCircle(
-        p,
-        3,
-        Paint()..color = NytoColors.cta.withValues(alpha: t),
-      );
+      canvas.drawCircle(p, 3, Paint()..color = DsColors.ink.withValues(alpha: t));
     }
   }
 

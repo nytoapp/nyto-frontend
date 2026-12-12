@@ -142,7 +142,7 @@ class Pass {
   /// "2 spots · private table", "1 spot".
   String get spotsLine {
     final spots = seats == 1 ? '1 spot' : '$seats spots';
-    return lockedSeats > 0 ? '$spots · private table' : spots;
+    return lockedSeats > 0 ? '$spots · private group' : spots;
   }
 }
 

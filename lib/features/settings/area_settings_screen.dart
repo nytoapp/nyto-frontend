@@ -163,7 +163,7 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
     return SettingsPageScaffold(
       title: 'Location',
       footer: SettingsPrimaryButton(
-        label: all ? 'Show all of Hyderabad' : 'Show tables in $_selectedName',
+        label: all ? 'Show all of Hyderabad' : 'Show plans in $_selectedName',
         onPressed: () => Navigator.pop(context, _selected),
       ),
       child: ListView(
@@ -177,7 +177,7 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
         children: [
           const SettingsIntro(
             title: 'Where in Hyderabad?',
-            body: 'We show tables in your area first, then the neighbourhoods '
+            body: 'We show plans in your area first, then the neighbourhoods '
                 'around it.',
           ),
           _LocateCard(
@@ -232,7 +232,7 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
               _AreaTile(
                 name: a.name,
                 subtitle: a.id == LocationPrefs.allAreas
-                    ? 'Every table in Hyderabad'
+                    ? 'Every plan in Hyderabad'
                     : null,
                 selected: _selected == a.id,
                 onTap: () => setState(() => _selected = a.id),

@@ -213,7 +213,7 @@ class EditorialPlanCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.title2.c(Colors.white)),
                   const SizedBox(height: 4),
-                  Text('${plan.venueName} · ${plan.place}',
+                  Text(plan.whereLine(),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.c(Colors.white.withValues(alpha: 0.85))),
                 ]),
               ),

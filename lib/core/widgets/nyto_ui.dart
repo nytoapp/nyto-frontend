@@ -318,8 +318,11 @@ enum NytoTagTone {
   /// Soft grey fill, ink label.
   neutral,
 
-  /// Green tint fill, deep-green label.
+  /// Coral tint fill, deep-coral label.
   accent,
+
+  /// Green tint fill, green label: verified, done, approved.
+  success,
 
   /// Ink fill, white label.
   ink,
@@ -355,6 +358,7 @@ class NytoTag extends StatelessWidget {
     final (Color bg, Color fg, Color? stroke) = switch (tone) {
       NytoTagTone.neutral => (NytoColors.surfaceSoft, NytoColors.headline, null),
       NytoTagTone.accent => (NytoColors.ctaTint, NytoColors.ctaDeep, null),
+      NytoTagTone.success => (NytoColors.mossSoft, NytoColors.moss, null),
       NytoTagTone.ink => (NytoColors.primaryCta, Colors.white, null),
       NytoTagTone.onDark => (
           Colors.white.withValues(alpha: 0.14),

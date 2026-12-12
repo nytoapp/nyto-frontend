@@ -118,7 +118,7 @@ class _VerificationSuccessScreenState extends State<VerificationSuccessScreen>
                       height: 96 + 56 * ring.value,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: NytoColors.cta, width: 2),
+                        border: Border.all(color: NytoColors.moss, width: 2),
                       ),
                     ),
                   ),
@@ -132,7 +132,7 @@ class _VerificationSuccessScreenState extends State<VerificationSuccessScreen>
                       height: 96,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: review ? NytoColors.ctaTint : NytoColors.cta,
+                        color: review ? NytoColors.mossSoft : NytoColors.moss,
                         boxShadow: review ? null : NytoShadow.hero,
                       ),
                       child: Icon(
@@ -140,7 +140,7 @@ class _VerificationSuccessScreenState extends State<VerificationSuccessScreen>
                             ? Icons.hourglass_top_rounded
                             : Icons.verified_rounded,
                         size: 44,
-                        color: review ? NytoColors.cta : Colors.white,
+                        color: review ? NytoColors.moss : Colors.white,
                       ),
                     ),
                   ),
@@ -167,7 +167,7 @@ class _VerificationSuccessScreenState extends State<VerificationSuccessScreen>
               Text(
                 review
                     ? 'We’re matching your selfie to your ID. You can keep browsing while we check.'
-                    : 'You’re cleared to book tables and join meetups.',
+                    : 'You’re cleared to book and join any plan.',
                 textAlign: TextAlign.center,
                 style: NytoText.callout.copyWith(fontSize: 15),
               ),
@@ -194,14 +194,14 @@ class _VerificationSuccessScreenState extends State<VerificationSuccessScreen>
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: steps[i].$3
-                                      ? NytoColors.ctaTint
+                                      ? NytoColors.mossSoft
                                       : NytoColors.surfaceSoft,
                                 ),
                                 child: Icon(
                                   steps[i].$1,
                                   size: 15,
                                   color: steps[i].$3
-                                      ? NytoColors.cta
+                                      ? NytoColors.moss
                                       : NytoColors.subtext,
                                 ),
                               ),

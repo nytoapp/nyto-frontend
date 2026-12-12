@@ -115,7 +115,9 @@ class _ClubRow extends StatelessWidget {
                 if (club.tagline case final t?) Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
                 const SizedBox(height: 2),
                 Text(
-                  '${club.followers} ${club.followers == 1 ? 'follower' : 'followers'}${club.following ? ' · Following' : ''}',
+                  club.followers == 0
+                      ? 'New on NYTO'
+                      : '${club.followers} ${club.followers == 1 ? 'follower' : 'followers'}${club.following ? ' · Following' : ''}',
                   style: DsText.micro.c(club.following ? DsColors.emeraldDeep : DsColors.muted),
                 ),
               ],

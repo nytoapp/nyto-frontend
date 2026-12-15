@@ -24,7 +24,9 @@ class _OrganizerPanelState extends State<OrganizerPanel> {
   late final HostRepository _repo = widget.repository ?? hostRepository;
   late Future<HostOverview> _overview = _repo.overview();
 
-  void _reload() => setState(() => _overview = _repo.overview());
+  void _reload() => setState(() {
+    _overview = _repo.overview();
+  });
 
   Future<void> _post() async {
     if (await HostPlanScreen.open(context) == true) _reload();

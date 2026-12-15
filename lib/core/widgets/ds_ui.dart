@@ -767,8 +767,11 @@ class DsTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A cream bar sits under the status bar: keep its icons dark.
-    return AnnotatedRegion<SystemUiOverlayStyle>(value: SystemUiOverlayStyle.dark, child: _bar(context));
+    // A cream bar sits under the status bar: keep its icons dark. Unsized, so
+    // it still applies when a screen places the bar inside a SafeArea (below
+    // the status bar). Otherwise the previous screen's white icons (from a
+    // photo header) would stay on, invisible on cream.
+    return AnnotatedRegion<SystemUiOverlayStyle>(value: DsSystemUi.onLight, sized: false, child: _bar(context));
   }
 
   Widget _bar(BuildContext context) {
@@ -870,7 +873,9 @@ Future<T?> showDsSheet<T>(BuildContext context, {String? title, String? subtitle
               ),
             if (subtitle != null) ...[const SizedBox(height: 6), Text(subtitle, style: DsText.callout)],
             if (title != null || subtitle != null) const SizedBox(height: 16),
-            Builder(builder: builder),
+            // Non-scrolling sheets get a bounded height so their content can
+            // hold its own scroll view (with a pinned button below it).
+            if (scrollable) Builder(builder: builder) else Flexible(child: Builder(builder: builder)),
           ],
         ),
       );

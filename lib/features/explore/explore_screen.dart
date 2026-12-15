@@ -13,6 +13,8 @@ import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
 import 'package:nyto_app/features/activity/activity_sheet.dart';
 import 'package:nyto_app/features/clubs/club_screen.dart';
 import 'package:nyto_app/features/clubs/clubs_sheet.dart';
+import 'package:nyto_app/features/clubs/data/clubs_models.dart';
+import 'package:nyto_app/features/explore/widgets/explore_discovery.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
 
 /// The Explore tab: "What's alive near you".
@@ -34,17 +36,63 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   ExploreController get _c => widget.controller;
 
+  final _search = TextEditingController();
+  final _searchFocus = FocusNode();
+
+  /// Leaving Explore must not hand focus back to the search box on return,
+  /// or the keyboard pops up over the feed.
+  void _dropFocus() => _searchFocus.unfocus(disposition: UnfocusDisposition.scope);
+
+  /// Clubs for the discovery row. Loaded once; a failure just hides the row.
+  List<ClubSummary> _clubs = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _searchFocus.addListener(() {
+      if (mounted) setState(() {});
+    });
+    _search.text = _c.filters.query;
+    _loadClubs();
+  }
+
+  Future<void> _loadClubs() async {
+    try {
+      final clubs = await clubsRepository.list();
+      if (!mounted) return;
+      setState(() => _clubs = clubs.take(10).toList(growable: false));
+    } catch (_) {
+      // Optional row: Explore works without it.
+    }
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    _searchFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showAll() async {
+    _search.clear();
+    await _c.setArea('ALL');
+    _c.clearFilters();
+  }
+
   Future<void> _openPlan(PlanCard plan) async {
+    _dropFocus();
     await Navigator.of(context).push(PlanDetailScreen.route(plan, position: _c.position));
     if (mounted) await _c.refresh();
   }
 
   Future<void> _book(PlanCard plan) async {
+    _dropFocus();
     await PlanBooking.start(context, plan);
     if (mounted) await _c.refresh();
   }
 
   void _openCommunity(PlanCommunity community) {
+    _dropFocus();
     ClubScreen.open(context, community.id);
   }
 
@@ -65,6 +113,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   Future<void> _hostPlan() async {
+    _dropFocus();
     final published = await HostPlanScreen.open(context);
     if (published == true) await _c.refresh();
   }
@@ -107,6 +156,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     onRefresh: _c.refresh,
                     child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                       slivers: [
                         SliverToBoxAdapter(child: _intro()),
                         ..._body(),
@@ -121,10 +171,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           Positioned(
             right: 16,
             bottom: widget.bottomInset + 16,
-            child: _HostPlanButton(
-              extended: _fabExtended,
-              onTap: _hostPlan,
-            ),
+            // Out of the way while typing a search.
+            child: _searchFocus.hasFocus ? const SizedBox.shrink() : _HostPlanButton(extended: _fabExtended, onTap: _hostPlan),
           ),
         ],
       ),
@@ -139,6 +187,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
           padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 14),
           child: DsSectionHeader(hero: true, eyebrow: 'Curated experiences • ${_c.city}', title: 'What’s alive near you'),
         ),
+        ExploreSearchField(controller: _search, focusNode: _searchFocus, onChanged: _c.setQuery),
+        const SizedBox(height: 14),
         CategoryRibbon(selected: _c.filters.category, onSelect: _c.selectCategory),
         const SizedBox(height: 10),
         SecondaryFilterBar(filters: _c.filters, onChanged: _c.setFilters),
@@ -167,11 +217,88 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     final now = DateTime.now();
     final cat = _c.filters.category;
-    final filtered = cat != DsCategory.all || _c.filters.hasSecondary || !_c.isAllAreas;
+    final searching = _c.filters.isSearching;
+    final filtered = cat != DsCategory.all || _c.filters.hasSecondary || !_c.isAllAreas || searching;
+    final browsing = !filtered;
+    final featured = feed.featured;
     var i = 0;
     Widget reveal(Widget child) => MediaQuery.disableAnimationsOf(context) ? child : NytoReveal(index: i++, child: child);
 
     return [
+      if (browsing && featured != null)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'Featured • Hand-picked',
+                eyebrowIcon: LucideIcons.sparkles,
+                eyebrowColor: DsColors.magenta,
+                title: 'The one to book this week',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                child: EditorialPlanCard(
+                  plan: featured,
+                  position: _c.position,
+                  onOpen: () => _openPlan(featured),
+                  onOpenCommunity: featured.community == null ? null : () => _openCommunity(featured.community!),
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (browsing && feed.forYou.isNotEmpty)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'For your vibe',
+                eyebrowIcon: LucideIcons.heart,
+                eyebrowColor: DsColors.terracotta,
+                title: 'Picked from what you love',
+                subtitle: 'Based on the interests you chose. Change them in Profile.',
+              ),
+              child: SizedBox(
+                height: 306,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                  clipBehavior: Clip.none,
+                  itemCount: feed.forYou.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, k) {
+                    final p = feed.forYou[k];
+                    return InstantPlanCard(plan: p, position: _c.position, onOpen: () => _openPlan(p), onBook: () => _book(p));
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (browsing && _clubs.isNotEmpty)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'Clubs & creators',
+                eyebrowIcon: LucideIcons.users,
+                eyebrowColor: DsColors.violet,
+                title: 'People who host great plans',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 10),
+                child: ClubsStrip(
+                  clubs: _clubs,
+                  onOpen: (club) {
+                    _dropFocus();
+                    ClubScreen.open(context, club.id);
+                  },
+                  onSeeAll: () => showClubsSheet(context),
+                ),
+              ),
+            ),
+          ),
+        ),
       if (feed.instant.isNotEmpty)
         SliverToBoxAdapter(
           child: reveal(
@@ -202,9 +329,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: reveal(
           _Section(
             header: DsSectionHeader(
-              eyebrow: 'Open plans & communities',
+              eyebrow: searching ? 'Search results' : 'Open plans & communities',
               eyebrowColor: DsColors.violet,
-              title: cat == DsCategory.all ? 'Curated experiences taking bookings' : '${cat.label} plans taking bookings',
+              title: searching
+                  ? 'Plans matching “${_c.filters.query}”'
+                  : cat == DsCategory.all
+                  ? 'Curated experiences taking bookings'
+                  : '${cat.label} plans taking bookings',
               subtitle: feed.open.isEmpty
                   ? null
                   : '${feed.open.length} verified ${feed.open.length == 1 ? 'experience' : 'experiences'} near you',
@@ -217,17 +348,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
         SliverToBoxAdapter(
           child: _Notice(
             icon: LucideIcons.searchX,
-            title: filtered ? 'Nothing matches those filters' : 'No open plans right now',
-            message: filtered
+            title: searching
+                ? 'No plans match “${_c.filters.query}”'
+                : filtered
+                ? 'Nothing matches those filters'
+                : 'No open plans right now',
+            message: searching
+                ? (cat != DsCategory.all || _c.filters.hasSecondary || !_c.isAllAreas
+                      ? 'Your filters may be hiding it. Try All, or a shorter word.'
+                      : 'Try a shorter word, like a place, an activity or a club name.')
+                : filtered
                 ? 'Try another day or category, or look across all of ${_c.city}.'
                 : 'New plans drop every week. Check “Coming up” below.',
             action: filtered ? 'Show all plans' : null,
-            onAction: filtered
-                ? () async {
-                    await _c.setArea('ALL');
-                    _c.clearFilters();
-                  }
-                : null,
+            onAction: filtered ? _showAll : null,
           ),
         )
       else
@@ -256,7 +390,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               header: const DsSectionHeader(
                 eyebrow: 'Dropping soon',
                 eyebrowColor: DsColors.magenta,
-                title: 'Coming up next week',
+                title: 'Coming up soon',
                 subtitle: 'Booking opens on the date shown. Tap to see what’s planned.',
               ),
               child: SizedBox(

@@ -282,11 +282,14 @@ class GroupDetail {
 
   RosterMember? get me => roster.where((m) => m.isYou).firstOrNull;
 
+  /// People going, friends on a Duo or Squad booking included.
+  int get peopleCount => roster.fold<int>(0, (n, m) => n + 1 + m.guests);
+
   factory GroupDetail.fromJson(Map<String, dynamic> j) {
     final s = _map(j['summary']);
     final roster = _list(j['roster']).map(RosterMember.fromJson).toList();
     return GroupDetail(
-      summary: GroupSummary.fromJson({...s, 'memberCount': roster.length, 'unreadCount': 0}),
+      summary: GroupSummary.fromJson({...s, 'memberCount': roster.fold<int>(0, (n, m) => n + 1 + m.guests), 'unreadCount': 0}),
       pass: EntryPass.fromJson(j['pass']),
       roster: roster,
       openSpots: _int(j['openSpots']),
@@ -415,6 +418,20 @@ class PrivateThread {
 
   /// Their hello, waiting on me.
   bool get awaitingMe => status == ThreadStatus.pending && !initiatedByMe;
+
+  /// This thread once I have accepted their hello: the chat is open.
+  PrivateThread accepted() => PrivateThread(
+    id: id,
+    status: ThreadStatus.active,
+    initiatedByMe: initiatedByMe,
+    peerId: peerId,
+    peerName: peerName,
+    peerInitial: peerInitial,
+    originTitle: originTitle,
+    lastMessage: lastMessage,
+    unreadCount: unreadCount,
+    updatedAt: updatedAt,
+  );
 
   factory PrivateThread.fromJson(Map<String, dynamic> j) {
     final peer = _map(j['peer']);

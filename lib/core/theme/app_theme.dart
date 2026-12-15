@@ -228,24 +228,6 @@ class AppTheme {
           side: const BorderSide(color: NytoColors.border),
         ),
       ),
-      datePickerTheme: DatePickerThemeData(
-        backgroundColor: NytoColors.surfaceElevated,
-        surfaceTintColor: Colors.transparent,
-        headerBackgroundColor: NytoColors.surfaceSoft,
-        headerForegroundColor: NytoColors.headline,
-        dayForegroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) return Colors.white;
-          return NytoColors.headline;
-        }),
-        dayBackgroundColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.selected)) {
-            return NytoColors.primaryCta;
-          }
-          return null;
-        }),
-        todayBorder: const BorderSide(color: NytoColors.cta),
-        todayForegroundColor: const WidgetStatePropertyAll(NytoColors.cta),
-      ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: NytoColors.primaryCta,
         contentTextStyle: TextStyle(fontFamily: 'PlusJakartaSans', color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500),

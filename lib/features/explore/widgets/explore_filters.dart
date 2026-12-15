@@ -49,29 +49,57 @@ class SecondaryFilterBar extends StatelessWidget {
           DsFilterPill(
             label: filters.day?.label ?? 'Day',
             active: filters.day != null,
-            onTap: () => _pick<DayFilter>(context, 'Day', 'All days', DayFilter.values, filters.day, (d) => d.label,
-                (v) => onChanged(filters.copyWith(day: () => v))),
+            onTap: () => _pick<DayFilter>(
+              context,
+              'Day',
+              'All days',
+              DayFilter.values,
+              filters.day,
+              (d) => d.label,
+              (v) => onChanged(filters.copyWith(day: () => v)),
+            ),
           ),
           const SizedBox(width: 8),
           DsFilterPill(
             label: filters.price?.label ?? 'Price',
             active: filters.price != null,
-            onTap: () => _pick<PriceFilter>(context, 'Price per spot', 'Any price', PriceFilter.values, filters.price,
-                (p) => p.label, (v) => onChanged(filters.copyWith(price: () => v))),
+            onTap: () => _pick<PriceFilter>(
+              context,
+              'Price per spot',
+              'Any price',
+              PriceFilter.values,
+              filters.price,
+              (p) => p.label,
+              (v) => onChanged(filters.copyWith(price: () => v)),
+            ),
           ),
           const SizedBox(width: 8),
           DsFilterPill(
             label: filters.audience?.label ?? 'Group type',
             active: filters.audience != null,
-            onTap: () => _pick<PlanAudience>(context, 'Group type', 'All groups', PlanAudience.values, filters.audience,
-                (a) => a.label, (v) => onChanged(filters.copyWith(audience: () => v))),
+            onTap: () => _pick<PlanAudience>(
+              context,
+              'Group type',
+              'All groups',
+              PlanAudience.values,
+              filters.audience,
+              (a) => a.label,
+              (v) => onChanged(filters.copyWith(audience: () => v)),
+            ),
           ),
           const SizedBox(width: 8),
           DsFilterPill(
             label: filters.hostType?.label ?? 'Host type',
             active: filters.hostType != null,
-            onTap: () => _pick<PlanHostType>(context, 'Host type', 'All hosts', PlanHostType.values, filters.hostType,
-                (h) => h.label, (v) => onChanged(filters.copyWith(hostType: () => v))),
+            onTap: () => _pick<PlanHostType>(
+              context,
+              'Host type',
+              'All hosts',
+              PlanHostType.values,
+              filters.hostType,
+              (h) => h.label,
+              (v) => onChanged(filters.copyWith(hostType: () => v)),
+            ),
           ),
           if (filters.hasSecondary) ...[
             const SizedBox(width: 4),
@@ -101,11 +129,12 @@ class SecondaryFilterBar extends StatelessWidget {
     final picked = await showDsSheet<({T? value})>(
       context,
       title: title,
-      builder: (ctx) => Column(children: [
-        OptionRow(label: anyLabel, selected: current == null, onTap: () => Navigator.pop(ctx, (value: null))),
-        for (final o in options)
-          OptionRow(label: label(o), selected: o == current, onTap: () => Navigator.pop(ctx, (value: o))),
-      ]),
+      builder: (ctx) => Column(
+        children: [
+          OptionRow(label: anyLabel, selected: current == null, onTap: () => Navigator.pop(ctx, (value: null))),
+          for (final o in options) OptionRow(label: label(o), selected: o == current, onTap: () => Navigator.pop(ctx, (value: o))),
+        ],
+      ),
     );
     if (picked != null) onPicked(picked.value);
   }
@@ -140,19 +169,30 @@ class OptionRow extends StatelessWidget {
               borderRadius: BorderRadius.circular(DsRadius.md),
               border: Border.all(color: selected ? DsColors.terracotta : DsColors.border),
             ),
-            child: Row(children: [
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(label, style: DsText.label.c(!enabled ? DsColors.faint : selected ? DsColors.terracotta : DsColors.ink)),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
-                    Text(subtitle!, style: DsText.caption),
-                  ],
-                ]),
-              ),
-              if (trailing != null) trailing!,
-              if (selected) const Icon(LucideIcons.check, size: 18, color: DsColors.terracotta),
-            ]),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: DsText.label.c(
+                          !enabled
+                              ? DsColors.faint
+                              : selected
+                              ? DsColors.terracotta
+                              : DsColors.ink,
+                        ),
+                      ),
+                      if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle!, style: DsText.caption)],
+                    ],
+                  ),
+                ),
+                if (trailing != null) trailing!,
+                if (selected) const Icon(LucideIcons.check, size: 18, color: DsColors.terracotta),
+              ],
+            ),
           ),
         ),
       ),

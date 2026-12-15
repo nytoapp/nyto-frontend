@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/nyto_status_bar_veil.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/format.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
@@ -111,18 +112,22 @@ class _ClubScreenState extends State<ClubScreen> {
     final summary = _club?.summary ?? widget.preview;
     final scaffold = Scaffold(
       backgroundColor: DsColors.canvas,
-      body: RefreshIndicator(
-        color: DsColors.terracotta,
-        onRefresh: _load,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-          slivers: [
-            _ClubHero(summary: summary),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 40),
-              sliver: SliverList.list(children: _body(summary)),
-            ),
-          ],
+      // The dark header covers the status bar itself, so keep the app-wide
+      // cream veil from cutting across it.
+      body: NytoStatusBarOptOut(
+        child: RefreshIndicator(
+          color: DsColors.terracotta,
+          onRefresh: _load,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            slivers: [
+              _ClubHero(summary: summary),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 40),
+                sliver: SliverList.list(children: _body(summary)),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -216,7 +221,7 @@ class _ClubHero extends StatelessWidget {
       backgroundColor: DsColors.ink,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      systemOverlayStyle: DsSystemUi.onPhoto,
       leadingWidth: 60,
       leading: Padding(
         padding: const EdgeInsets.only(left: 12),
@@ -230,16 +235,7 @@ class _ClubHero extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             DsPhoto(s?.coverImageUrl ?? category.fallbackPhoto, category: category),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x66000000), Color(0x0D000000), Color(0xE6000000)],
-                  stops: [0, 0.4, 1],
-                ),
-              ),
-            ),
+            const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photoHeader)),
             if (s != null)
               Positioned(
                 left: DsSpace.gutter,

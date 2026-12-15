@@ -18,8 +18,7 @@ enum PlanHostType {
   final String wire;
   final String label;
 
-  static PlanHostType parse(Object? v) =>
-      values.firstWhere((e) => e.wire == v, orElse: () => PlanHostType.nytoOriginal);
+  static PlanHostType parse(Object? v) => values.firstWhere((e) => e.wire == v, orElse: () => PlanHostType.nytoOriginal);
 }
 
 enum PlanAudience {
@@ -32,36 +31,33 @@ enum PlanAudience {
   final String wire;
   final String label;
 
-  static PlanAudience parse(Object? v) =>
-      values.firstWhere((e) => e.wire == v, orElse: () => PlanAudience.open);
+  static PlanAudience parse(Object? v) => values.firstWhere((e) => e.wire == v, orElse: () => PlanAudience.open);
 }
 
 /// API identifiers for categories ("All" has none).
 extension DsCategoryApi on DsCategory {
   String? get apiId => switch (this) {
-        DsCategory.all => null,
-        DsCategory.dining => 'dining',
-        DsCategory.sports => 'sports',
-        DsCategory.movies => 'movies',
-        DsCategory.games => 'games',
-        DsCategory.music => 'music',
-        DsCategory.work => 'work',
-      };
+    DsCategory.all => null,
+    DsCategory.dining => 'dining',
+    DsCategory.sports => 'sports',
+    DsCategory.movies => 'movies',
+    DsCategory.games => 'games',
+    DsCategory.music => 'music',
+    DsCategory.work => 'work',
+  };
 
   /// Bundled photo used when a plan has no cover of its own.
   String get fallbackPhoto => switch (this) {
-        DsCategory.all || DsCategory.dining => 'asset://explore/dining_supper.jpg',
-        DsCategory.sports => 'asset://explore/sports_stadium.jpg',
-        DsCategory.movies => 'asset://explore/movies_cinema.jpg',
-        DsCategory.games => 'asset://explore/board_games.jpg',
-        DsCategory.music => 'asset://explore/music_live.jpg',
-        DsCategory.work => 'asset://explore/work_cafe.jpg',
-      };
+    DsCategory.all || DsCategory.dining => 'asset://explore/dining_supper.jpg',
+    DsCategory.sports => 'asset://explore/sports_stadium.jpg',
+    DsCategory.movies => 'asset://explore/movies_cinema.jpg',
+    DsCategory.games => 'asset://explore/board_games.jpg',
+    DsCategory.music => 'asset://explore/music_live.jpg',
+    DsCategory.work => 'asset://explore/work_cafe.jpg',
+  };
 
-  static DsCategory fromApi(Object? id) => DsCategory.values.firstWhere(
-        (c) => c.apiId != null && c.apiId == id,
-        orElse: () => DsCategory.dining,
-      );
+  static DsCategory fromApi(Object? id) =>
+      DsCategory.values.firstWhere((c) => c.apiId != null && c.apiId == id, orElse: () => DsCategory.dining);
 }
 
 @immutable
@@ -86,10 +82,10 @@ enum PartyStyle {
   solo;
 
   static PartyStyle parse(Object? v) => switch (v) {
-        'couple' => PartyStyle.couple,
-        'solo' => PartyStyle.solo,
-        _ => PartyStyle.open,
-      };
+    'couple' => PartyStyle.couple,
+    'solo' => PartyStyle.solo,
+    _ => PartyStyle.open,
+  };
 }
 
 /// A group offer: a party of at least [minSeats] gets [pct]% off.
@@ -113,13 +109,7 @@ class PartyOptions {
   });
 
   /// Used when an older server sends no options: solo only.
-  static const fallback = PartyOptions(
-    style: PartyStyle.solo,
-    maxSeats: 1,
-    canLockPrivately: false,
-    privateHoldFee: 0,
-    groupOffers: [],
-  );
+  static const fallback = PartyOptions(style: PartyStyle.solo, maxSeats: 1, canLockPrivately: false, privateHoldFee: 0, groupOffers: []);
 
   final PartyStyle style;
   final int maxSeats;
@@ -142,8 +132,7 @@ class PartyOptions {
     final offers = <GroupOffer>[
       if (json['groupOffers'] case final List list)
         for (final o in list)
-          if (o is Map && _int(o['minSeats']) != null && _int(o['pct']) != null)
-            GroupOffer(_int(o['minSeats'])!, _int(o['pct'])!),
+          if (o is Map && _int(o['minSeats']) != null && _int(o['pct']) != null) GroupOffer(_int(o['minSeats'])!, _int(o['pct'])!),
     ]..sort((a, b) => b.minSeats.compareTo(a.minSeats));
     return PartyOptions(
       style: PartyStyle.parse(json['style']),
@@ -156,8 +145,7 @@ class PartyOptions {
 }
 
 /// One plan card in the Explore feed.
-String? _capitalised(String? s) =>
-    s == null || s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+String? _capitalised(String? s) => s == null || s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 @immutable
 class PlanCard {
@@ -187,6 +175,7 @@ class PlanCard {
     this.party = PartyOptions.fallback,
     this.findCompany = false,
     this.hostName,
+    this.hostedByMe = false,
   });
 
   final String id;
@@ -215,6 +204,9 @@ class PlanCard {
   final PlanCommunity? community;
   final PartyOptions party;
 
+  /// The signed-in viewer hosts this plan.
+  final bool hostedByMe;
+
   /// Free plan where people match first and book seats together later.
   final bool findCompany;
 
@@ -236,9 +228,7 @@ class PlanCard {
   String get badge {
     final c = community;
     return switch (hostType) {
-      PlanHostType.nytoOriginal => audience == PlanAudience.womenLed
-          ? '★ NYTO Original · Women-led'
-          : '★ NYTO Original',
+      PlanHostType.nytoOriginal => audience == PlanAudience.womenLed ? '★ NYTO Original · Women-led' : '★ NYTO Original',
       PlanHostType.member => hostName == null ? 'Member plan' : 'Hosted by ${hostName!}',
       PlanHostType.venue => c == null ? 'Venue host' : 'Venue · ${c.name}',
       PlanHostType.community => c == null ? 'Community' : c.name,
@@ -278,6 +268,7 @@ class PlanCard {
       party: PartyOptions.fromJson(j['party']),
       findCompany: j['mode'] == 'FIND_COMPANY',
       hostName: _capitalised(_str(j['hostName'])),
+      hostedByMe: j['hostedByMe'] == true,
     );
   }
 }
@@ -315,16 +306,16 @@ class PlanDetail {
   List<String> get gallery => photoUrls.isEmpty ? [card.photo] : photoUrls;
 
   factory PlanDetail.fromJson(Map<String, dynamic> j) => PlanDetail(
-        card: PlanCard.fromJson(j),
-        description: _str(j['description']),
-        photoUrls: _strings(j['photoUrls']),
-        arrivalNote: _str(j['arrivalNote']),
-        dressCode: _str(j['dressCode']),
-        inclusions: _strings(j['inclusions']),
-        address: _str(j['address']),
-        myPass: MyPass.fromJson(j['myPass']),
-        hostedByMe: j['hostedByMe'] == true,
-      );
+    card: PlanCard.fromJson(j),
+    description: _str(j['description']),
+    photoUrls: _strings(j['photoUrls']),
+    arrivalNote: _str(j['arrivalNote']),
+    dressCode: _str(j['dressCode']),
+    inclusions: _strings(j['inclusions']),
+    address: _str(j['address']),
+    myPass: MyPass.fromJson(j['myPass']),
+    hostedByMe: j['hostedByMe'] == true,
+  );
 }
 
 @immutable
@@ -346,15 +337,20 @@ class MyPass {
 
 @immutable
 class ExploreFeed {
-  const ExploreFeed({required this.instant, required this.open, required this.comingSoon});
+  const ExploreFeed({required this.instant, required this.open, required this.comingSoon, this.featured, this.forYou = const []});
 
   static const empty = ExploreFeed(instant: [], open: [], comingSoon: []);
 
+  /// The one plan worth a hero slot. Only set while browsing (no search or filters).
+  final PlanCard? featured;
+
+  /// Picked from the viewer's sign-up interests. Empty while searching or filtering.
+  final List<PlanCard> forYou;
   final List<PlanCard> instant;
   final List<PlanCard> open;
   final List<PlanCard> comingSoon;
 
-  bool get isEmpty => instant.isEmpty && open.isEmpty && comingSoon.isEmpty;
+  bool get isEmpty => featured == null && instant.isEmpty && open.isEmpty && comingSoon.isEmpty;
 
   factory ExploreFeed.fromJson(Map<String, dynamic> j) {
     List<PlanCard> list(Object? v) => (v is List ? v : const [])
@@ -362,7 +358,15 @@ class ExploreFeed {
         .map(PlanCard.fromJson)
         .where((p) => p.id.isNotEmpty)
         .toList(growable: false);
-    return ExploreFeed(instant: list(j['instant']), open: list(j['open']), comingSoon: list(j['comingSoon']));
+    final f = j['featured'];
+    final featured = f is Map<String, dynamic> ? PlanCard.fromJson(f) : null;
+    return ExploreFeed(
+      instant: list(j['instant']),
+      open: list(j['open']),
+      comingSoon: list(j['comingSoon']),
+      featured: featured != null && featured.id.isNotEmpty ? featured : null,
+      forYou: list(j['forYou']),
+    );
   }
 }
 
@@ -391,15 +395,12 @@ enum PriceFilter {
 
 @immutable
 class ExploreFilters {
-  const ExploreFilters({
-    this.category = DsCategory.all,
-    this.day,
-    this.price,
-    this.audience,
-    this.hostType,
-  });
+  const ExploreFilters({this.category = DsCategory.all, this.day, this.price, this.audience, this.hostType, this.query = ''});
 
   final DsCategory category;
+
+  /// Free-text search, already trimmed. Empty means no search.
+  final String query;
   final DayFilter? day;
   final PriceFilter? price;
   final PlanAudience? audience;
@@ -407,30 +408,34 @@ class ExploreFilters {
 
   bool get hasSecondary => day != null || price != null || audience != null || hostType != null;
 
+  bool get isSearching => query.isNotEmpty;
+
   ExploreFilters copyWith({
     DsCategory? category,
     DayFilter? Function()? day,
     PriceFilter? Function()? price,
     PlanAudience? Function()? audience,
     PlanHostType? Function()? hostType,
-  }) =>
-      ExploreFilters(
-        category: category ?? this.category,
-        day: day != null ? day() : this.day,
-        price: price != null ? price() : this.price,
-        audience: audience != null ? audience() : this.audience,
-        hostType: hostType != null ? hostType() : this.hostType,
-      );
+    String? query,
+  }) => ExploreFilters(
+    query: query ?? this.query,
+    category: category ?? this.category,
+    day: day != null ? day() : this.day,
+    price: price != null ? price() : this.price,
+    audience: audience != null ? audience() : this.audience,
+    hostType: hostType != null ? hostType() : this.hostType,
+  );
 
-  ExploreFilters clearSecondary() => ExploreFilters(category: category);
+  ExploreFilters clearSecondary() => ExploreFilters(category: category, query: query);
 
   Map<String, String> toQuery() => {
-        if (category.apiId != null) 'category': category.apiId!,
-        if (day != null) 'day': day!.wire,
-        if (price != null) 'price': price!.wire,
-        if (audience != null) 'audience': audience!.wire,
-        if (hostType != null) 'hostType': hostType!.wire,
-      };
+    if (category.apiId != null) 'category': category.apiId!,
+    if (day != null) 'day': day!.wire,
+    if (price != null) 'price': price!.wire,
+    if (audience != null) 'audience': audience!.wire,
+    if (hostType != null) 'hostType': hostType!.wire,
+    if (query.isNotEmpty) 'q': query,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -439,15 +444,15 @@ class ExploreFilters {
       other.day == day &&
       other.price == price &&
       other.audience == audience &&
-      other.hostType == hostType;
+      other.hostType == hostType &&
+      other.query == query;
 
   @override
-  int get hashCode => Object.hash(category, day, price, audience, hostType);
+  int get hashCode => Object.hash(category, day, price, audience, hostType, query);
 }
 
 // Tolerant readers: wrong types become null instead of throwing.
 DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 int? _int(Object? v) => v is num ? v.round() : null;
-List<String> _strings(Object? v) =>
-    v is List ? v.whereType<String>().toList(growable: false) : const [];
+List<String> _strings(Object? v) => v is List ? v.whereType<String>().toList(growable: false) : const [];

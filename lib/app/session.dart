@@ -2,6 +2,8 @@ import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/auth/auth_repository.dart';
 import 'package:nyto_app/core/auth/auth_user.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
+import 'package:nyto_app/core/profile/profile_name.dart';
+import 'package:nyto_app/core/realtime/chat_socket.dart';
 
 /// Whether this install has a real, server-backed session.
 ///
@@ -35,8 +37,12 @@ class NytoSession {
     }
   }
 
+  /// Ends the session on the server and forgets everything this phone kept
+  /// for the account: tokens, the live chat connection, KYC progress and the
+  /// saved name. The next person to sign in starts from a clean slate.
   static Future<void> signOut() async {
+    ChatSocket.disconnect();
     await authRepository.signOut();
-    await KycSession.clear();
+    await Future.wait([KycSession.clear(), ProfileName.clearLocal()]);
   }
 }

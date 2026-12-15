@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:nyto_app/core/api/api_client.dart';
@@ -54,11 +56,7 @@ class ExploreController extends ChangeNotifier {
     _error = null;
     notifyListeners();
     try {
-      final feed = await _repo.feed(
-        city: _city,
-        area: isAllAreas ? null : _area,
-        filters: _filters,
-      );
+      final feed = await _repo.feed(city: _city, area: isAllAreas ? null : _area, filters: _filters);
       if (seq != _seq) return;
       _feed = feed;
       _hasLoaded = true;
@@ -74,6 +72,25 @@ class ExploreController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  Timer? _searchDebounce;
+
+  /// Debounced so typing "badminton" sends one request, not nine.
+  void setQuery(String raw) {
+    final q = raw.trim();
+    _searchDebounce?.cancel();
+    if (q == _filters.query) return;
+    _searchDebounce = Timer(Duration(milliseconds: q.isEmpty ? 0 : 350), () {
+      _filters = _filters.copyWith(query: q);
+      refresh();
+    });
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 
   void selectCategory(DsCategory c) {

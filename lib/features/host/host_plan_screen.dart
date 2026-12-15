@@ -90,11 +90,41 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     setState(() => _step = step);
   }
 
+  /// True once the host has entered anything worth keeping.
+  bool get _hasDraft =>
+      _mode != null ||
+      _category != null ||
+      _title.text.trim().isNotEmpty ||
+      _about.text.trim().isNotEmpty ||
+      _venue.text.trim().isNotEmpty ||
+      _area != null ||
+      _startsAt != null;
+
+  Future<void> _close() async {
+    if (_hasDraft) {
+      final discard = await showDsSheet<bool>(
+        context,
+        title: 'Discard this plan?',
+        subtitle: 'What you’ve filled in so far won’t be saved.',
+        builder: (ctx) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            DsButton('Keep editing', expand: true, onTap: () => Navigator.of(ctx).pop(false)),
+            const SizedBox(height: 10),
+            DsButton('Discard', style: DsButtonStyle.outline, expand: true, onTap: () => Navigator.of(ctx).pop(true)),
+          ],
+        ),
+      );
+      if (discard != true || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   void _go(int delta) {
     FocusScope.of(context).unfocus();
     final next = _step.index + delta;
     if (next < 0) {
-      Navigator.of(context).maybePop();
+      _close();
       return;
     }
     HapticFeedback.selectionClick();
@@ -110,7 +140,11 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     }
     final earliest = DateTime.now().add(Duration(minutes: p.minLeadMinutes));
     if (_startsAt == null || _startsAt!.isBefore(earliest)) {
-      showDsToast(context, 'That time is too soon now. Pick a time at least ${p.minLeadMinutes ~/ 60} hours away.', icon: LucideIcons.clock);
+      showDsToast(
+        context,
+        'That time is too soon now. Pick a time at least ${p.minLeadMinutes ~/ 60} hours away.',
+        icon: LucideIcons.clock,
+      );
       return _goTo(_Step.where);
     }
     setState(() => _publishing = true);
@@ -172,7 +206,8 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     return Theme(
       data: DsTheme.of(Theme.of(context)),
       child: PopScope(
-        canPop: _step == _Step.type || _publishing,
+        // Every exit goes through _go/_close so a filled-in draft is never lost silently.
+        canPop: _publishing,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _go(-1);
         },
@@ -191,7 +226,9 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
                   return _Problem(
                     message: 'Couldn’t open hosting. Check your connection.',
                     action: 'Try again',
-                    onTap: () => setState(() => _profile = _repo.profile()),
+                    onTap: () => setState(() {
+                      _profile = _repo.profile();
+                    }),
                   );
                 }
                 if (p.atLimit) {
@@ -281,7 +318,7 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
         ],
       ),
       const SizedBox(height: 20),
-      _Field(controller: _title, label: 'Title', hint: 'e.g. Sunday padel doubles', maxLength: 80),
+      _Field(controller: _title, label: 'Title', hint: 'e.g. Sunday padel doubles', maxLength: 80, minLength: 4),
       const SizedBox(height: 12),
       _Field(
         controller: _about,
@@ -502,12 +539,22 @@ class _ChoiceCard extends StatelessWidget {
 }
 
 class _Field extends StatelessWidget {
-  const _Field({required this.controller, required this.label, required this.hint, required this.maxLength, this.lines = 1});
+  const _Field({
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.maxLength,
+    this.minLength = 0,
+    this.lines = 1,
+  });
 
   final TextEditingController controller;
   final String label;
   final String hint;
   final int maxLength;
+
+  /// Shortest text the server accepts; below it a hint says why Continue is off.
+  final int minLength;
   final int lines;
 
   @override
@@ -516,27 +563,35 @@ class _Field extends StatelessWidget {
       borderRadius: BorderRadius.circular(DsRadius.md),
       borderSide: BorderSide(color: c, width: w),
     );
-    return TextField(
-      controller: controller,
-      maxLength: maxLength,
-      minLines: lines,
-      maxLines: lines,
-      textCapitalization: TextCapitalization.sentences,
-      style: DsText.body.c(DsColors.ink),
-      cursorColor: DsColors.terracotta,
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        filled: true,
-        fillColor: DsColors.card,
-        labelStyle: DsText.callout.c(DsColors.muted),
-        floatingLabelStyle: DsText.labelSm.c(DsColors.terracotta),
-        hintStyle: DsText.callout.c(DsColors.faint),
-        counterStyle: DsText.micro.c(DsColors.faint),
-        alignLabelWithHint: lines > 1,
-        enabledBorder: border(DsColors.border),
-        focusedBorder: border(DsColors.terracotta, 1.5),
-      ),
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) {
+        final short = minLength > 0 && value.text.trim().isNotEmpty && value.text.trim().length < minLength;
+        return TextField(
+          controller: controller,
+          maxLength: maxLength,
+          minLines: lines,
+          maxLines: lines,
+          textCapitalization: TextCapitalization.sentences,
+          style: DsText.body.c(DsColors.ink),
+          cursorColor: DsColors.terracotta,
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            filled: true,
+            fillColor: DsColors.card,
+            labelStyle: DsText.callout.c(DsColors.muted),
+            floatingLabelStyle: DsText.labelSm.c(DsColors.terracotta),
+            hintStyle: DsText.callout.c(DsColors.faint),
+            counterStyle: DsText.micro.c(DsColors.faint),
+            alignLabelWithHint: lines > 1,
+            helperText: short ? 'At least $minLength characters' : null,
+            helperStyle: DsText.micro.c(DsColors.muted),
+            enabledBorder: border(DsColors.border),
+            focusedBorder: border(DsColors.terracotta, 1.5),
+          ),
+        );
+      },
     );
   }
 }
@@ -700,14 +755,19 @@ class _PriceFieldState extends State<_PriceField> {
       cursorColor: DsColors.terracotta,
       onChanged: (s) => widget.onChanged(int.tryParse(s) ?? 0),
       decoration: InputDecoration(
-        prefixText: '₹ ',
-        prefixStyle: DsText.title3.c(DsColors.muted),
+        // Always visible: prefixText only appears once the field is focused.
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 18, right: 6),
+          child: Text('₹', style: DsText.title3.c(DsColors.muted)),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         hintText: '0',
         filled: true,
         fillColor: DsColors.card,
-        helperText: 'Leave at 0 if guests pay at the venue. Max ₹${widget.max}.',
+        helperText: 'Leave at 0 if guests pay at the venue. Max ${NytoFormat.inr(widget.max)}.',
         helperStyle: DsText.micro.c(DsColors.muted),
-        errorText: over ? 'Max ₹${widget.max} per spot' : null,
+        helperMaxLines: 2,
+        errorText: over ? 'Max ${NytoFormat.inr(widget.max)} per spot' : null,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DsRadius.md),
           borderSide: const BorderSide(color: DsColors.border),
@@ -809,15 +869,7 @@ class _Review extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 DsPhoto(poster ?? category.fallbackPhoto, category: category),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x00000000), Color(0xD9000000)],
-                    ),
-                  ),
-                ),
+                const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
                 Positioned(
                   top: 12,
                   left: 12,

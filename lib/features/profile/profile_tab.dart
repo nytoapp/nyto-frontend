@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/app/session.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
+import 'package:nyto_app/features/profile/interests_sheet.dart';
 import 'package:nyto_app/core/auth/providers/facebook_auth.dart';
 import 'package:nyto_app/core/auth/providers/google_auth.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
@@ -51,13 +52,30 @@ class ProfileTab extends StatefulWidget {
 }
 
 class _Me {
-  const _Me({required this.name, required this.energy, required this.oneLiner, required this.authProvider, required this.verification});
+  const _Me({
+    required this.name,
+    required this.energy,
+    required this.oneLiner,
+    required this.authProvider,
+    required this.verification,
+    this.interests = const [],
+  });
 
   final String? name;
   final String? energy;
   final String? oneLiner;
   final String? authProvider;
   final String? verification;
+  final List<String> interests;
+
+  _Me copyWith({String? name, String? oneLiner, List<String>? interests}) => _Me(
+    name: name ?? this.name,
+    energy: energy,
+    oneLiner: oneLiner ?? this.oneLiner,
+    authProvider: authProvider,
+    verification: verification,
+    interests: interests ?? this.interests,
+  );
 
   static String? _text(Object? raw) {
     if (raw is! String) return null;
@@ -71,6 +89,7 @@ class _Me {
     oneLiner: _text(user['tableOneLiner']),
     authProvider: _text(user['authProvider'])?.toUpperCase(),
     verification: _text(user['verificationStatus'])?.toUpperCase(),
+    interests: user['interests'] is List ? (user['interests'] as List).whereType<String>().toList(growable: false) : const [],
   );
 }
 
@@ -115,7 +134,7 @@ class _ProfileTabState extends State<ProfileTab> {
       if (me.name == null) {
         final local = await ProfileName.loadLocal();
         if (local != null) {
-          shown = _Me(name: local, energy: me.energy, oneLiner: me.oneLiner, authProvider: me.authProvider, verification: me.verification);
+          shown = me.copyWith(name: local);
           unawaited(ProfileName.save(local).then((_) {}, onError: (_) {}));
         }
       }
@@ -188,15 +207,7 @@ class _ProfileTabState extends State<ProfileTab> {
       save: ProfileName.save,
     );
     if (saved == null || !mounted) return;
-    setState(
-      () => _me = _Me(
-        name: saved,
-        energy: _me?.energy,
-        oneLiner: _me?.oneLiner,
-        authProvider: _me?.authProvider,
-        verification: _me?.verification,
-      ),
-    );
+    setState(() => _me = _me?.copyWith(name: saved));
     showDsToast(context, 'Name saved', icon: LucideIcons.check);
   }
 
@@ -216,16 +227,20 @@ class _ProfileTabState extends State<ProfileTab> {
       },
     );
     if (saved == null || !mounted) return;
-    setState(
-      () => _me = _Me(
-        name: _me?.name,
-        energy: _me?.energy,
-        oneLiner: saved,
-        authProvider: _me?.authProvider,
-        verification: _me?.verification,
-      ),
-    );
+    setState(() => _me = _me?.copyWith(oneLiner: saved));
     showDsToast(context, 'One-liner saved', icon: LucideIcons.check);
+  }
+
+  Future<void> _editInterests() async {
+    final saved = await InterestsSheet.show(context, current: _me?.interests ?? const []);
+    if (saved == null || !mounted) return;
+    setState(() => _me = _me?.copyWith(interests: saved));
+    showDsToast(context, 'Interests saved. Explore will follow them.', icon: LucideIcons.check);
+  }
+
+  String get _interestsLabel {
+    final n = _me?.interests.length ?? 0;
+    return n == 0 ? 'Pick what you love' : '$n picked · shapes “For your vibe”';
   }
 
   Future<void> _openVerify() async {
@@ -370,6 +385,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
               ]),
               _Section('Preferences', [
+                _Row(icon: LucideIcons.heart, label: 'Your interests', subtitle: _interestsLabel, onTap: _editInterests),
                 _Row(icon: LucideIcons.mapPin, label: 'Location', subtitle: LocationPrefs.profileSubtitle(_area), onTap: _openLocation),
                 _Row(icon: LucideIcons.languages, label: 'App language', value: _language, onTap: _openLanguage),
                 _Row(

@@ -94,12 +94,13 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
   Widget build(BuildContext context) {
     final d = _detail;
     final summary = d?.summary ?? widget.preview;
-    final count = d?.roster.length ?? widget.preview?.memberCount ?? 0;
+    // People, not bookings: someone who booked a Duo brings a friend.
+    final count = d == null ? widget.preview?.memberCount ?? 0 : d.peopleCount;
 
     return Theme(
       data: DsTheme.of(Theme.of(context)),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: DsSystemUi.onLight,
         child: Scaffold(
           backgroundColor: DsColors.canvas,
           body: Column(
@@ -254,24 +255,33 @@ class _PassStrip extends StatelessWidget {
           children: [
             const Icon(LucideIcons.ticket, size: 18, color: Colors.white),
             const SizedBox(width: 10),
+            // Label above, code below: the code never gets cut off.
             Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: pass.checkedIn ? 'Checked in · ' : 'Pass code · ', style: DsText.micro.c(Colors.white70)),
-                    TextSpan(
-                      text: pass.code,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    [pass.checkedIn ? 'Checked in' : 'Pass code', if (pass.seats > 1) '${pass.seats} spots'].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsText.micro.c(Colors.white70),
+                  ),
+                  const SizedBox(height: 2),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      pass.code,
+                      maxLines: 1,
                       style: DsText.labelSm.copyWith(
                         color: Colors.white,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         letterSpacing: 1.2,
                       ),
                     ),
-                    if (pass.seats > 1) TextSpan(text: '  ·  ${pass.seats} spots', style: DsText.micro.c(Colors.white70)),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
             Material(

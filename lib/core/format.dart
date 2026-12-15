@@ -23,7 +23,7 @@ abstract final class NytoFormat {
 
   /// "8:00 pm" → "8:00 PM".
   static String time(String raw) =>
-      raw.replaceAll(RegExp(r'\s*am\b'), ' AM').replaceAll(RegExp(r'\s*pm\b'), ' PM');
+      raw.replaceAll(RegExp(r'\s*am\b'), '\u00A0AM').replaceAll(RegExp(r'\s*pm\b'), '\u00A0PM');
 
   static const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   static const _months = [

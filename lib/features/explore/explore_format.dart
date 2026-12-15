@@ -13,7 +13,7 @@ abstract final class ExploreFormat {
   static String time(DateTime d) {
     final h = d.hour % 12 == 0 ? 12 : d.hour % 12;
     final m = d.minute.toString().padLeft(2, '0');
-    return '$h:$m ${d.hour < 12 ? 'AM' : 'PM'}';
+    return '$h:$m\u00A0${d.hour < 12 ? 'AM' : 'PM'}';
   }
 
   /// "Opens in 10h", "Opens in 2d", "Opens in 25 min", "Open now".
@@ -31,6 +31,9 @@ abstract final class ExploreFormat {
   /// "12 left" — compact form for tight rows.
   static String leftShort(PlanCard p) => '${p.spotsLeft} left';
 
+  /// What one price buys, as shown after it: "spot" or "pass".
+  static String unit(PlanCard p) => p.priceUnit == 'pass' ? 'pass' : 'spot';
+
   /// "2 spots left" / "1 spot left" / "6 passes left".
   static String spotsLeft(PlanCard p) {
     final n = p.spotsLeft;
@@ -40,9 +43,7 @@ abstract final class ExploreFormat {
   }
 
   /// "✓ Crowd confirmed (5/4 min)" or "Crowd goal: 2/4 needed".
-  static String crowd(PlanCard p) => p.crowdConfirmed
-      ? '✓ Confirmed · ${p.taken} going'
-      : '${p.minGuests - p.taken} more to confirm';
+  static String crowd(PlanCard p) => p.crowdConfirmed ? '✓ Confirmed · ${p.taken} going' : '${p.minGuests - p.taken} more to confirm';
 }
 
 /// Rough travel-time estimates. They're only shown with a "~", so a simple
@@ -59,8 +60,7 @@ abstract final class TravelEstimate {
     double rad(double d) => d * math.pi / 180;
     final dLat = rad(lat2 - lat1);
     final dLng = rad(lng2 - lng1);
-    final a = math.pow(math.sin(dLat / 2), 2) +
-        math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dLng / 2), 2);
+    final a = math.pow(math.sin(dLat / 2), 2) + math.cos(rad(lat1)) * math.cos(rad(lat2)) * math.pow(math.sin(dLng / 2), 2);
     return 2 * r * math.asin(math.sqrt(a));
   }
 
@@ -84,12 +84,10 @@ class UserPosition {
     try {
       final perm = await Geolocator.checkPermission();
       if (perm != LocationPermission.always && perm != LocationPermission.whileInUse) return null;
-      final pos = await Geolocator.getLastKnownPosition() ??
+      final pos =
+          await Geolocator.getLastKnownPosition() ??
           await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-              timeLimit: Duration(seconds: 6),
-            ),
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 6)),
           );
       _cached = pos;
       _at = DateTime.now();

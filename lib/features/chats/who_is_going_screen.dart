@@ -17,9 +17,7 @@ class WhoIsGoingScreen extends StatefulWidget {
   final GroupDetail detail;
 
   static Future<GroupDetail?> open(BuildContext context, GroupDetail detail) =>
-      Navigator.of(context).push<GroupDetail>(
-        MaterialPageRoute(builder: (_) => WhoIsGoingScreen(detail: detail)),
-      );
+      Navigator.of(context).push<GroupDetail>(MaterialPageRoute(builder: (_) => WhoIsGoingScreen(detail: detail)));
 
   @override
   State<WhoIsGoingScreen> createState() => _WhoIsGoingScreenState();
@@ -74,7 +72,12 @@ class _WhoIsGoingScreenState extends State<WhoIsGoingScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DsButton('Report ${m.firstName}', icon: LucideIcons.flag, style: DsButtonStyle.outline, onTap: () => Navigator.pop(ctx, 'report')),
+          DsButton(
+            'Report ${m.firstName}',
+            icon: LucideIcons.flag,
+            style: DsButtonStyle.outline,
+            onTap: () => Navigator.pop(ctx, 'report'),
+          ),
           const SizedBox(height: 10),
           DsButton('Block ${m.firstName}', icon: LucideIcons.ban, style: DsButtonStyle.danger, onTap: () => Navigator.pop(ctx, 'block')),
         ],
@@ -108,7 +111,7 @@ class _WhoIsGoingScreenState extends State<WhoIsGoingScreen> {
   @override
   Widget build(BuildContext context) {
     final d = _detail;
-    final count = d.roster.length;
+    final count = d.peopleCount;
     return PopScope<GroupDetail>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -181,22 +184,22 @@ class _ConsentNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: DsColors.violetSoft, borderRadius: BorderRadius.circular(16)),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(LucideIcons.shieldCheck, size: 18, color: DsColors.violet),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'Say hi sends one short note. You can only chat privately once they say yes, and ignoring is never shown.',
-                style: DsText.caption.c(DsColors.ink2),
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(color: DsColors.violetSoft, borderRadius: BorderRadius.circular(16)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(LucideIcons.shieldCheck, size: 18, color: DsColors.violet),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'Say hi sends one short note. You can only chat privately once they say yes, and ignoring is never shown.',
+            style: DsText.caption.c(DsColors.ink2),
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 class _MemberRow extends StatelessWidget {
@@ -243,10 +246,7 @@ class _MemberRow extends StatelessWidget {
                       ),
                     ),
                     if (m.verified) ...[const SizedBox(width: 4), const VerifiedTick()],
-                    if (m.isHost) ...[
-                      const SizedBox(width: 6),
-                      const DsBadge('Host', color: DsColors.ink),
-                    ],
+                    if (m.isHost) ...[const SizedBox(width: 6), const DsBadge('Host', color: DsColors.ink)],
                   ],
                 ),
                 if (m.chip != null || m.guests > 0) ...[
@@ -282,13 +282,7 @@ class _MemberRow extends StatelessWidget {
 }
 
 class _HiAction extends StatelessWidget {
-  const _HiAction({
-    required this.member,
-    required this.busy,
-    required this.onSayHi,
-    required this.onSayHiBack,
-    required this.onMessage,
-  });
+  const _HiAction({required this.member, required this.busy, required this.onSayHi, required this.onSayHiBack, required this.onMessage});
 
   final RosterMember member;
   final bool busy;
@@ -301,7 +295,13 @@ class _HiAction extends StatelessWidget {
     final (label, icon, bg, fg, onTap) = switch (member.hi) {
       HiState.none => ('Say hi', LucideIcons.hand, DsColors.violetSoft, DsColors.violet, onSayHi),
       HiState.sent => ('Hi sent', LucideIcons.check, DsColors.cream, DsColors.muted, null),
-      HiState.received => ('${member.firstName} said hi · Say hi back', LucideIcons.hand, DsColors.emeraldSoft, DsColors.emeraldDeep, onSayHiBack),
+      HiState.received => (
+        '${member.firstName} said hi · Say hi back',
+        LucideIcons.hand,
+        DsColors.emeraldSoft,
+        DsColors.emeraldDeep,
+        onSayHiBack,
+      ),
       HiState.connected => ('Message', LucideIcons.messageCircle, DsColors.emeraldSoft, DsColors.emeraldDeep, onMessage),
     };
     return Semantics(
@@ -330,7 +330,12 @@ class _HiAction extends StatelessWidget {
                   Icon(icon, size: 14, color: fg),
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.copyWith(color: fg, fontWeight: FontWeight.w800)),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsText.micro.copyWith(color: fg, fontWeight: FontWeight.w800),
+                  ),
                 ),
               ],
             ),
@@ -347,10 +352,10 @@ class _Chip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(999)),
-        child: Text(text, style: DsText.micro.c(DsColors.muted)),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+    decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(999)),
+    child: Text(text, style: DsText.micro.c(DsColors.muted)),
+  );
 }
 
 class _SpotsRow extends StatelessWidget {
@@ -361,33 +366,33 @@ class _SpotsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(DsRadius.lg),
-          border: Border.all(color: DsColors.borderStrong),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(DsRadius.lg),
+      border: Border.all(color: DsColors.borderStrong),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: DsColors.muted),
         ),
-        child: Row(
-          children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
-              child: Icon(icon, size: 18, color: DsColors.muted),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: DsText.labelSm),
-                  const SizedBox(height: 2),
-                  Text(body, style: DsText.caption),
-                ],
-              ),
-            ),
-          ],
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: DsText.labelSm),
+              const SizedBox(height: 2),
+              Text(body, style: DsText.caption),
+            ],
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }
 
 // ── Say hi sheet ───────────────────────────────────────────────────────────
@@ -400,13 +405,12 @@ class SayHiSheet extends StatefulWidget {
   final RosterMember member;
   final String planTitle;
 
-  static Future<String?> show(BuildContext context, {required RosterMember member, required String planTitle}) =>
-      showDsSheet<String>(
-        context,
-        title: 'Say hi to ${member.firstName}',
-        subtitle: 'One note. They choose whether to reply.',
-        builder: (_) => SayHiSheet(member: member, planTitle: planTitle),
-      );
+  static Future<String?> show(BuildContext context, {required RosterMember member, required String planTitle}) => showDsSheet<String>(
+    context,
+    title: 'Say hi to ${member.firstName}',
+    subtitle: 'One note. They choose whether to reply.',
+    builder: (_) => SayHiSheet(member: member, planTitle: planTitle),
+  );
 
   @override
   State<SayHiSheet> createState() => _SayHiSheetState();
@@ -417,10 +421,10 @@ class _SayHiSheetState extends State<SayHiSheet> {
   final _text = TextEditingController();
 
   List<String> get _ideas => [
-        'Hey ${widget.member.firstName}! Looking forward to ${widget.planTitle} 👋',
-        'Hi! First time at one of these?',
-        if (widget.member.oneLiner != null) 'Loved your line: “${widget.member.oneLiner}” 😄',
-      ];
+    'Hey ${widget.member.firstName}! Looking forward to ${widget.planTitle} 👋',
+    'Hi! First time at one of these?',
+    if (widget.member.oneLiner != null) 'Loved your line: “${widget.member.oneLiner}” 😄',
+  ];
 
   @override
   void dispose() {
@@ -471,9 +475,9 @@ class _SayHiSheetState extends State<SayHiSheet> {
             style: DsText.body.copyWith(color: DsColors.ink),
             decoration: InputDecoration(
               border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
               hintText: 'Write a short hello (optional)',
               hintStyle: DsText.body.copyWith(color: DsColors.faint),
             ),

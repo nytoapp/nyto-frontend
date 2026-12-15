@@ -58,7 +58,9 @@ class _ClubsListState extends State<_ClubsList> {
                 style: DsButtonStyle.outline,
                 size: DsButtonSize.sm,
                 onTap: () {
-                  setState(() => _clubs = clubsRepository.list());
+                  setState(() {
+                    _clubs = clubsRepository.list();
+                  });
                 },
               ),
             ],

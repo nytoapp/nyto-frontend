@@ -29,8 +29,7 @@ class GroupChannel implements ChatChannel {
   @override
   Future<MessagePage> load({String? before}) => _repo.groupMessages(ref, before: before);
   @override
-  Future<ChatMessage> send({required String body, required String clientId}) =>
-      _repo.sendGroup(ref, body: body, clientId: clientId);
+  Future<ChatMessage> send({required String body, required String clientId}) => _repo.sendGroup(ref, body: body, clientId: clientId);
   @override
   Future<void> markRead(DateTime at) => _repo.markGroupRead(ref, at: at);
   @override
@@ -49,8 +48,7 @@ class PrivateChannel implements ChatChannel {
   @override
   Future<MessagePage> load({String? before}) => _repo.threadMessages(threadId, before: before);
   @override
-  Future<ChatMessage> send({required String body, required String clientId}) =>
-      _repo.sendPrivate(threadId, body: body, clientId: clientId);
+  Future<ChatMessage> send({required String body, required String clientId}) => _repo.sendPrivate(threadId, body: body, clientId: clientId);
   @override
   Future<void> markRead(DateTime at) => _repo.markThreadRead(threadId, at: at);
   @override
@@ -66,10 +64,7 @@ class PrivateChannel implements ChatChannel {
 /// message is matched back to its optimistic copy by client id, whichever of
 /// the HTTP reply and the socket event arrives first.
 class ConversationController extends ChangeNotifier {
-  ConversationController({
-    required this.channel,
-    required this.myId,
-  });
+  ConversationController({required this.channel, required this.myId});
 
   final ChatChannel channel;
 
@@ -83,6 +78,7 @@ class ConversationController extends ChangeNotifier {
   bool _loading = true;
   bool _loadingOlder = false;
   String? _error;
+
   /// Last send failure the screen should explain (e.g. "chat has closed").
   String? _sendError;
   ChatLiveLink? _link;
@@ -95,6 +91,7 @@ class ConversationController extends ChangeNotifier {
   bool get loading => _loading;
   bool get loadingOlder => _loadingOlder;
   String? get error => _error;
+
   /// The last send failure, once: reading it clears it, so a screen shows
   /// each failure a single time however often it rebuilds.
   String? takeSendError() {
@@ -102,6 +99,7 @@ class ConversationController extends ChangeNotifier {
     _sendError = null;
     return e;
   }
+
   ValueListenable<ChatLinkState>? get linkState => _link?.state;
 
   bool isMine(ChatMessage m) => m.senderId == myId;
@@ -170,16 +168,18 @@ class ConversationController extends ChangeNotifier {
     if (retry != null) {
       _replaceWhere((m) => m.clientId == clientId, (m) => m.copyWith(state: SendState.sending));
     } else {
-      _messages.add(ChatMessage(
-        id: clientId,
-        body: body,
-        at: DateTime.now(),
-        senderId: myId,
-        senderName: 'You',
-        senderInitial: 'Y',
-        clientId: clientId,
-        state: SendState.sending,
-      ));
+      _messages.add(
+        ChatMessage(
+          id: clientId,
+          body: body,
+          at: DateTime.now(),
+          senderId: myId,
+          senderName: 'You',
+          senderInitial: 'Y',
+          clientId: clientId,
+          state: SendState.sending,
+        ),
+      );
     }
     _notify();
 
@@ -187,8 +187,7 @@ class ConversationController extends ChangeNotifier {
       final saved = await channel.send(body: body, clientId: clientId);
       _accept(saved, clientId: clientId);
     } catch (e) {
-      _replaceWhere((m) => m.clientId == clientId && m.state != SendState.sent,
-          (m) => m.copyWith(state: SendState.failed));
+      _replaceWhere((m) => m.clientId == clientId && m.state != SendState.sent, (m) => m.copyWith(state: SendState.failed));
       _sendError = _describe(e);
       _notify();
     }
@@ -259,10 +258,10 @@ class ConversationController extends ChangeNotifier {
   );
 
   static String _describe(Object e) => switch (e) {
-        ApiException(:final message) => message,
-        TimeoutException() => 'The connection is slow. Check your network and try again.',
-        _ => 'Couldn’t reach NYTO. Check your connection and try again.',
-      };
+    ApiException(:final message) => message,
+    TimeoutException() => 'The connection is slow. Check your network and try again.',
+    _ => 'Couldn’t reach NYTO. Check your connection and try again.',
+  };
 
   void _notify() {
     if (!_disposed) notifyListeners();

@@ -18,16 +18,23 @@ enum ActivityKind { hello, joined, chat, club }
 /// One line in the bell sheet. The server builds these from real events.
 @immutable
 class ActivityItem {
-  const ActivityItem({required this.id, required this.kind, required this.title, required this.body, required this.at, required this.target});
+  const ActivityItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.at,
+    required this.target,
+  });
 
   factory ActivityItem.fromJson(Map<String, dynamic> j) => ActivityItem(
-        id: _str(j['id']),
-        kind: ActivityKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => ActivityKind.chat),
-        title: _str(j['title']),
-        body: _str(j['body']),
-        at: DateTime.tryParse(_str(j['at']))?.toLocal() ?? DateTime.now(),
-        target: j['target'] is Map ? (j['target'] as Map).cast<String, dynamic>() : const {},
-      );
+    id: _str(j['id']),
+    kind: ActivityKind.values.firstWhere((k) => k.name == j['kind'], orElse: () => ActivityKind.chat),
+    title: _str(j['title']),
+    body: _str(j['body']),
+    at: DateTime.tryParse(_str(j['at']))?.toLocal() ?? DateTime.now(),
+    target: j['target'] is Map ? (j['target'] as Map).cast<String, dynamic>() : const {},
+  );
 
   final String id;
   final ActivityKind kind;
@@ -55,10 +62,12 @@ Future<void> showActivitySheet(BuildContext context, {required VoidCallback onOp
   return showDsSheet<void>(
     context,
     title: 'Activity',
-    builder: (ctx) => _ActivityList(onOpen: (item) async {
-      Navigator.pop(ctx);
-      await _open(context, item, onOpenRequests);
-    }),
+    builder: (ctx) => _ActivityList(
+      onOpen: (item) async {
+        Navigator.pop(ctx);
+        await _open(context, item, onOpenRequests);
+      },
+    ),
   );
 }
 
@@ -71,9 +80,9 @@ Future<void> _open(BuildContext context, ActivityItem item, VoidCallback onOpenR
     case 'hosted':
       await HostedPlanScreen.open(context, id);
     case 'group':
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => GroupChatScreen(ref: GroupRef(GroupKind.parse(_str(t['kind']).toLowerCase()), id)),
-      ));
+      await Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => GroupChatScreen(ref: GroupRef(GroupKind.parse(_str(t['kind']).toLowerCase()), id))));
     case 'plan':
       try {
         final detail = await exploreRepository.detail(PlanSource.meetup, id);
@@ -103,45 +112,68 @@ class _ActivityListState extends State<_ActivityList> {
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
           return Column(
-            children: List.generate(3, (_) => const Padding(padding: EdgeInsets.only(bottom: 10), child: DsSkeleton(height: 64, radius: DsRadius.md))),
+            children: List.generate(
+              3,
+              (_) => const Padding(
+                padding: EdgeInsets.only(bottom: 10),
+                child: DsSkeleton(height: 64, radius: DsRadius.md),
+              ),
+            ),
           );
         }
         if (snap.hasError) {
-          return Column(children: [
-            Text('Couldn’t load activity.', style: DsText.callout),
-            const SizedBox(height: 12),
-            DsButton('Try again', style: DsButtonStyle.outline, size: DsButtonSize.sm, onTap: () => setState(() => _items = activityRepository.load())),
-          ]);
+          return Column(
+            children: [
+              Text('Couldn’t load activity.', style: DsText.callout),
+              const SizedBox(height: 12),
+              DsButton(
+                'Try again',
+                style: DsButtonStyle.outline,
+                size: DsButtonSize.sm,
+                onTap: () => setState(() {
+                  _items = activityRepository.load();
+                }),
+              ),
+            ],
+          );
         }
         final items = snap.data ?? const <ActivityItem>[];
         if (items.isEmpty) return const _CaughtUp();
-        return Column(children: [
-          for (final item in items)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: DsCard(
-                radius: DsRadius.md,
-                padding: const EdgeInsets.all(12),
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  widget.onOpen(item);
-                },
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  _KindIcon(item.kind),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
-                      const SizedBox(height: 2),
-                      Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.caption),
-                    ]),
+        return Column(
+          children: [
+            for (final item in items)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: DsCard(
+                  radius: DsRadius.md,
+                  padding: const EdgeInsets.all(12),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    widget.onOpen(item);
+                  },
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _KindIcon(item.kind),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
+                            const SizedBox(height: 2),
+                            Text(item.body, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.caption),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(ChatClock.stamp(item.at), style: DsText.micro.c(DsColors.faint)),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Text(ChatClock.stamp(item.at), style: DsText.micro.c(DsColors.faint)),
-                ]),
+                ),
               ),
-            ),
-        ]);
+          ],
+        );
       },
     );
   }
@@ -174,22 +206,24 @@ class _CaughtUp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Column(children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(color: DsColors.emeraldSoft, shape: BoxShape.circle),
-            child: const Icon(LucideIcons.bellRing, color: DsColors.emeraldDeep),
-          ),
-          const SizedBox(height: 12),
-          Text('You’re all caught up', style: DsText.bodyStrong),
-          const SizedBox(height: 4),
-          Text(
-            'Hellos, people joining your plans, group chats opening and new plans from clubs you follow show up here.',
-            textAlign: TextAlign.center,
-            style: DsText.callout,
-          ),
-        ]),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
+      children: [
+        Container(
+          width: 56,
+          height: 56,
+          decoration: const BoxDecoration(color: DsColors.emeraldSoft, shape: BoxShape.circle),
+          child: const Icon(LucideIcons.bellRing, color: DsColors.emeraldDeep),
+        ),
+        const SizedBox(height: 12),
+        Text('You’re all caught up', style: DsText.bodyStrong),
+        const SizedBox(height: 4),
+        Text(
+          'Hellos, people joining your plans, group chats opening and new plans from clubs you follow show up here.',
+          textAlign: TextAlign.center,
+          style: DsText.callout,
+        ),
+      ],
+    ),
+  );
 }

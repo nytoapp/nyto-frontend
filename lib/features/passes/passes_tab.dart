@@ -228,15 +228,7 @@ class _PassCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   DsPhoto(p.coverImageUrl, category: p.category),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.bottomCenter,
-                        end: Alignment.topCenter,
-                        colors: [Color(0xCC000000), Color(0x40000000), Color(0x00000000)],
-                      ),
-                    ),
-                  ),
+                  const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
                   Positioned(
                     left: 16,
                     right: 16,
@@ -351,12 +343,24 @@ class _CodeBox extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('ENTRY CODE', style: DsText.eyebrow.copyWith(fontSize: 10, color: DsColors.muted)),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('ENTRY CODE', maxLines: 1, style: DsText.eyebrow.copyWith(fontSize: 10, color: DsColors.muted)),
+              ),
               const SizedBox(height: 2),
-              Text(pass.code!, style: DsText.label.copyWith(letterSpacing: 1.6, fontFeatures: const [FontFeature.tabularFigures()])),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  pass.code!,
+                  style: DsText.label.copyWith(letterSpacing: 1.6, fontFeatures: const [FontFeature.tabularFigures()]),
+                ),
+              ),
             ],
           ),
         ),
+        const SizedBox(width: 10),
         DsButton(
           'QR pass',
           icon: LucideIcons.qrCode,
@@ -547,8 +551,8 @@ class _ManagePassSheetState extends State<ManagePassSheet> {
             ],
           ),
         ),
-        const SizedBox(height: 12),
-        const _PolicyTable(),
+        // Free plans have nothing to refund, so the refund tiers would only confuse.
+        if (!p.isFree) ...[const SizedBox(height: 12), const _PolicyTable()],
         if (_error != null) ...[const SizedBox(height: 12), Text(_error!, style: DsText.caption.c(DsColors.danger))],
         const SizedBox(height: 18),
         if (allowed) ...[

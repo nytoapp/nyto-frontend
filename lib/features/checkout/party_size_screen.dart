@@ -162,7 +162,7 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
                     icon: LucideIcons.circleAlert,
                     color: DsColors.danger,
                     background: DsColors.dangerSoft,
-                    title: 'We couldn’t hold your spots',
+                    title: (s?.seats ?? 1) == 1 ? 'We couldn’t hold your spot' : 'We couldn’t hold your spots',
                     body: error,
                     onClose: () => setState(() => _error = null),
                   ),
@@ -173,7 +173,7 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
           DsActionBar(
             leading: s == null ? null : _TotalSummary(quote: _estimate(s)),
             action: DsButton(
-              _plan.isFree ? 'Confirm spots' : 'Continue to checkout',
+              _plan.isFree ? ((s?.seats ?? 1) == 1 ? 'Confirm spot' : 'Confirm spots') : 'Continue to checkout',
               style: DsButtonStyle.brand,
               size: DsButtonSize.md,
               trailingIcon: LucideIcons.arrowRight,

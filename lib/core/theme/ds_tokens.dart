@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 /// NYTO "District" design system (December 2026), based on the manager's
@@ -47,38 +48,37 @@ abstract final class DsColors {
 
 abstract final class DsGradients {
   /// The signature brand gradient: the primary button and the active tab.
-  static const brand = LinearGradient(
-    colors: [DsColors.terracotta, DsColors.magenta],
-  );
+  static const brand = LinearGradient(colors: [DsColors.terracotta, DsColors.magenta]);
 
   /// Three-stop gradient for the most expressive moments ("Host a plan").
-  static const brandWide = LinearGradient(
-    colors: [DsColors.terracotta, DsColors.magenta, DsColors.violet],
-  );
+  static const brandWide = LinearGradient(colors: [DsColors.terracotta, DsColors.magenta, DsColors.violet]);
 
   /// Clubs and organizer surfaces.
-  static const club = LinearGradient(
-    colors: [DsColors.violet, DsColors.magenta],
-  );
+  static const club = LinearGradient(colors: [DsColors.violet, DsColors.magenta]);
 
   /// The pass strip in group chats.
-  static const pass = LinearGradient(
-    colors: [DsColors.emeraldDeep, DsColors.emerald],
-  );
+  static const pass = LinearGradient(colors: [DsColors.emeraldDeep, DsColors.emerald]);
 
-  /// Legibility scrim over photography.
+  /// Legibility scrim over photography (cards). Eased rather than linear, so
+  /// the darkening starts where the text block starts and the photo above
+  /// stays bright: text reads on any photo, light skies included.
   static const photo = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0x26000000), Color(0x40000000), Color(0xD9000000)],
-    stops: [0.0, 0.45, 1.0],
+    colors: [Color(0x1F000000), Color(0x14000000), Color(0x40000000), Color(0x99000000), Color(0xE0000000)],
+    stops: [0.0, 0.3, 0.5, 0.72, 1.0],
   );
 
-  static const canvasGlow = RadialGradient(
-    center: Alignment.topLeft,
-    radius: 1.4,
-    colors: [Color(0xFFFBF8F3), DsColors.canvas],
+  /// Full-bleed photo headers: also shades the top so the status bar and the
+  /// round back/share buttons stay readable.
+  static const photoHeader = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0x66000000), Color(0x0D000000), Color(0x33000000), Color(0x99000000), Color(0xE6000000)],
+    stops: [0.0, 0.25, 0.45, 0.68, 1.0],
   );
+
+  static const canvasGlow = RadialGradient(center: Alignment.topLeft, radius: 1.4, colors: [Color(0xFFFBF8F3), DsColors.canvas]);
 }
 
 abstract final class DsRadius {
@@ -96,34 +96,15 @@ abstract final class DsSpace {
 }
 
 abstract final class DsShadow {
-  static const xs = [
-    BoxShadow(color: Color(0x0D18181B), blurRadius: 3, offset: Offset(0, 1)),
-  ];
+  static const xs = [BoxShadow(color: Color(0x0D18181B), blurRadius: 3, offset: Offset(0, 1))];
   static const card = [
-    BoxShadow(
-      color: Color(0x1418181B),
-      blurRadius: 24,
-      spreadRadius: -10,
-      offset: Offset(0, 10),
-    ),
+    BoxShadow(color: Color(0x1418181B), blurRadius: 24, spreadRadius: -10, offset: Offset(0, 10)),
     BoxShadow(color: Color(0x0A18181B), blurRadius: 2, offset: Offset(0, 1)),
   ];
-  static const lift = [
-    BoxShadow(
-      color: Color(0x2418181B),
-      blurRadius: 32,
-      spreadRadius: -12,
-      offset: Offset(0, 18),
-    ),
-  ];
+  static const lift = [BoxShadow(color: Color(0x2418181B), blurRadius: 32, spreadRadius: -12, offset: Offset(0, 18))];
   static List<BoxShadow> glow(Color c) => [
-        BoxShadow(
-          color: c.withValues(alpha: 0.45),
-          blurRadius: 28,
-          spreadRadius: -6,
-          offset: const Offset(0, 12),
-        ),
-      ];
+    BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 28, spreadRadius: -6, offset: const Offset(0, 12)),
+  ];
 }
 
 /// Type scale. Fraunces (serif) for titles, prices and numbers; Plus
@@ -134,34 +115,27 @@ abstract final class DsText {
   static const _serif = 'Fraunces';
   static const _sans = 'PlusJakartaSans';
 
-  static TextStyle _f(double size, double weight, {double height = 1.1, double ls = -0.3}) =>
-      TextStyle(
-        fontFamily: _serif,
-        fontSize: size,
-        height: height,
-        letterSpacing: ls,
-        color: DsColors.ink,
-        fontWeight: _w(weight),
-        fontVariations: [
-          FontVariation('wght', weight),
-          FontVariation('opsz', size.clamp(9, 144).toDouble()),
-          const FontVariation('SOFT', 30),
-        ],
-      );
+  static TextStyle _f(double size, double weight, {double height = 1.1, double ls = -0.3}) => TextStyle(
+    fontFamily: _serif,
+    fontSize: size,
+    height: height,
+    letterSpacing: ls,
+    color: DsColors.ink,
+    fontWeight: _w(weight),
+    fontVariations: [FontVariation('wght', weight), FontVariation('opsz', size.clamp(9, 144).toDouble()), const FontVariation('SOFT', 30)],
+  );
 
-  static TextStyle _s(double size, double weight, {double height = 1.35, double ls = -0.1, Color color = DsColors.ink}) =>
-      TextStyle(
-        fontFamily: _sans,
-        fontSize: size,
-        height: height,
-        letterSpacing: ls,
-        color: color,
-        fontWeight: _w(weight),
-        fontVariations: [FontVariation('wght', weight)],
-      );
+  static TextStyle _s(double size, double weight, {double height = 1.35, double ls = -0.1, Color color = DsColors.ink}) => TextStyle(
+    fontFamily: _sans,
+    fontSize: size,
+    height: height,
+    letterSpacing: ls,
+    color: color,
+    fontWeight: _w(weight),
+    fontVariations: [FontVariation('wght', weight)],
+  );
 
-  static FontWeight _w(double w) =>
-      FontWeight.values[((w / 100).round() - 1).clamp(0, 8)];
+  static FontWeight _w(double w) => FontWeight.values[((w / 100).round() - 1).clamp(0, 8)];
 
   // Serif
   static TextStyle get hero => _f(34, 700, height: 1.04, ls: -0.9); // "What's alive near you"
@@ -194,27 +168,18 @@ extension DsTextX on TextStyle {
 
 /// Category identity: colour, soft tint, icon and gradient, as in the reference.
 enum DsCategory {
-  all('All', LucideIcons.flame, DsColors.ink, DsColors.cream, DsColors.ink,
-      [DsColors.ink, DsColors.ink2]),
-  dining('Dining', LucideIcons.utensils, DsColors.terracotta,
-      DsColors.terracottaSoft, DsColors.terracotta,
-      [DsColors.terracotta, Color(0xFFF97316)]),
-  sports('Sports', LucideIcons.trophy, DsColors.emerald, DsColors.emeraldSoft,
-      DsColors.emeraldDeep, [DsColors.emerald, Color(0xFF059669)]),
-  movies('Movies', LucideIcons.clapperboard, DsColors.violet,
-      DsColors.violetSoft, DsColors.violet,
-      [DsColors.violet, Color(0xFF8B5CF6)]),
-  games('Board Games', LucideIcons.dices, DsColors.amber, DsColors.amberSoft,
-      DsColors.amberDeep, [DsColors.amber, Color(0xFFEA580C)]),
-  music('Music & Live', LucideIcons.music, DsColors.magenta,
-      DsColors.magentaSoft, DsColors.magenta,
-      [DsColors.magenta, Color(0xFFF43F5E)]),
-  work('Work & Tech', LucideIcons.sparkles, DsColors.cobalt,
-      DsColors.cobaltSoft, DsColors.cobalt,
-      [DsColors.cobalt, Color(0xFF2563EB)]);
+  all('All', LucideIcons.flame, DsColors.ink, DsColors.cream, DsColors.ink, [DsColors.ink, DsColors.ink2]),
+  dining('Dining', LucideIcons.utensils, DsColors.terracotta, DsColors.terracottaSoft, DsColors.terracotta, [
+    DsColors.terracotta,
+    Color(0xFFF97316),
+  ]),
+  sports('Sports', LucideIcons.trophy, DsColors.emerald, DsColors.emeraldSoft, DsColors.emeraldDeep, [DsColors.emerald, Color(0xFF059669)]),
+  movies('Movies', LucideIcons.clapperboard, DsColors.violet, DsColors.violetSoft, DsColors.violet, [DsColors.violet, Color(0xFF8B5CF6)]),
+  games('Board Games', LucideIcons.dices, DsColors.amber, DsColors.amberSoft, DsColors.amberDeep, [DsColors.amber, Color(0xFFEA580C)]),
+  music('Music & Live', LucideIcons.music, DsColors.magenta, DsColors.magentaSoft, DsColors.magenta, [DsColors.magenta, Color(0xFFF43F5E)]),
+  work('Work & Tech', LucideIcons.sparkles, DsColors.cobalt, DsColors.cobaltSoft, DsColors.cobalt, [DsColors.cobalt, Color(0xFF2563EB)]);
 
-  const DsCategory(this.label, this.icon, this.color, this.soft, this.text,
-      this.gradientColors);
+  const DsCategory(this.label, this.icon, this.color, this.soft, this.text, this.gradientColors);
 
   final String label;
   final IconData icon;
@@ -277,10 +242,7 @@ abstract final class DsTheme {
         selectionColor: DsColors.terracotta.withValues(alpha: 0.22),
         selectionHandleColor: DsColors.terracotta,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
-        color: DsColors.terracotta,
-        linearTrackColor: DsColors.cream,
-      ),
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: DsColors.terracotta, linearTrackColor: DsColors.cream),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: DsColors.card,
@@ -294,17 +256,32 @@ abstract final class DsTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: const WidgetStatePropertyAll(Colors.white),
-        trackColor: WidgetStateProperty.resolveWith((s) =>
-            s.contains(WidgetState.selected) ? DsColors.emerald : DsColors.borderStrong),
+        trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.emerald : DsColors.borderStrong),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: DsColors.canvas,
         surfaceTintColor: Colors.transparent,
         modalBarrierColor: Color(0x8018181B),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(DsRadius.sheet)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DsRadius.sheet))),
+      ),
+      datePickerTheme: _datePicker(sans),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: DsColors.card,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DsRadius.lg)),
+        dialHandColor: DsColors.terracotta,
+        dialBackgroundColor: DsColors.cream,
+        hourMinuteColor: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.terracottaSoft : DsColors.cream),
+        hourMinuteTextColor: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.terracotta : DsColors.ink),
+        dayPeriodColor: WidgetStateColor.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? DsColors.terracottaSoft : Colors.transparent,
         ),
+        dayPeriodTextColor: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.terracotta : DsColors.muted),
+        dayPeriodBorderSide: const BorderSide(color: DsColors.border),
+        helpTextStyle: DsText.labelSm.c(DsColors.muted),
+        // Same as the date picker: a quiet Cancel, the brand colour only on OK.
+        cancelButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.muted, textStyle: DsText.button),
+        confirmButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.terracotta, textStyle: DsText.button),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: DsColors.ink,
@@ -316,8 +293,73 @@ abstract final class DsTheme {
     );
   }
 
+  /// Calendars in NYTO colours. Each state is explicit so nothing ends up
+  /// coral-on-coral: a selected day is always white on terracotta (today
+  /// included), today on its own is terracotta, and days outside the allowed
+  /// range are greyed out so they never look tappable.
+  static DatePickerThemeData _datePicker(String? sans) {
+    Color? fg(Set<WidgetState> s, {required Color idle}) {
+      if (s.contains(WidgetState.disabled)) return DsColors.faint.withValues(alpha: 0.55);
+      if (s.contains(WidgetState.selected)) return Colors.white;
+      return idle;
+    }
+
+    Color? bg(Set<WidgetState> s, Color selected) => s.contains(WidgetState.selected) ? selected : null;
+
+    return DatePickerThemeData(
+      backgroundColor: DsColors.card,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DsRadius.lg)),
+      headerBackgroundColor: DsColors.cream,
+      headerForegroundColor: DsColors.ink,
+      headerHeadlineStyle: TextStyle(fontFamily: 'Fraunces', fontSize: 30, fontWeight: FontWeight.w700, color: DsColors.ink),
+      headerHelpStyle: DsText.labelSm.c(DsColors.muted),
+      weekdayStyle: TextStyle(fontFamily: sans, fontSize: 13, fontWeight: FontWeight.w700, color: DsColors.muted),
+      dayStyle: TextStyle(fontFamily: sans, fontSize: 15, fontWeight: FontWeight.w600),
+      dayForegroundColor: WidgetStateProperty.resolveWith((s) => fg(s, idle: DsColors.ink)),
+      dayBackgroundColor: WidgetStateProperty.resolveWith((s) => bg(s, DsColors.terracotta)),
+      todayForegroundColor: WidgetStateProperty.resolveWith((s) => fg(s, idle: DsColors.terracotta)),
+      todayBackgroundColor: WidgetStateProperty.resolveWith((s) => bg(s, DsColors.terracotta)),
+      todayBorder: const BorderSide(color: DsColors.terracotta, width: 1.2),
+      yearForegroundColor: WidgetStateProperty.resolveWith((s) => fg(s, idle: DsColors.ink)),
+      yearBackgroundColor: WidgetStateProperty.resolveWith((s) => bg(s, DsColors.ink)),
+      dividerColor: DsColors.border,
+      cancelButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.muted, textStyle: DsText.button),
+      confirmButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.terracotta, textStyle: DsText.button),
+    );
+  }
+
   static OutlineInputBorder _border(Color c, [double w = 1]) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(DsRadius.md),
-        borderSide: BorderSide(color: c, width: w),
-      );
+    borderRadius: BorderRadius.circular(DsRadius.md),
+    borderSide: BorderSide(color: c, width: w),
+  );
+}
+
+/// System bar styles. Flutter's SystemUiOverlayStyle.dark/.light presets also
+/// paint the Android navigation bar black with white buttons, which wash out
+/// over our cream screens. Every NYTO screen ends on a light surface, so the
+/// navigation bar stays transparent with dark buttons; only the status bar
+/// changes with what sits under it.
+abstract final class DsSystemUi {
+  /// Cream or white under the status bar: dark status icons.
+  static const SystemUiOverlayStyle onLight = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  /// A photo or dark header under the status bar: light status icons.
+  static const SystemUiOverlayStyle onPhoto = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
 }

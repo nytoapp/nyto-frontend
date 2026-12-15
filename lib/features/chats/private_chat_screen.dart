@@ -18,9 +18,8 @@ class PrivateChatScreen extends StatefulWidget {
 
   final PrivateThread thread;
 
-  static Future<void> open(BuildContext context, PrivateThread thread) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(thread: thread)),
-      );
+  static Future<void> open(BuildContext context, PrivateThread thread) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(thread: thread)));
 
   /// Opens a thread known only by id (from "Who's going").
   static Future<void> openById(BuildContext context, String threadId) async {
@@ -40,10 +39,7 @@ class PrivateChatScreen extends StatefulWidget {
 
 class _PrivateChatScreenState extends State<PrivateChatScreen> {
   late PrivateThread _thread = widget.thread;
-  late final ConversationController _chat = ConversationController(
-    channel: PrivateChannel(widget.thread.id),
-    myId: '',
-  );
+  late final ConversationController _chat = ConversationController(channel: PrivateChannel(widget.thread.id), myId: '');
   ChatLiveLink? _status;
   bool _deciding = false;
 
@@ -156,7 +152,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     return Theme(
       data: DsTheme.of(Theme.of(context)),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: DsSystemUi.onLight,
         child: Scaffold(
           backgroundColor: DsColors.canvas,
           body: Column(
@@ -168,9 +164,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               else
                 ChatComposer(
                   hint: 'Message ${t.peerName}…',
-                  closedNotice: t.awaitingThem
-                      ? 'Hi sent. You can keep chatting once ${t.peerName} says yes.'
-                      : null,
+                  closedNotice: t.awaitingThem ? 'Hi sent. You can keep chatting once ${t.peerName} says yes.' : null,
                   onSend: (text) => _chat.send(text),
                 ),
             ],
@@ -181,32 +175,32 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   }
 
   Widget _header(PrivateThread t) => Container(
-        padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 6, 8, 8),
-        decoration: const BoxDecoration(
-          color: DsColors.card,
-          border: Border(bottom: BorderSide(color: DsColors.border)),
+    padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 6, 8, 8),
+    decoration: const BoxDecoration(
+      color: DsColors.card,
+      border: Border(bottom: BorderSide(color: DsColors.border)),
+    ),
+    child: Row(
+      children: [
+        DsIconButton(LucideIcons.arrowLeft, filled: false, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
+        const SizedBox(width: 4),
+        PersonAvatar(initial: t.peerInitial, seed: t.peerId, size: 38, vivid: true),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(t.peerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.title4.copyWith(fontSize: 16)),
+              if (t.originTitle != null)
+                Text('Met on ${t.originTitle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.c(DsColors.muted)),
+            ],
+          ),
         ),
-        child: Row(
-          children: [
-            DsIconButton(LucideIcons.arrowLeft, filled: false, tooltip: 'Back', onTap: () => Navigator.of(context).maybePop()),
-            const SizedBox(width: 4),
-            PersonAvatar(initial: t.peerInitial, seed: t.peerId, size: 38, vivid: true),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(t.peerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.title4.copyWith(fontSize: 16)),
-                  if (t.originTitle != null)
-                    Text('Met on ${t.originTitle}', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.c(DsColors.muted)),
-                ],
-              ),
-            ),
-            DsIconButton(LucideIcons.ellipsisVertical, filled: false, tooltip: 'Report or block', onTap: _safety),
-          ],
-        ),
-      );
+        DsIconButton(LucideIcons.ellipsisVertical, filled: false, tooltip: 'Report or block', onTap: _safety),
+      ],
+    ),
+  );
 
   Widget _body() {
     final err = _chat.messages.isEmpty ? _chat.error : null;
@@ -219,7 +213,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       );
     }
     if (_chat.loading) {
-      return const Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: DsColors.terracotta)));
+      return const Center(
+        child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4, color: DsColors.terracotta)),
+      );
     }
     return ChatMessageView(
       messages: _chat.messages,
@@ -242,25 +238,27 @@ class _DecisionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.paddingOf(context).bottom),
-        decoration: const BoxDecoration(
-          color: DsColors.card,
-          border: Border(top: BorderSide(color: DsColors.border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.paddingOf(context).bottom),
+    decoration: const BoxDecoration(
+      color: DsColors.card,
+      border: Border(top: BorderSide(color: DsColors.border)),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$name would like to chat. Ignoring is silent.', textAlign: TextAlign.center, style: DsText.caption),
+        const SizedBox(height: 12),
+        Row(
           children: [
-            Text('$name would like to chat. Ignoring is silent.', textAlign: TextAlign.center, style: DsText.caption),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(child: DsButton('Accept & reply', size: DsButtonSize.md, loading: busy, onTap: busy ? null : onAccept)),
-                const SizedBox(width: 10),
-                DsButton('Ignore', style: DsButtonStyle.soft, size: DsButtonSize.md, onTap: busy ? null : onIgnore),
-              ],
+            Expanded(
+              child: DsButton('Accept & reply', size: DsButtonSize.md, loading: busy, onTap: busy ? null : onAccept),
             ),
+            const SizedBox(width: 10),
+            DsButton('Ignore', style: DsButtonStyle.soft, size: DsButtonSize.md, onTap: busy ? null : onIgnore),
           ],
         ),
-      );
+      ],
+    ),
+  );
 }

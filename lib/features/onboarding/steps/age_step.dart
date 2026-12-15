@@ -86,12 +86,6 @@ class _AgeStepState extends State<AgeStep> {
             textButtonTheme: TextButtonThemeData(
               style: TextButton.styleFrom(foregroundColor: DsColors.terracotta, textStyle: DsText.button),
             ),
-            datePickerTheme: DatePickerThemeData(
-              backgroundColor: DsColors.card,
-              headerBackgroundColor: DsColors.cream,
-              headerForegroundColor: DsColors.ink,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DsRadius.lg)),
-            ),
           ),
           child: child!,
         );

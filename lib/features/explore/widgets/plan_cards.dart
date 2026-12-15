@@ -37,10 +37,13 @@ class _PlanPhoto extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final photo = DsPhoto(plan.photo, category: plan.category);
-    return Stack(fit: StackFit.expand, children: [
-      if (hero) Hero(tag: planHeroTag(plan), child: photo) else photo,
-      const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
-    ]);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hero) Hero(tag: planHeroTag(plan), child: photo) else photo,
+        const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
+      ],
+    );
   }
 }
 
@@ -48,13 +51,7 @@ class _PlanPhoto extends StatelessWidget {
 
 /// Compact card for the side-scrolling "Seats you can book right now" row.
 class InstantPlanCard extends StatelessWidget {
-  const InstantPlanCard({
-    super.key,
-    required this.plan,
-    required this.position,
-    required this.onOpen,
-    required this.onBook,
-  });
+  const InstantPlanCard({super.key, required this.plan, required this.position, required this.onOpen, required this.onBook});
 
   static const width = 284.0;
 
@@ -76,53 +73,79 @@ class InstantPlanCard extends StatelessWidget {
         shadow: DsShadow.card,
         child: SizedBox(
           width: width,
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(
-              height: 140,
-              child: Stack(fit: StackFit.expand, children: [
-                _PlanPhoto(plan: plan),
-                Positioned(top: 12, left: 12, child: DsBadge(c.label, color: c.color)),
-                Positioned(top: 12, right: 12, child: PlanDistancePill(plan: plan, position: position)),
-                Positioned(
-                  left: 14,
-                  right: 12,
-                  bottom: 10,
-                  child: Row(children: [
-                    Expanded(child: Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold))),
-                    DsGlassPill(ExploreFormat.spotsLeft(plan)),
-                  ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                height: 140,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _PlanPhoto(plan: plan),
+                    Positioned(top: 12, left: 12, child: DsBadge(c.label, color: c.color)),
+                    Positioned(
+                      top: 12,
+                      right: 12,
+                      child: PlanDistancePill(plan: plan, position: position),
+                    ),
+                    Positioned(
+                      left: 14,
+                      right: 12,
+                      bottom: 10,
+                      child: Row(
+                        children: [
+                          Expanded(child: Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold))),
+                          DsGlassPill(ExploreFormat.spotsLeft(plan)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline),
-                const SizedBox(height: 2),
-                Text(plan.place, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
-                const SizedBox(height: 8),
-                Row(children: [
-                  Container(width: 6, height: 6, decoration: BoxDecoration(color: c.text, shape: BoxShape.circle)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(_vibe(plan), maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.c(c.text)),
-                  ),
-                ]),
-              ]),
-            ),
-            const Spacer(),
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-              decoration: const BoxDecoration(
-                color: Color(0xB3FAF7F2),
-                border: Border(top: BorderSide(color: DsColors.border)),
               ),
-              child: Row(children: [
-                Expanded(child: _PriceText(plan: plan)),
-                DsButton(plan.isFree ? 'Join' : 'Book', size: DsButtonSize.sm, icon: LucideIcons.plus, onTap: onBook),
-              ]),
-            ),
-          ]),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline),
+                    const SizedBox(height: 2),
+                    Text(plan.place, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(color: c.text, shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(_vibe(plan), maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.c(c.text)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                decoration: const BoxDecoration(
+                  color: Color(0xB3FAF7F2),
+                  border: Border(top: BorderSide(color: DsColors.border)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(child: _PriceText(plan: plan)),
+                    // The host opens their own plan rather than booking it.
+                    plan.hostedByMe
+                        ? DsButton('Manage', size: DsButtonSize.sm, style: DsButtonStyle.soft, onTap: onOpen)
+                        : DsButton(plan.isFree ? 'Join' : 'Book', size: DsButtonSize.sm, icon: LucideIcons.plus, onTap: onBook),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -143,10 +166,14 @@ class _PriceText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (plan.isFree) return Text('Free to match', style: DsText.labelSm.c(DsColors.violet));
-    return Text.rich(TextSpan(children: [
-      TextSpan(text: ExploreFormat.price(plan), style: DsText.price),
-      TextSpan(text: ' / ${plan.priceUnit}', style: DsText.caption),
-    ]));
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(text: ExploreFormat.price(plan), style: DsText.price),
+          TextSpan(text: ' / ${ExploreFormat.unit(plan)}', style: DsText.caption),
+        ],
+      ),
+    );
   }
 }
 
@@ -154,13 +181,7 @@ class _PriceText extends StatelessWidget {
 
 /// Full-width editorial card for "Curated experiences taking bookings".
 class EditorialPlanCard extends StatelessWidget {
-  const EditorialPlanCard({
-    super.key,
-    required this.plan,
-    required this.position,
-    required this.onOpen,
-    this.onOpenCommunity,
-  });
+  const EditorialPlanCard({super.key, required this.plan, required this.position, required this.onOpen, this.onOpenCommunity});
 
   final PlanCard plan;
   final Position? position;
@@ -179,85 +200,108 @@ class EditorialPlanCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         clip: true,
         shadow: DsShadow.card,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            height: 196,
-            child: Stack(fit: StackFit.expand, children: [
-              _PlanPhoto(plan: plan),
-              Positioned(
-                top: 12,
-                left: 12,
-                right: 12,
-                child: Row(children: [
-                  Flexible(
-                    child: onOpenCommunity == null
-                        ? badge
-                        : NytoPressable(onTap: onOpenCommunity, scale: 0.95, child: badge),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 196,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _PlanPhoto(plan: plan),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    right: 12,
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: onOpenCommunity == null ? badge : NytoPressable(onTap: onOpenCommunity, scale: 0.95, child: badge),
+                        ),
+                        // Three pills don't fit; the area is on the line under the title anyway.
+                        if (plan.findCompany) ...[
+                          const SizedBox(width: 8),
+                          const DsGlassPill('Find company'),
+                        ] else ...[
+                          const SizedBox(width: 8),
+                          PlanDistancePill(plan: plan, position: position),
+                        ],
+                      ],
+                    ),
                   ),
-                  // Three pills don't fit; the area is on the line under the title anyway.
-                  if (plan.findCompany) ...[
-                    const SizedBox(width: 8),
-                    const DsGlassPill('Find company'),
-                  ] else ...[
-                    const SizedBox(width: 8),
-                    PlanDistancePill(plan: plan, position: position),
-                  ],
-                ]),
-              ),
-              Positioned(
-                left: 16,
-                right: 16,
-                bottom: 14,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold)),
-                  const SizedBox(height: 4),
-                  Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.title2.c(Colors.white)),
-                  const SizedBox(height: 4),
-                  Text(plan.whereLine(),
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.c(Colors.white.withValues(alpha: 0.85))),
-                ]),
-              ),
-            ]),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (plan.subtitle case final s?) ...[
-                Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.body),
-                const SizedBox(height: 12),
-              ],
-              DsInfoStrip(category: c, left: ExploreFormat.crowd(plan), right: plan.paymentNote),
-              const SizedBox(height: 12),
-              const Divider(),
-              const SizedBox(height: 12),
-              Row(children: [
-                if (plan.guestInitials.isNotEmpty) ...[
-                  DsAvatarStack(
-                    initials: plan.guestInitials.take(2).toList(),
-                    extra: (plan.taken - 2).clamp(0, 99),
+                  Positioned(
+                    left: 16,
+                    right: 16,
+                    bottom: 14,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold)),
+                        const SizedBox(height: 4),
+                        Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.title2.c(Colors.white)),
+                        const SizedBox(height: 4),
+                        Text(
+                          plan.whereLine(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.caption.c(Colors.white.withValues(alpha: 0.85)),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: 8),
                 ],
-                Expanded(
-                  child: Text(
-                    plan.guestInitials.isEmpty ? ExploreFormat.spotsLeft(plan) : ExploreFormat.leftShort(plan),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DsText.labelSm,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (plan.subtitle case final s?) ...[
+                    Text(s, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.body),
+                    const SizedBox(height: 12),
+                  ],
+                  DsInfoStrip(category: c, left: ExploreFormat.crowd(plan), right: plan.paymentNote),
+                  const SizedBox(height: 12),
+                  const Divider(),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      if (plan.guestInitials.isNotEmpty) ...[
+                        DsAvatarStack(initials: plan.guestInitials.take(2).toList(), extra: (plan.taken - 2).clamp(0, 99)),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          plan.guestInitials.isEmpty ? ExploreFormat.spotsLeft(plan) : ExploreFormat.leftShort(plan),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: DsText.labelSm,
+                        ),
+                      ),
+                      IgnorePointer(
+                        child: plan.hostedByMe
+                            ? DsButton(
+                                'You’re hosting',
+                                size: DsButtonSize.md,
+                                style: DsButtonStyle.soft,
+                                trailingIcon: LucideIcons.arrowRight,
+                                onTap: () {},
+                              )
+                            : DsButton(
+                                plan.isFree ? 'Free to match' : '${ExploreFormat.price(plan)} / ${ExploreFormat.unit(plan)}',
+                                size: DsButtonSize.md,
+                                trailingIcon: LucideIcons.arrowRight,
+                                onTap: () {},
+                              ),
+                      ),
+                    ],
                   ),
-                ),
-                IgnorePointer(
-                  child: DsButton(
-                    plan.isFree ? 'Free to match' : '${ExploreFormat.price(plan)} / ${plan.priceUnit}',
-                    size: DsButtonSize.md,
-                    trailingIcon: LucideIcons.arrowRight,
-                    onTap: () {},
-                  ),
-                ),
-              ]),
-            ]),
-          ),
-        ]),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -265,7 +309,7 @@ class EditorialPlanCard extends StatelessWidget {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Small photo tile for "Coming up next week".
+/// Small photo tile for "Coming up soon".
 class ComingSoonTile extends StatelessWidget {
   const ComingSoonTile({super.key, required this.plan, required this.now, required this.onTap});
 
@@ -287,20 +331,28 @@ class ComingSoonTile extends StatelessWidget {
           height: 156,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(DsRadius.md), boxShadow: DsShadow.card),
-          child: Stack(fit: StackFit.expand, children: [
-            _PlanPhoto(plan: plan, hero: false),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                if (opens != null) DsGlassPill(ExploreFormat.opensIn(opens, now), icon: LucideIcons.bellRing),
-                const Spacer(),
-                Text(ExploreFormat.when(plan.startsAt).split(' · ').first.toUpperCase(),
-                    style: DsText.micro.copyWith(letterSpacing: 0.6).c(DsColors.dateGold)),
-                const SizedBox(height: 3),
-                Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.label.c(Colors.white)),
-              ]),
-            ),
-          ]),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              _PlanPhoto(plan: plan, hero: false),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (opens != null) DsGlassPill(ExploreFormat.opensIn(opens, now), icon: LucideIcons.bellRing),
+                    const Spacer(),
+                    Text(
+                      ExploreFormat.when(plan.startsAt).split(' · ').first.toUpperCase(),
+                      style: DsText.micro.copyWith(letterSpacing: 0.6).c(DsColors.dateGold),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.label.c(Colors.white)),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

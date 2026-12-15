@@ -18,7 +18,7 @@ abstract final class ChatClock {
   static String time(DateTime t) {
     final h = t.hour % 12 == 0 ? 12 : t.hour % 12;
     final m = t.minute.toString().padLeft(2, '0');
-    return '$h:$m ${t.hour < 12 ? 'AM' : 'PM'}';
+    return '$h:$m\u00A0${t.hour < 12 ? 'AM' : 'PM'}';
   }
 
   /// List stamp: "9:41 PM" today, "Yesterday", "Tue" this week, "12 Dec".
@@ -52,14 +52,7 @@ abstract final class ChatClock {
 /// Initial on a soft colour, stable per person. [you] is solid terracotta,
 /// [vivid] is the violet → magenta gradient used for private chats.
 class PersonAvatar extends StatelessWidget {
-  const PersonAvatar({
-    super.key,
-    required this.initial,
-    required this.seed,
-    this.size = 40,
-    this.you = false,
-    this.vivid = false,
-  });
+  const PersonAvatar({super.key, required this.initial, required this.seed, this.size = 40, this.you = false, this.vivid = false});
 
   final String initial;
   final String seed;
@@ -96,11 +89,7 @@ class PersonAvatar extends StatelessWidget {
           shape: BoxShape.circle,
           color: you ? DsColors.terracotta : (vivid ? null : bg),
           gradient: vivid && !you
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [DsColors.violet, DsColors.magenta],
-                )
+              ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [DsColors.violet, DsColors.magenta])
               : null,
         ),
         child: text,
@@ -115,9 +104,9 @@ class VerifiedTick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'Verified',
-        child: Icon(LucideIcons.badgeCheck, size: size, color: DsColors.emerald),
-      );
+    label: 'Verified',
+    child: Icon(LucideIcons.badgeCheck, size: size, color: DsColors.emerald),
+  );
 }
 
 /// Terracotta count bubble; "99+" past 99.
@@ -226,10 +215,7 @@ class _ChatMessageViewState extends State<ChatMessageView> {
       final next = i + 1 < msgs.length ? msgs[i + 1] : null;
       if (prev == null || !ChatClock.sameDay(prev.at, m.at)) rows.add(_DayRow(ChatClock.dayLabel(m.at)));
       bool joins(ChatMessage? o) =>
-          o != null &&
-          o.senderId == m.senderId &&
-          ChatClock.sameDay(o.at, m.at) &&
-          o.at.difference(m.at).inMinutes.abs() < 5;
+          o != null && o.senderId == m.senderId && ChatClock.sameDay(o.at, m.at) && o.at.difference(m.at).inMinutes.abs() < 5;
       rows.add(_MsgRow(m, mine: widget.isMine(m), firstOfRun: !joins(prev), lastOfRun: !joins(next)));
     }
     return rows;
@@ -258,12 +244,12 @@ class _ChatMessageViewState extends State<ChatMessageView> {
         return switch (rows[i]) {
           _DayRow(:final label) => _DaySeparator(label),
           final _MsgRow r => _Bubble(
-              key: ValueKey(r.message.clientId ?? r.message.id),
-              row: r,
-              showSender: widget.showSenders,
-              onRetry: widget.onRetry,
-              onDiscard: widget.onDiscard,
-            ),
+            key: ValueKey(r.message.clientId ?? r.message.id),
+            row: r,
+            showSender: widget.showSenders,
+            onRetry: widget.onRetry,
+            onDiscard: widget.onDiscard,
+          ),
         };
       },
     );
@@ -276,15 +262,15 @@ class _DaySeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(999)),
-            child: Text(label, style: DsText.micro.c(DsColors.muted)),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(999)),
+        child: Text(label, style: DsText.micro.c(DsColors.muted)),
+      ),
+    ),
+  );
 }
 
 class _Bubble extends StatelessWidget {
@@ -315,10 +301,7 @@ class _Bubble extends StatelessWidget {
             ? BorderRadius.only(topLeft: r, topRight: row.firstOfRun ? r : tight, bottomLeft: r, bottomRight: tight)
             : BorderRadius.only(topLeft: tight, topRight: r, bottomLeft: row.lastOfRun ? r : tight, bottomRight: r),
       ),
-      child: Text(
-        m.body,
-        style: DsText.body.copyWith(fontSize: 15, height: 1.4, color: mine ? Colors.white : DsColors.ink),
-      ),
+      child: Text(m.body, style: DsText.body.copyWith(fontSize: 15, height: 1.4, color: mine ? Colors.white : DsColors.ink)),
     );
 
     final meta = row.lastOfRun || failed
@@ -348,11 +331,7 @@ class _Bubble extends StatelessWidget {
             padding: const EdgeInsets.only(left: 4, bottom: 3),
             child: Text(m.senderName, style: DsText.micro.c(DsColors.ink2)),
           ),
-        AnimatedOpacity(
-          duration: const Duration(milliseconds: 180),
-          opacity: m.state == SendState.sending ? 0.6 : 1,
-          child: bubble,
-        ),
+        AnimatedOpacity(duration: const Duration(milliseconds: 180), opacity: m.state == SendState.sending ? 0.6 : 1, child: bubble),
         meta,
       ],
     );
@@ -400,12 +379,7 @@ class _Bubble extends StatelessWidget {
 // ── Composer ───────────────────────────────────────────────────────────────
 
 class ChatComposer extends StatefulWidget {
-  const ChatComposer({
-    super.key,
-    required this.onSend,
-    this.hint = 'Message…',
-    this.closedNotice,
-  });
+  const ChatComposer({super.key, required this.onSend, this.hint = 'Message…', this.closedNotice});
 
   final ValueChanged<String> onSend;
   final String hint;
@@ -536,22 +510,22 @@ class ChatsEmpty extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
-              child: Icon(icon, size: 28, color: DsColors.muted),
-            ),
-            const SizedBox(height: 16),
-            Text(title, textAlign: TextAlign.center, style: DsText.title4),
-            const SizedBox(height: 6),
-            Text(body, textAlign: TextAlign.center, style: DsText.callout),
-            if (action != null) ...[const SizedBox(height: 20), action!],
-          ],
+    padding: const EdgeInsets.fromLTRB(32, 48, 32, 32),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 64,
+          height: 64,
+          decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
+          child: Icon(icon, size: 28, color: DsColors.muted),
         ),
-      );
+        const SizedBox(height: 16),
+        Text(title, textAlign: TextAlign.center, style: DsText.title4),
+        const SizedBox(height: 6),
+        Text(body, textAlign: TextAlign.center, style: DsText.callout),
+        if (action != null) ...[const SizedBox(height: 20), action!],
+      ],
+    ),
+  );
 }

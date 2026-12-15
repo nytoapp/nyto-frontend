@@ -9,23 +9,15 @@ class ExploreRepository {
 
   static const _timeout = Duration(seconds: 10);
 
-  Future<ExploreFeed> feed({
-    required String city,
-    String? area,
-    ExploreFilters filters = const ExploreFilters(),
-  }) async {
-    final json = await _api.get('/explore', auth: true, query: {
-      'city': city,
-      if (area != null && area.isNotEmpty) 'area': area,
-      ...filters.toQuery(),
-    }).timeout(_timeout);
+  Future<ExploreFeed> feed({required String city, String? area, ExploreFilters filters = const ExploreFilters()}) async {
+    final json = await _api
+        .get('/explore', auth: true, query: {'city': city, if (area != null && area.isNotEmpty) 'area': area, ...filters.toQuery()})
+        .timeout(_timeout);
     return ExploreFeed.fromJson(json);
   }
 
   Future<PlanDetail> detail(PlanSource source, String id) async {
-    final json = await _api
-        .get('/explore/plans/${source.name}/${Uri.encodeComponent(id)}', auth: true)
-        .timeout(_timeout);
+    final json = await _api.get('/explore/plans/${source.name}/${Uri.encodeComponent(id)}', auth: true).timeout(_timeout);
     return PlanDetail.fromJson(json);
   }
 }

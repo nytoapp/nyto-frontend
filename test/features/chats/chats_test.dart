@@ -99,9 +99,9 @@ void main() {
   group('ChatClock', () {
     final now = DateTime(2026, 12, 12, 22, 0); // Saturday
     test('stamps', () {
-      expect(ChatClock.time(DateTime(2026, 12, 12, 0, 5)), '12:05 AM');
-      expect(ChatClock.time(DateTime(2026, 12, 12, 13, 30)), '1:30 PM');
-      expect(ChatClock.stamp(DateTime(2026, 12, 12, 9, 0), now: now), '9:00 AM');
+      expect(ChatClock.time(DateTime(2026, 12, 12, 0, 5)), '12:05\u00A0AM');
+      expect(ChatClock.time(DateTime(2026, 12, 12, 13, 30)), '1:30\u00A0PM');
+      expect(ChatClock.stamp(DateTime(2026, 12, 12, 9, 0), now: now), '9:00\u00A0AM');
       expect(ChatClock.stamp(DateTime(2026, 12, 11, 9, 0), now: now), 'Yesterday');
       expect(ChatClock.stamp(DateTime(2026, 12, 8, 9, 0), now: now), 'Tue');
       expect(ChatClock.stamp(DateTime(2026, 11, 30, 9, 0), now: now), '30 Nov');
@@ -177,5 +177,16 @@ void main() {
       c.discard(c.messages.last);
       expect(c.messages.map((m) => m.id), ['s2', 's3']);
     });
+  });
+  test('people count includes friends booked on a Duo or Squad', () {
+    final d = GroupDetail.fromJson({
+      'summary': {'kind': 'MEETUP', 'id': 'm1', 'title': 'Board games'},
+      'roster': [
+        {'id': 'h', 'firstName': 'Sai', 'isHost': true},
+        {'id': 'u', 'firstName': 'Meera', 'isYou': true, 'guests': 1},
+      ],
+    });
+    expect(d.peopleCount, 3);
+    expect(d.summary.memberCount, 3);
   });
 }

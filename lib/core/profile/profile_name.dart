@@ -32,6 +32,12 @@ class ProfileName {
     return real(prefs.getString(_key));
   }
 
+  /// Forgets the name kept on this phone, so the next account starts clean.
+  static Future<void> clearLocal() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_key);
+  }
+
   static Future<void> saveLocal(String name) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, name.trim());

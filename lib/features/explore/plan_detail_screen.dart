@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/widgets/nyto_status_bar_veil.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
@@ -111,57 +112,66 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     return Theme(
       data: DsTheme.of(Theme.of(context)),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+        value: DsSystemUi.onPhoto,
         child: Scaffold(
           backgroundColor: DsColors.canvas,
           body: Column(
             children: [
               Expanded(
-                child: RefreshIndicator(
-                  color: DsColors.terracotta,
-                  edgeOffset: top,
-                  onRefresh: _load,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                    slivers: [
-                      _HeroHeader(plan: p, onShare: _share, onCommunity: _openCommunity),
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 24),
-                        sliver: SliverList.list(
-                          children: [
-                            if (p.location != null && widget.position != null) ...[
-                              reveal(
-                                _TravelCard(plan: p, position: widget.position!, byCab: _byCab, onMode: (v) => setState(() => _byCab = v)),
-                              ),
-                              const SizedBox(height: 14),
-                            ],
-                            if (d?.description case final desc? when desc.isNotEmpty && desc != p.subtitle) ...[
-                              reveal(Text(desc, style: DsText.body)),
-                              const SizedBox(height: 18),
-                            ] else if (p.subtitle case final s?) ...[
-                              reveal(Text(s, style: DsText.quote)),
-                              const SizedBox(height: 18),
-                            ],
-                            if (d == null && _error == null)
-                              const DsSkeleton(height: 190, radius: DsRadius.lg)
-                            else if (d != null) ...[
-                              reveal(_ReadinessCard(plan: p, detail: d)),
-                              const SizedBox(height: 22),
-                              if (d.gallery.length > 1 || d.photoUrls.isNotEmpty) ...[
-                                reveal(_Gallery(photos: d.gallery, category: p.category)),
-                                const SizedBox(height: 22),
+                // The dark header covers the status bar itself, so keep the
+                // app-wide cream veil from cutting across it.
+                child: NytoStatusBarOptOut(
+                  child: RefreshIndicator(
+                    color: DsColors.terracotta,
+                    edgeOffset: top,
+                    onRefresh: _load,
+                    child: CustomScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+                      slivers: [
+                        _HeroHeader(plan: p, onShare: _share, onCommunity: _openCommunity),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 24),
+                          sliver: SliverList.list(
+                            children: [
+                              if (p.location != null && widget.position != null) ...[
+                                reveal(
+                                  _TravelCard(
+                                    plan: p,
+                                    position: widget.position!,
+                                    byCab: _byCab,
+                                    onMode: (v) => setState(() => _byCab = v),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
                               ],
+                              if (d?.description case final desc? when desc.isNotEmpty && desc != p.subtitle) ...[
+                                reveal(Text(desc, style: DsText.body)),
+                                const SizedBox(height: 18),
+                              ] else if (p.subtitle case final s?) ...[
+                                reveal(Text(s, style: DsText.quote)),
+                                const SizedBox(height: 18),
+                              ],
+                              if (d == null && _error == null)
+                                const DsSkeleton(height: 190, radius: DsRadius.lg)
+                              else if (d != null) ...[
+                                reveal(_ReadinessCard(plan: p, detail: d)),
+                                const SizedBox(height: 22),
+                                if (d.gallery.length > 1 || d.photoUrls.isNotEmpty) ...[
+                                  reveal(_Gallery(photos: d.gallery, category: p.category)),
+                                  const SizedBox(height: 22),
+                                ],
+                              ],
+                              if (_error != null && d == null)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 18),
+                                  child: Text(_error!, style: DsText.callout),
+                                ),
+                              reveal(_GuaranteeCard(plan: p)),
                             ],
-                            if (_error != null && d == null)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 18),
-                                child: Text(_error!, style: DsText.callout),
-                              ),
-                            reveal(_GuaranteeCard(plan: p)),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -206,7 +216,7 @@ class _HeroHeader extends StatelessWidget {
       backgroundColor: DsColors.ink,
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
-      systemOverlayStyle: SystemUiOverlayStyle.light,
+      systemOverlayStyle: DsSystemUi.onPhoto,
       leading: Padding(
         padding: const EdgeInsets.only(left: 12),
         child: GlassCircle(icon: LucideIcons.arrowLeft, label: 'Back', onTap: () => Navigator.of(context).maybePop()),
@@ -229,16 +239,7 @@ class _HeroHeader extends StatelessWidget {
               tag: planHeroTag(plan),
               child: DsPhoto(plan.photo, category: c),
             ),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x73000000), Color(0x1A000000), Color(0xE6000000)],
-                  stops: [0, 0.4, 1],
-                ),
-              ),
-            ),
+            const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photoHeader)),
             Positioned(
               left: DsSpace.gutter,
               right: DsSpace.gutter,
@@ -764,7 +765,7 @@ class _ReserveBar extends StatelessWidget {
               TextSpan(
                 children: [
                   TextSpan(text: ExploreFormat.price(plan), style: DsText.price),
-                  TextSpan(text: ' / ${plan.priceUnit}', style: DsText.caption),
+                  TextSpan(text: ' / ${ExploreFormat.unit(plan)}', style: DsText.caption),
                 ],
               ),
             ),

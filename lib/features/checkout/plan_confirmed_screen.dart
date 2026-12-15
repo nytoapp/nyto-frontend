@@ -90,7 +90,7 @@ class _PlanConfirmedScreenState extends State<PlanConfirmedScreen> with SingleTi
     );
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: DsSystemUi.onLight,
       child: Scaffold(
         backgroundColor: DsColors.canvas,
         body: Column(
@@ -256,7 +256,12 @@ class _EntryPass extends StatelessWidget {
                           children: [
                             Text('ENTRY PASS', style: DsText.eyebrow.c(DsColors.terracotta)),
                             const SizedBox(height: 4),
-                            SelectableText(code, style: DsText.title2.copyWith(letterSpacing: 2)),
+                            // One line at any width: the door reads it as a single code.
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: SelectableText(code, maxLines: 1, style: DsText.title2.copyWith(letterSpacing: 2)),
+                            ),
                             const SizedBox(height: 4),
                             Text('Show this at the door', style: DsText.caption),
                           ],

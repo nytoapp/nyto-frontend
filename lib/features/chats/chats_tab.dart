@@ -163,7 +163,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
       HapticFeedback.mediumImpact();
       if (!mounted) return;
       setState(() => _requests = _requests.where((r) => r.id != t.id).toList());
-      await _openThread(t);
+      await _openThread(t.accepted());
     } catch (e) {
       if (mounted) showDsToast(context, _describe(e), icon: LucideIcons.circleAlert);
     } finally {

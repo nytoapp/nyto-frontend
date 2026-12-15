@@ -88,9 +88,9 @@ void main() {
   group('ExploreFormat', () {
     test('when / time', () {
       final d = DateTime(2026, 12, 10, 20, 0);
-      expect(ExploreFormat.when(d), 'Thu, 10 Dec · 8:00 PM');
-      expect(ExploreFormat.time(DateTime(2026, 1, 1, 0, 5)), '12:05 AM');
-      expect(ExploreFormat.time(DateTime(2026, 1, 1, 12, 30)), '12:30 PM');
+      expect(ExploreFormat.when(d), 'Thu, 10 Dec · 8:00\u00A0PM');
+      expect(ExploreFormat.time(DateTime(2026, 1, 1, 0, 5)), '12:05\u00A0AM');
+      expect(ExploreFormat.time(DateTime(2026, 1, 1, 12, 30)), '12:30\u00A0PM');
     });
 
     test('opensIn', () {
@@ -133,6 +133,39 @@ void main() {
     test('never starts with a separator when the venue is missing', () {
       expect(card().whereLine(), 'Hyderabad');
       expect(card().whereLine(', '), 'Hyderabad');
+    });
+  });
+  group('ExploreFeed discovery', () {
+    test('reads featured and forYou, tolerating bad shapes', () {
+      final feed = ExploreFeed.fromJson({
+        'instant': [],
+        'open': [],
+        'comingSoon': [],
+        'featured': _card({'id': 'f1'}),
+        'forYou': [_card({'id': 'y1'}), 'junk', _card({'id': ''})],
+      });
+      expect(feed.featured?.id, 'f1');
+      expect(feed.forYou.map((p) => p.id), ['y1']);
+      expect(feed.isEmpty, isFalse);
+    });
+
+    test('older servers without the new keys still parse', () {
+      final feed = ExploreFeed.fromJson({'instant': [], 'open': [], 'comingSoon': [], 'featured': 'nope'});
+      expect(feed.featured, isNull);
+      expect(feed.forYou, isEmpty);
+      expect(feed.isEmpty, isTrue);
+    });
+  });
+
+  group('ExploreFilters search', () {
+    test('sends q only when searching and counts in equality', () {
+      const plain = ExploreFilters();
+      final searched = plain.copyWith(query: 'chai');
+      expect(plain.toQuery().containsKey('q'), isFalse);
+      expect(searched.toQuery()['q'], 'chai');
+      expect(searched.isSearching, isTrue);
+      expect(searched == plain, isFalse);
+      expect(searched.clearSecondary().query, 'chai');
     });
   });
 }

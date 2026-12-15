@@ -10,6 +10,7 @@ import 'package:nyto_app/features/chats/group_chat_screen.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/host/data/host_models.dart';
+import 'package:share_plus/share_plus.dart';
 
 /// A plan you host: who is coming, the door (scan, type or tap to check
 /// guests in), the group chat, and cancelling.
@@ -173,6 +174,12 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
     );
   }
 
+  void _share(HostedPlanDetail p) {
+    final where = [p.venueName, p.area].whereType<String>().where((s) => s.isNotEmpty).join(', ');
+    final line = [p.row.title, ExploreFormat.when(p.row.startsAt), if (where.isNotEmpty) where].join(' · ');
+    SharePlus.instance.share(ShareParams(text: '$line\nJoin me on NYTO.'));
+  }
+
   List<Widget> _content(HostedPlanDetail p) {
     final row = p.row;
     final category = DsCategory.parse(row.category);
@@ -235,6 +242,10 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
             ),
           ),
       const SizedBox(height: 20),
+      if (upcoming && !p.cancelled) ...[
+        DsButton('Share plan', icon: LucideIcons.share2, style: DsButtonStyle.brand, expand: true, onTap: () => _share(p)),
+        const SizedBox(height: 10),
+      ],
       DsButton(
         'Open group chat',
         icon: LucideIcons.messageCircle,

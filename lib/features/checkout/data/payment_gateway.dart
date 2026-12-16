@@ -88,6 +88,8 @@ class PaymentGateway {
       'name': 'NYTO',
       'description': '${h.plan.title} · ${seats == 1 ? '1 spot' : '$seats spots'}',
       'order_id': orderId,
+      // The server sends what it already knows, so the sheet doesn't ask again.
+      if (order['prefill'] case final Map<String, dynamic> prefill when prefill.isNotEmpty) 'prefill': prefill,
       'theme': {'color': '#E85D3F'},
       'retry': {'enabled': true, 'max_count': 1},
     });

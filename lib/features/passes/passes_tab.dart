@@ -403,37 +403,80 @@ class _HostedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = plan.capacity == 0 ? 0.0 : (plan.sold / plan.capacity).clamp(0.0, 1.0);
-    return DsCard(
-      padding: const EdgeInsets.all(12),
-      onTap: () => HostedPlanScreen.open(context, plan.planId),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(width: 60, height: 60, child: DsPhoto(plan.coverImageUrl, category: plan.category)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
-                const SizedBox(height: 2),
-                Text(ChatClock.plan(plan.startsAt), style: DsText.micro.c(DsColors.muted)),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(value: fill, minHeight: 6, color: DsColors.violet, backgroundColor: DsColors.violetSoft),
-                ),
-                const SizedBox(height: 4),
-                Text('${plan.sold} of ${plan.capacity} spots taken', style: DsText.micro.c(DsColors.violet)),
-              ],
+    final ended = plan.phase == HostedPhase.ended;
+    return Opacity(
+      opacity: ended ? 0.72 : 1,
+      child: DsCard(
+        padding: const EdgeInsets.all(12),
+        onTap: () => HostedPlanScreen.open(context, plan.planId),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(width: 60, height: 60, child: DsPhoto(plan.coverImageUrl, category: plan.category)),
             ),
-          ),
-        ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
+                      ),
+                      if (plan.phase == HostedPhase.live)
+                        const _PhaseChip('Live now', fg: DsColors.emeraldDeep, bg: DsColors.emeraldSoft, dot: true)
+                      else if (ended)
+                        const _PhaseChip('Ended', fg: DsColors.muted, bg: DsColors.cream),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(ChatClock.plan(plan.startsAt), style: DsText.micro.c(DsColors.muted)),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(value: fill, minHeight: 6, color: DsColors.violet, backgroundColor: DsColors.violetSoft),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${plan.sold} of ${plan.capacity} spots taken', style: DsText.micro.c(DsColors.violet)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _PhaseChip extends StatelessWidget {
+  const _PhaseChip(this.label, {required this.fg, required this.bg, this.dot = false});
+  final String label;
+  final Color fg;
+  final Color bg;
+  final bool dot;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(left: 8),
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(DsRadius.pill)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (dot) ...[
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: DsColors.emerald, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
+        ],
+        Text(label, style: DsText.micro.c(fg)),
+      ],
+    ),
+  );
 }
 
 // ── Manage ─────────────────────────────────────────────────────────────────

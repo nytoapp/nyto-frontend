@@ -85,7 +85,11 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
       _markIn(r.registrationId);
       final friends = r.seats - 1;
       final who = friends == 0 ? r.firstName : '${r.firstName} and $friends ${friends == 1 ? 'friend' : 'friends'}';
-      showDsToast(context, r.alreadyCheckedIn ? '$who already checked in' : '$who checked in', icon: LucideIcons.circleCheck);
+      showDsToast(
+        context,
+        r.alreadyCheckedIn ? '$who already checked in' : '$who checked in',
+        icon: r.alreadyCheckedIn ? LucideIcons.info : LucideIcons.circleCheck,
+      );
     } catch (e) {
       HapticFeedback.heavyImpact();
       if (mounted) showDsToast(context, _message(e, 'Couldn’t check that pass.'), icon: LucideIcons.circleAlert);
@@ -215,7 +219,7 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
       if (p.cancelled)
         const _Banner(icon: LucideIcons.calendarX, color: DsColors.danger, text: 'You cancelled this plan.')
       else ...[
-        _Stats(sold: row.sold, capacity: row.capacity, checkedIn: row.checkedIn, minGuests: p.minGuests),
+        _Stats(sold: row.sold, capacity: row.capacity, checkedIn: row.checkedIn, minGuests: p.minGuests, started: !upcoming),
         const SizedBox(height: 14),
         _Door(state: row.door, onScan: _scan, onType: _typeCode),
       ],
@@ -264,9 +268,10 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
 }
 
 class _Stats extends StatelessWidget {
-  const _Stats({required this.sold, required this.capacity, required this.checkedIn, required this.minGuests});
+  const _Stats({required this.sold, required this.capacity, required this.checkedIn, required this.minGuests, this.started = false});
 
   final int sold;
+  final bool started;
   final int capacity;
   final int checkedIn;
   final int minGuests;
@@ -301,7 +306,11 @@ class _Stats extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            confirmed ? 'Happening: the minimum of $minGuests is met.' : '${minGuests - sold} more to confirm it goes ahead.',
+            confirmed
+                ? 'Happening: the minimum of $minGuests is met.'
+                : started
+                ? (sold == 0 ? 'No one booked this one.' : 'Started below the minimum of $minGuests.')
+                : '${minGuests - sold} more to confirm it goes ahead.',
             style: DsText.caption.c(confirmed ? DsColors.emeraldDeep : DsColors.amberDeep),
           ),
         ],

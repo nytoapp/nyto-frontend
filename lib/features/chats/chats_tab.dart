@@ -347,6 +347,9 @@ class _GroupRow extends StatelessWidget {
         ? last.preview
         : closed
         ? 'No messages'
+        : g.memberCount <= 1
+        // Nobody else yet: "say hi to everyone" would be talking to an empty room.
+        ? 'You’re the first here. Share the plan to fill it.'
         : 'Group chat is open. Say hi to everyone!';
     final ended = g.window.state == ChatWindowState.grace;
     final closedLabel = g.window.cancelled ? 'Plan cancelled' : 'Chat closed';

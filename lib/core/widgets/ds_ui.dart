@@ -930,6 +930,21 @@ class _DsToastState extends State<_DsToast> with SingleTickerProviderStateMixin 
     super.dispose();
   }
 
+  /// Problem icons read as warnings, not successes; soft red stays legible on ink.
+  static final _problemIcons = <IconData>{
+    LucideIcons.circleAlert,
+    LucideIcons.triangleAlert,
+    LucideIcons.circleX,
+    LucideIcons.ban,
+    LucideIcons.wifiOff,
+  };
+
+  static Color _iconColor(IconData? icon) {
+    if (icon == null || icon == LucideIcons.circleCheck || icon == LucideIcons.check) return DsColors.emerald;
+    if (_problemIcons.contains(icon)) return const Color(0xFFF87171);
+    return Colors.white;
+  }
+
   @override
   Widget build(BuildContext context) {
     final a = CurvedAnimation(parent: _c, curve: Curves.easeOutBack, reverseCurve: Curves.easeIn);
@@ -955,7 +970,7 @@ class _DsToastState extends State<_DsToast> with SingleTickerProviderStateMixin 
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(widget.icon ?? LucideIcons.circleCheck, size: 16, color: DsColors.emerald),
+                      Icon(widget.icon ?? LucideIcons.circleCheck, size: 16, color: _iconColor(widget.icon)),
                       const SizedBox(width: 8),
                       Flexible(child: Text(widget.message, style: DsText.labelSm.c(Colors.white))),
                     ],

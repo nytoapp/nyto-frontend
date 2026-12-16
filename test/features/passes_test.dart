@@ -45,4 +45,10 @@ void main() {
     expect(MyPass.fromJson(null), isNull);
     expect(MyPass.fromJson({'id': 'r1', 'code': 'AB12', 'seats': 2})!.seats, 2);
   });
+  test('hosted plan phase reads LIVE and ENDED, defaults to upcoming', () {
+    HostedPlan p(Object? phase) => HostedPlan.fromJson({'planId': 'h1', 'startsAt': '2026-12-16T14:30:00Z', 'phase': phase});
+    expect(p('LIVE').phase, HostedPhase.live);
+    expect(p('ENDED').phase, HostedPhase.ended);
+    expect(p(null).phase, HostedPhase.upcoming);
+  });
 }

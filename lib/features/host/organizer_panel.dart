@@ -193,7 +193,9 @@ class _PlanRow extends StatelessWidget {
                 Text(ExploreFormat.when(row.startsAt), style: DsText.micro.c(DsColors.muted)),
                 const SizedBox(height: 2),
                 Text(
-                  past ? '${row.checkedIn} of ${row.sold} showed up' : '${row.sold} of ${row.capacity} spots taken',
+                  past
+                      ? (row.sold == 0 ? 'No one booked' : '${row.checkedIn} of ${row.sold} showed up')
+                      : '${row.sold} of ${row.capacity} spots taken',
                   style: DsText.micro.c(past ? DsColors.muted : DsColors.violet),
                 ),
               ],

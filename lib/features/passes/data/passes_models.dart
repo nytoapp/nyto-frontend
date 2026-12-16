@@ -7,8 +7,7 @@ String _str(Object? v, [String fallback = '']) => v is String ? v : (v == null ?
 int _int(Object? v, [int fallback = 0]) => v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? fallback);
 DateTime _time(Object? v) => (v is String ? DateTime.tryParse(v)?.toLocal() : null) ?? DateTime.now();
 Map<String, dynamic> _map(Object? v) => v is Map ? v.cast<String, dynamic>() : const {};
-List<Map<String, dynamic>> _list(Object? v) =>
-    v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
+List<Map<String, dynamic>> _list(Object? v) => v is List ? v.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
 
 enum PassSource { table, meetup }
 
@@ -19,11 +18,11 @@ enum PassStatus {
   cancelled;
 
   static PassStatus parse(Object? v) => switch (_str(v)) {
-        'ATTENDED' => attended,
-        'NO_SHOW' => noShow,
-        'CANCELLED' => cancelled,
-        _ => confirmed,
-      };
+    'ATTENDED' => attended,
+    'NO_SHOW' => noShow,
+    'CANCELLED' => cancelled,
+    _ => confirmed,
+  };
 }
 
 enum CancelTier {
@@ -32,10 +31,10 @@ enum CancelTier {
   locked;
 
   static CancelTier parse(Object? v) => switch (_str(v)) {
-        'FULL' => full,
-        'HALF' => half,
-        _ => locked,
-      };
+    'FULL' => full,
+    'HALF' => half,
+    _ => locked,
+  };
 }
 
 /// The exact terms the server will apply if the guest cancels now.
@@ -146,9 +145,13 @@ class Pass {
   }
 }
 
+/// Where a hosted plan is in time, decided by the server.
+enum HostedPhase { upcoming, live, ended }
+
 @immutable
 class HostedPlan {
   const HostedPlan({
+    this.phase = HostedPhase.upcoming,
     required this.planId,
     required this.title,
     required this.category,
@@ -165,16 +168,22 @@ class HostedPlan {
   final DateTime startsAt;
   final int sold;
   final int capacity;
+  final HostedPhase phase;
 
   factory HostedPlan.fromJson(Map<String, dynamic> j) => HostedPlan(
-        planId: _str(j['planId']),
-        title: _str(j['title'], 'Your plan'),
-        category: DsCategory.parse(_str(j['category'])),
-        coverImageUrl: j['coverImageUrl'] as String?,
-        startsAt: _time(j['startsAt']),
-        sold: _int(j['sold']),
-        capacity: _int(j['capacity']),
-      );
+    planId: _str(j['planId']),
+    title: _str(j['title'], 'Your plan'),
+    category: DsCategory.parse(_str(j['category'])),
+    coverImageUrl: j['coverImageUrl'] as String?,
+    startsAt: _time(j['startsAt']),
+    sold: _int(j['sold']),
+    capacity: _int(j['capacity']),
+    phase: switch (j['phase']) {
+      'LIVE' => HostedPhase.live,
+      'ENDED' => HostedPhase.ended,
+      _ => HostedPhase.upcoming,
+    },
+  );
 }
 
 @immutable
@@ -185,20 +194,15 @@ class PassBook {
   final List<HostedPlan> hosted;
 
   factory PassBook.fromJson(Map<String, dynamic> j) => PassBook(
-        upcoming: _list(j['upcoming']).map(Pass.fromJson).toList(),
-        past: _list(j['past']).map(Pass.fromJson).toList(),
-        hosted: _list(j['hosted']).map(HostedPlan.fromJson).toList(),
-      );
+    upcoming: _list(j['upcoming']).map(Pass.fromJson).toList(),
+    past: _list(j['past']).map(Pass.fromJson).toList(),
+    hosted: _list(j['hosted']).map(HostedPlan.fromJson).toList(),
+  );
 }
 
 @immutable
 class ProfileStats {
-  const ProfileStats({
-    required this.outingsAttended,
-    required this.streak,
-    required this.reliabilityPct,
-    required this.reliabilityNeeds,
-  });
+  const ProfileStats({required this.outingsAttended, required this.streak, required this.reliabilityPct, required this.reliabilityNeeds});
 
   final int outingsAttended;
   final int streak;
@@ -208,11 +212,11 @@ class ProfileStats {
   final int reliabilityNeeds;
 
   factory ProfileStats.fromJson(Map<String, dynamic> j) => ProfileStats(
-        outingsAttended: _int(j['outingsAttended']),
-        streak: _int(j['streak']),
-        reliabilityPct: j['reliabilityPct'] is num ? _int(j['reliabilityPct']) : null,
-        reliabilityNeeds: _int(j['reliabilityNeeds']),
-      );
+    outingsAttended: _int(j['outingsAttended']),
+    streak: _int(j['streak']),
+    reliabilityPct: j['reliabilityPct'] is num ? _int(j['reliabilityPct']) : null,
+    reliabilityNeeds: _int(j['reliabilityNeeds']),
+  );
 }
 
 /// Data access for Passes and profile stats.

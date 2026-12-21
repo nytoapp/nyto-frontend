@@ -5,11 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
+import 'package:nyto_app/core/auth/guest_session.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/chats/chats_tab.dart';
 import 'package:nyto_app/features/explore/explore_controller.dart';
 import 'package:nyto_app/features/explore/explore_screen.dart';
+import 'package:nyto_app/features/gate/join_card.dart';
+import 'package:nyto_app/features/home/tab_motion.dart';
 import 'package:nyto_app/features/passes/passes_tab.dart';
 import 'package:nyto_app/features/profile/profile_tab.dart';
 
@@ -34,11 +37,18 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    GuestSession.listenable.addListener(_onSessionChanged);
     _boot();
+  }
+
+  /// Joining personalises the feed (For you, own plans), so reload it.
+  void _onSessionChanged() {
+    if (mounted) _explore.refresh();
   }
 
   @override
   void dispose() {
+    GuestSession.listenable.removeListener(_onSessionChanged);
     _explore.dispose();
     _requestsPing.dispose();
     super.dispose();
@@ -79,25 +89,28 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<bool?> _locationPrimer() {
     return showDsSheet<bool>(
       context,
-      builder: (ctx) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: const BoxDecoration(gradient: DsGradients.brand, shape: BoxShape.circle),
-          child: const Icon(LucideIcons.navigation, color: Colors.white, size: 24),
-        ),
-        const SizedBox(height: 18),
-        Text('See what’s near you', style: DsText.title2),
-        const SizedBox(height: 8),
-        Text(
-          'We use your location to show travel times and the closest plans first. You can change your area any time.',
-          style: DsText.callout,
-        ),
-        const SizedBox(height: 24),
-        DsButton('Use my location', style: DsButtonStyle.brand, expand: true, onTap: () => Navigator.pop(ctx, true)),
-        const SizedBox(height: 8),
-        DsButton('Not now', style: DsButtonStyle.soft, expand: true, onTap: () => Navigator.pop(ctx, false)),
-      ]),
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(gradient: DsGradients.brand, shape: BoxShape.circle),
+            child: const Icon(LucideIcons.navigation, color: Colors.white, size: 24),
+          ),
+          const SizedBox(height: 18),
+          Text('See what’s near you', style: DsText.title2),
+          const SizedBox(height: 8),
+          Text(
+            'We use your location to show travel times and the closest plans first. You can change your area any time.',
+            style: DsText.callout,
+          ),
+          const SizedBox(height: 24),
+          DsButton('Use my location', style: DsButtonStyle.brand, expand: true, onTap: () => Navigator.pop(ctx, true)),
+          const SizedBox(height: 8),
+          DsButton('Not now', style: DsButtonStyle.soft, expand: true, onTap: () => Navigator.pop(ctx, false)),
+        ],
+      ),
     );
   }
 
@@ -113,8 +126,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _requestsPing.value++;
   }
 
-  void _select(int i) {
+  static const _memberFaces = [JoinFace.chats, JoinFace.passes, JoinFace.profile];
+
+  Future<void> _select(int i) async {
     if (i == _tab) return;
+    // Guests browse Explore freely; the other tabs are theirs once they join.
+    if (i != 0 && GuestSession.isGuest) {
+      if (!await requireMember(context, face: _memberFaces[i - 1]) || !mounted) return;
+    }
     setState(() => _tab = i);
     if (i == 0) _explore.refresh();
   }
@@ -136,30 +155,52 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Scaffold(
           backgroundColor: DsColors.canvas,
           extendBody: true,
-          body: IndexedStack(
-            index: _tab,
-            children: [
-              ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests),
-              SafeArea(bottom: false, child: ChatsTab(active: _tab == 1, onExplore: () => _select(0), openRequests: _requestsPing)),
-              SafeArea(bottom: false, child: PassesTab(active: _tab == 2, onExplore: () => _select(0))),
-              SafeArea(
-                bottom: false,
-                child: ProfileTab(active: _tab == 3, onCityChanged: _onAreaFromProfile),
-              ),
-            ],
+          body: ValueListenableBuilder<bool>(
+            valueListenable: GuestSession.listenable,
+            builder: (context, signedIn, _) => FadeThroughTabs(
+              index: signedIn ? _tab : 0,
+              children: [
+                ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests),
+                // Member tabs are only built once there is an account to load them for.
+                if (!signedIn) ...const [SizedBox.shrink(), SizedBox.shrink(), SizedBox.shrink()] else ...[
+                  SafeArea(
+                    bottom: false,
+                    child: ChatsTab(active: _tab == 1, onExplore: () => _select(0), openRequests: _requestsPing),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: PassesTab(active: _tab == 2, onExplore: () => _select(0)),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: ProfileTab(active: _tab == 3, onCityChanged: _onAreaFromProfile),
+                  ),
+                ],
+              ],
+            ),
           ),
-          bottomNavigationBar: _NavBar(index: _tab, onChanged: _select),
+          bottomNavigationBar: ValueListenableBuilder<bool>(
+            valueListenable: GuestSession.listenable,
+            builder: (context, signedIn, _) => _NavBar(index: signedIn ? _tab : 0, onChanged: _select),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Bottom navigation: frosted bar, active tab in a brand-gradient pill.
+/// Bottom navigation: frosted bar with one brand pill that glides between
+/// tabs, stretching as it travels, while a thin coral sweep runs along the
+/// bar's top edge. Motion says "moving", so a tab change never reads as waiting.
 class _NavBar extends StatelessWidget {
   const _NavBar({required this.index, required this.onChanged});
 
   static const height = 68.0;
+  static const _pillWidth = 60.0;
+  static const _pillHeight = 32.0;
+
+  /// Icon pill + gap + label, centred in the bar.
+  static const _stackHeight = _pillHeight + 4 + 15;
 
   final int index;
   final ValueChanged<int> onChanged;
@@ -184,10 +225,76 @@ class _NavBar extends StatelessWidget {
           padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
           child: SizedBox(
             height: height,
-            child: Row(children: [
-              for (var i = 0; i < _items.length; i++)
-                Expanded(child: _NavItem(icon: _items[i].$1, label: _items[i].$2, selected: i == index, onTap: () => onChanged(i))),
-            ]),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final slot = box.maxWidth / _items.length;
+                return TabGlideBuilder(
+                  index: index,
+                  builder: (context, glide) {
+                    final centre = slot * (glide.position + 0.5);
+                    final pillWidth = _pillWidth + 26 * glide.energy;
+                    final sweepWidth = 28 + slot * 0.9 * glide.energy;
+                    return Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        // Sweep line along the top edge, only while moving.
+                        Positioned(
+                          top: -1,
+                          left: centre - sweepWidth / 2,
+                          width: sweepWidth,
+                          height: 2,
+                          child: Opacity(
+                            opacity: glide.energy,
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [Color(0x00E85D3F), DsColors.terracotta, DsColors.magenta, Color(0x00EC4899)],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // The one pill: the active tab's background.
+                        Positioned(
+                          top: (height - _stackHeight) / 2,
+                          left: centre - pillWidth / 2,
+                          width: pillWidth,
+                          height: _pillHeight,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: DsGradients.brand,
+                              borderRadius: BorderRadius.circular(DsRadius.pill),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: DsColors.terracotta.withValues(alpha: 0.35),
+                                  blurRadius: 12 + 6 * glide.energy,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            for (var i = 0; i < _items.length; i++)
+                              Expanded(
+                                child: _NavItem(
+                                  icon: _items[i].$1,
+                                  label: _items[i].$2,
+                                  // How much of the pill sits under this tab: 1 centred, 0 away.
+                                  lit: (1 - (glide.position - i).abs()).clamp(0.0, 1.0),
+                                  selected: i == index,
+                                  onTap: () => onChanged(i),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -196,10 +303,13 @@ class _NavBar extends StatelessWidget {
 }
 
 class _NavItem extends StatelessWidget {
-  const _NavItem({required this.icon, required this.label, required this.selected, required this.onTap});
+  const _NavItem({required this.icon, required this.label, required this.lit, required this.selected, required this.onTap});
 
   final IconData icon;
   final String label;
+
+  /// 0 → 1 as the pill arrives: the icon turns white under it.
+  final double lit;
   final bool selected;
   final VoidCallback onTap;
 
@@ -217,31 +327,31 @@ class _NavItem extends StatelessWidget {
           HapticFeedback.selectionClick();
           onTap();
         },
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            width: selected ? 60 : 48,
-            height: 32,
-            decoration: BoxDecoration(
-              gradient: selected ? DsGradients.brand : null,
-              borderRadius: BorderRadius.circular(DsRadius.pill),
-              boxShadow: selected
-                  ? [BoxShadow(color: DsColors.terracotta.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))]
-                  : null,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              height: _NavBar._pillHeight,
+              child: Center(
+                child: Transform.scale(
+                  scale: 1 + 0.08 * lit,
+                  child: Icon(icon, size: 19, color: Color.lerp(DsColors.muted, Colors.white, lit)),
+                ),
+              ),
             ),
-            child: Icon(icon, size: 19, color: selected ? Colors.white : DsColors.muted),
-          ),
-          const SizedBox(height: 4),
-          AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 200),
-            style: DsText.micro.copyWith(
-              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-              color: selected ? DsColors.ink : DsColors.muted,
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 15,
+              child: Text(
+                label,
+                style: DsText.micro.copyWith(
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  color: Color.lerp(DsColors.muted, DsColors.ink, lit),
+                ),
+              ),
             ),
-            child: Text(label),
-          ),
-        ]),
+          ],
+        ),
       ),
     );
   }

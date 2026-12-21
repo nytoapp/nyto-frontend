@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:nyto_app/core/auth/auth_user.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
+import 'package:nyto_app/features/onboarding/day_card_onboarding.dart';
 import 'package:nyto_app/features/onboarding/onboarding_flow.dart';
 import 'package:nyto_app/features/onboarding/steps/auth_step.dart';
 import 'package:nyto_app/features/onboarding/widgets/auth/auth_choice_panel.dart';
@@ -61,7 +62,7 @@ class _SignInScreenState extends State<SignInScreen> {
   void _enterApp(AuthUser user) {
     if (!mounted) return;
     if (onboardingNeedsCompletion(user)) {
-      Navigator.of(context).pushAndRemoveUntil(onboardingRoute(PostAuthOnboardingFlow(data: onboardingDataFromUser(user))), (_) => false);
+      Navigator.of(context).pushAndRemoveUntil(onboardingRoute(DayCardOnboarding(user: user)), (_) => false);
       return;
     }
     Navigator.of(context).pushAndRemoveUntil(onboardingRoute(const HomeScreen()), (_) => false);

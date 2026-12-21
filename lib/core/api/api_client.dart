@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:nyto_app/core/auth/guest_session.dart';
 import 'package:nyto_app/core/auth/token_store.dart';
 import 'package:nyto_app/core/config/api_config.dart';
 
@@ -40,9 +41,15 @@ class ApiClient {
 
   Future<bool> hasSession() async => (await _tokens.read()) != null;
 
-  Future<void> saveTokens(AuthTokens tokens) => _tokens.write(tokens);
+  Future<void> saveTokens(AuthTokens tokens) async {
+    await _tokens.write(tokens);
+    GuestSession.markSignedIn();
+  }
 
-  Future<void> clearTokens() => _tokens.clear();
+  Future<void> clearTokens() async {
+    await _tokens.clear();
+    GuestSession.markSignedOut();
+  }
 
   Uri _uri(String path, [Map<String, String>? query]) {
     return Uri.parse(
@@ -187,7 +194,7 @@ class ApiClient {
     }
 
     if (response.statusCode == 401 || response.statusCode == 403) {
-      await _tokens.clear();
+      await clearTokens();
       return null;
     }
     if (response.statusCode >= 400) return null;

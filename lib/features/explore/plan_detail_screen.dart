@@ -14,6 +14,7 @@ import 'package:nyto_app/features/chats/group_chat_screen.dart' show showPassQr;
 import 'package:nyto_app/features/explore/data/explore_repository.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/explore/plan_booking.dart';
+import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
 import 'package:nyto_app/features/clubs/club_screen.dart';
 import 'package:nyto_app/features/host/hosted_plan_screen.dart';
@@ -85,6 +86,11 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 
   Future<void> _reserve() async {
     if (_booking) return;
+    // A guest's tap on Join turns this plan into their join card, then carries on.
+    if (!await requireMember(context, face: JoinFace.plan(_plan)) || !mounted) {
+      await _load();
+      return;
+    }
     setState(() => _booking = true);
     HapticFeedback.mediumImpact();
     try {

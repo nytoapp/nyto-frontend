@@ -219,6 +219,69 @@ class ProfileStats {
   );
 }
 
+/// One stamp in the plan passport: a plan the member showed up for.
+@immutable
+class PassportStamp {
+  const PassportStamp({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.startsAt,
+    this.area,
+    this.coverImageUrl,
+  });
+
+  final String id;
+  final String title;
+
+  /// dining | sports | movies | games | music | work
+  final String category;
+  final DateTime startsAt;
+  final String? area;
+  final String? coverImageUrl;
+
+  factory PassportStamp.fromJson(Map<String, dynamic> j) => PassportStamp(
+    id: j['id'] as String? ?? '',
+    title: j['title'] as String? ?? 'A NYTO plan',
+    category: j['category'] as String? ?? 'dining',
+    startsAt: _time(j['startsAt']),
+    area: j['area'] as String?,
+    coverImageUrl: j['coverImageUrl'] as String?,
+  );
+}
+
+/// The member's plan passport. People met come as a count and initials only.
+@immutable
+class PlanPassport {
+  const PlanPassport({required this.stamps, required this.areas, required this.peopleMet, required this.metInitials});
+
+  static const empty = PlanPassport(stamps: [], areas: [], peopleMet: 0, metInitials: []);
+
+  final List<PassportStamp> stamps;
+  final List<String> areas;
+  final int peopleMet;
+  final List<String> metInitials;
+
+  factory PlanPassport.fromJson(Map<String, dynamic> j) {
+    List<Object?> list(Object? v) => v is List ? v : const [];
+    return PlanPassport(
+      stamps: [
+        for (final s in list(j['stamps']))
+          if (s is Map) PassportStamp.fromJson(s.cast<String, dynamic>()),
+      ].where((s) => s.id.isNotEmpty).toList(growable: false),
+      areas: [
+        for (final a in list(j['areas']))
+          if (a is String && a.trim().isNotEmpty) a,
+      ],
+      peopleMet: _int(j['peopleMet']),
+      metInitials: [
+        for (final i in list(j['metInitials']))
+          if (i is String && i.isNotEmpty) i.substring(0, 1),
+      ],
+    );
+  }
+}
+
 /// Data access for Passes and profile stats.
 class PassesRepository {
   const PassesRepository(this._api);
@@ -226,6 +289,11 @@ class PassesRepository {
   static const _timeout = Duration(seconds: 12);
 
   Future<PassBook> load() async => PassBook.fromJson(await _api.get('/passes', auth: true).timeout(_timeout));
+
+  Future<PlanPassport> passport() async {
+    final json = await _api.get('/passes/passport', auth: true).timeout(_timeout);
+    return PlanPassport.fromJson(_map(json['passport']));
+  }
 
   Future<ProfileStats> stats() async {
     final json = await _api.get('/passes/stats', auth: true).timeout(_timeout);

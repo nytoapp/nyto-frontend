@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nyto_app/app.dart';
-import 'package:nyto_app/features/splash/splash_screen.dart';
+import 'package:nyto_app/features/splash/live_city_opening.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -25,10 +25,10 @@ void main() {
     );
   });
 
-  testWidgets('NYTO opens on welcome when there is no session', (tester) async {
+  testWidgets('NYTO opens on the live city screen when there is no session', (tester) async {
     await tester.pumpWidget(const NytoApp(signedIn: false));
 
-    expect(find.byType(NytoOpening), findsOneWidget);
-    expect(find.text('Get started'), findsNothing);
+    expect(find.byType(LiveCityOpening), findsOneWidget);
+    expect(find.text('Swipe up to explore'), findsOneWidget);
   });
 }

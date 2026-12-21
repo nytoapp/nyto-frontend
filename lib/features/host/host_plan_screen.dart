@@ -11,8 +11,8 @@ import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/explore/plan_detail_screen.dart';
 import 'package:nyto_app/features/host/data/host_models.dart';
 
-/// "Host a plan": a four-step wizard (type → what → when & where → crowd),
-/// then a review. Every limit comes from the server's [HostProfile], so the
+/// "Host a plan": three quick questions (what → when & where → who) under a
+/// live preview of the plan card, which builds itself as the host answers. Every limit comes from the server's [HostProfile], so the
 /// app never offers something the server would refuse.
 class HostPlanScreen extends StatefulWidget {
   const HostPlanScreen({super.key, this.repository});
@@ -27,7 +27,7 @@ class HostPlanScreen extends StatefulWidget {
   State<HostPlanScreen> createState() => _HostPlanScreenState();
 }
 
-enum _Step { type, what, where, crowd, review }
+enum _Step { what, when, who }
 
 /// Photos bundled in the app that organizers can use as a poster.
 const _posterChoices = [
@@ -48,7 +48,7 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
   late final HostRepository _repo = widget.repository ?? hostRepository;
   late Future<HostProfile> _profile = _repo.profile();
 
-  _Step _step = _Step.type;
+  _Step _step = _Step.what;
   PlanMode? _mode;
   DsCategory? _category;
   final _title = TextEditingController();
@@ -78,11 +78,9 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
   }
 
   bool _stepValid(HostProfile p) => switch (_step) {
-    _Step.type => _mode != null,
     _Step.what => _category != null && _title.text.trim().length >= 4,
-    _Step.where => _area != null && _venue.text.trim().length >= 2 && _startsAt != null,
-    _Step.crowd => _spots != null && (_mode == PlanMode.findCompany || _price <= p.maxPrice),
-    _Step.review => true,
+    _Step.when => _area != null && _venue.text.trim().length >= 2 && _startsAt != null,
+    _Step.who => _mode != null && _spots != null && (_mode == PlanMode.findCompany || _price <= p.maxPrice),
   };
 
   void _goTo(_Step step) {
@@ -145,7 +143,7 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
         'That time is too soon now. Pick a time at least ${p.minLeadMinutes ~/ 60} hours away.',
         icon: LucideIcons.clock,
       );
-      return _goTo(_Step.where);
+      return _goTo(_Step.when);
     }
     setState(() => _publishing = true);
     try {
@@ -203,6 +201,8 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Read above the Scaffold: inside it the keyboard inset is already consumed.
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Theme(
       data: DsTheme.of(Theme.of(context)),
       child: PopScope(
@@ -239,9 +239,25 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
                   );
                 }
                 _spots ??= p.minSpots;
+                final last = _step == _Step.values.last;
                 return Column(
                   children: [
                     _Header(step: _step, tier: p.tier, clubName: p.clubName, onBack: () => _go(-1)),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 6),
+                      child: _LivePreview(
+                        compact: typing,
+                        category: _category,
+                        mode: _mode,
+                        title: _title.text.trim(),
+                        venue: _venue.text.trim(),
+                        area: _area,
+                        startsAt: _startsAt,
+                        spots: _spots,
+                        price: _price,
+                        poster: p.poster ? _poster : null,
+                      ),
+                    ),
                     Expanded(
                       child: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 260),
@@ -257,7 +273,7 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
                       ),
                     ),
                     DsActionBar(
-                      action: _step == _Step.review
+                      action: last && _stepValid(p)
                           ? DsButton(
                               'Publish plan',
                               style: DsButtonStyle.brand,
@@ -267,10 +283,10 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
                               onTap: _publishing ? null : () => _publish(p),
                             )
                           : DsButton(
-                              'Continue',
+                              last ? 'Publish plan' : 'Continue',
                               expand: true,
-                              trailingIcon: LucideIcons.arrowRight,
-                              onTap: _stepValid(p) ? () => _go(1) : null,
+                              trailingIcon: last ? null : LucideIcons.arrowRight,
+                              onTap: _stepValid(p) && !last ? () => _go(1) : null,
                             ),
                     ),
                   ],
@@ -284,32 +300,8 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
   }
 
   Widget _stepBody(HostProfile p) => switch (_step) {
-    _Step.type => _scroll([
-      _Title('What kind of plan?', 'You can change everything until you publish.'),
-      _ChoiceCard(
-        icon: LucideIcons.usersRound,
-        color: DsColors.violet,
-        title: 'Find company first',
-        body: 'Free to join. People match in the group chat, then book seats together.',
-        selected: _mode == PlanMode.findCompany,
-        onTap: () => setState(() => _mode = PlanMode.findCompany),
-      ),
-      const SizedBox(height: 12),
-      _ChoiceCard(
-        icon: LucideIcons.ticket,
-        color: DsColors.terracotta,
-        title: 'Seats already held',
-        body: 'You’ve booked the table or tickets. Guests pay their share through NYTO.',
-        selected: _mode == PlanMode.seats,
-        onTap: () => setState(() => _mode = PlanMode.seats),
-      ),
-      if (p.tier == HostTier.member) ...[
-        const SizedBox(height: 20),
-        _Note(LucideIcons.info, 'Members host up to ${p.maxSpots} people. Clubs and venues can host up to 150 once NYTO approves them.'),
-      ],
-    ]),
     _Step.what => _scroll([
-      _Title('What are you doing?', 'Pick a category and give it a name people will want to tap.'),
+      _Title('What are you doing?', 'Pick a kind of plan and give it a name people will want to tap.'),
       Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -325,11 +317,11 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
         label: 'Details (optional)',
         hint: 'What to expect, what to bring, who it’s for',
         maxLength: 1000,
-        lines: 4,
+        lines: 3,
       ),
     ]),
-    _Step.where => _scroll([
-      _Title('When and where?', 'Plans start at least ${p.minLeadMinutes ~/ 60} hours from now, up to ${p.maxLeadDays} days ahead.'),
+    _Step.when => _scroll([
+      _Title('When and where?', 'At least ${p.minLeadMinutes ~/ 60} hours from now, up to ${p.maxLeadDays} days ahead.'),
       _WhenPicker(
         value: _startsAt,
         minLead: Duration(minutes: p.minLeadMinutes),
@@ -349,42 +341,55 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
       const SizedBox(height: 20),
       _Field(controller: _venue, label: 'Venue', hint: 'e.g. Smash Court Arena', maxLength: 120),
     ]),
-    _Step.crowd => _scroll([
+    _Step.who => _scroll([
       _Title(
-        'How many people?',
+        'Who’s coming?',
         p.tier == HostTier.member ? 'Small groups work best. You’re not counted.' : 'Your guest list, not counting you.',
       ),
+      _ChoiceCard(
+        icon: LucideIcons.usersRound,
+        color: DsColors.violet,
+        title: 'Free to join',
+        body: 'People match in the group chat first, then book together.',
+        selected: _mode == PlanMode.findCompany,
+        onTap: () => setState(() => _mode = PlanMode.findCompany),
+      ),
+      const SizedBox(height: 10),
+      _ChoiceCard(
+        icon: LucideIcons.ticket,
+        color: DsColors.terracotta,
+        title: 'Seats already held',
+        body: 'You’ve booked the table or tickets. Guests pay their share through NYTO.',
+        selected: _mode == PlanMode.seats,
+        onTap: () => setState(() => _mode = PlanMode.seats),
+      ),
+      const SizedBox(height: 22),
+      Text('SPOTS', style: DsText.eyebrow.c(DsColors.muted)),
+      const SizedBox(height: 10),
       _Stepper(value: _spots!, min: p.minSpots, max: p.maxSpots, onChanged: (v) => setState(() => _spots = v)),
       const SizedBox(height: 8),
       Text('It goes ahead once ${_minGuests(_spots!)} people join.', textAlign: TextAlign.center, style: DsText.caption),
       if (_mode == PlanMode.seats) ...[
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         Text('PRICE PER SPOT', style: DsText.eyebrow.c(DsColors.muted)),
         const SizedBox(height: 10),
         _PriceField(value: _price, max: p.maxPrice, onChanged: (v) => setState(() => _price = v)),
       ],
       if (p.poster) ...[
-        const SizedBox(height: 24),
+        const SizedBox(height: 22),
         Text('POSTER', style: DsText.eyebrow.c(DsColors.muted)),
         const SizedBox(height: 10),
         _PosterPicker(selected: _poster, onChanged: (v) => setState(() => _poster = v)),
       ],
-    ]),
-    _Step.review => _scroll([
-      _Title('Looks good?', 'This is how your plan will appear on Explore.'),
-      _Review(
-        category: _category!,
-        mode: _mode!,
-        title: _title.text.trim(),
-        venue: _venue.text.trim(),
-        area: _area!,
-        startsAt: _startsAt!,
-        spots: _spots!,
-        price: _price,
-        poster: p.poster ? _poster : null,
+      if (p.tier == HostTier.member) ...[
+        const SizedBox(height: 20),
+        _Note(LucideIcons.info, 'Members host up to ${p.maxSpots} people. Clubs and venues can host up to 150 once NYTO approves them.'),
+      ],
+      const SizedBox(height: 12),
+      const _Note(
+        LucideIcons.shieldCheck,
+        'Your plan goes live as soon as you publish. Guests can report anything that breaks NYTO’s guidelines.',
       ),
-      const SizedBox(height: 16),
-      const _Note(LucideIcons.shieldCheck, 'Your plan goes live straight away. Guests can report anything that breaks NYTO’s guidelines.'),
     ]),
   };
 
@@ -419,8 +424,8 @@ class _Header extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                tooltip: step == _Step.type ? 'Close' : 'Back',
-                icon: Icon(step == _Step.type ? LucideIcons.x : LucideIcons.arrowLeft, color: DsColors.ink),
+                tooltip: step == _Step.what ? 'Close' : 'Back',
+                icon: Icon(step == _Step.what ? LucideIcons.x : LucideIcons.arrowLeft, color: DsColors.ink),
                 onPressed: onBack,
               ),
               Expanded(child: Text('Host a plan', style: DsText.label)),
@@ -831,8 +836,13 @@ class _PosterPicker extends StatelessWidget {
   }
 }
 
-class _Review extends StatelessWidget {
-  const _Review({
+/// The plan card as guests will see it on Explore, building itself while the
+/// host answers. Anything not answered yet shows as a soft placeholder, and
+/// each answer slides into its place. Shrinks to a slim strip while typing so
+/// the field stays in view.
+class _LivePreview extends StatelessWidget {
+  const _LivePreview({
+    required this.compact,
     required this.category,
     required this.mode,
     required this.title,
@@ -844,91 +854,192 @@ class _Review extends StatelessWidget {
     required this.poster,
   });
 
-  final DsCategory category;
-  final PlanMode mode;
+  final bool compact;
+  final DsCategory? category;
+  final PlanMode? mode;
   final String title;
   final String venue;
-  final String area;
-  final DateTime startsAt;
-  final int spots;
+  final String? area;
+  final DateTime? startsAt;
+  final int? spots;
   final int price;
   final String? poster;
 
+  static const _ease = Curves.easeOutCubic;
+  static const _dur = Duration(milliseconds: 280);
+
+  /// How much of the card is filled in, 0 → 1.
+  double get _filled {
+    var n = 0;
+    if (category != null) n++;
+    if (title.length >= 4) n++;
+    if (startsAt != null) n++;
+    if (area != null && venue.length >= 2) n++;
+    if (mode != null) n++;
+    return n / 5;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final free = mode == PlanMode.findCompany || price == 0;
-    return DsCard(
-      padding: EdgeInsets.zero,
-      clip: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 170,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                DsPhoto(poster ?? category.fallbackPhoto, category: category),
-                const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
-                Positioned(
-                  top: 12,
-                  left: 12,
+    final c = category;
+    final photo = poster ?? c?.fallbackPhoto;
+    final free = mode == PlanMode.findCompany || (mode == PlanMode.seats && price == 0);
+    return Semantics(
+      label: 'Preview of your plan',
+      container: true,
+      child: AnimatedContainer(
+        duration: _dur,
+        curve: _ease,
+        height: compact ? 64 : 186,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(DsRadius.lg),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 20, offset: const Offset(0, 8))],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(DsRadius.lg),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Backdrop: brand gradient until a kind of plan is picked, then its photo fades in.
+              const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.brand)),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 420),
+                layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                child: photo == null ? const SizedBox.expand() : DsPhoto(photo, key: ValueKey(photo), category: c),
+              ),
+              const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
+              Positioned(
+                top: 12,
+                left: 12,
+                right: 12,
+                child: AnimatedOpacity(
+                  duration: _dur,
+                  opacity: compact ? 0 : 1,
                   child: Row(
                     children: [
-                      DsBadge(category.label, color: category.color, icon: category.icon),
+                      _swap(c == null ? const DsGlassPill('Live preview') : DsBadge(c.label, color: c.color, icon: c.icon)),
                       if (mode == PlanMode.findCompany) ...[const SizedBox(width: 8), const DsGlassPill('Find company')],
+                      const Spacer(),
+                      _Ring(value: _filled),
                     ],
                   ),
                 ),
-                Positioned(
-                  left: 16,
-                  right: 16,
-                  bottom: 14,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(ExploreFormat.when(startsAt), style: DsText.micro.c(DsColors.dateGold)),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: compact ? 12 : 14,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!compact) ...[
+                      _swap(
+                        Text(
+                          startsAt == null ? 'Pick a time' : ExploreFormat.when(startsAt!),
+                          key: ValueKey(startsAt),
+                          style: DsText.micro.c(startsAt == null ? Colors.white.withValues(alpha: 0.6) : DsColors.dateGold),
+                        ),
+                      ),
                       const SizedBox(height: 4),
-                      Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.title2.c(Colors.white)),
                     ],
-                  ),
+                    Text(
+                      title.isEmpty ? 'Your plan’s name' : title,
+                      maxLines: compact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: (compact ? DsText.title3 : DsText.title2).c(
+                        title.isEmpty ? Colors.white.withValues(alpha: 0.55) : Colors.white,
+                      ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(LucideIcons.mapPin, size: 13, color: Colors.white.withValues(alpha: 0.8)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: _swap(
+                              Text(
+                                _place,
+                                key: ValueKey(_place),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: DsText.micro.c(Colors.white.withValues(alpha: venue.isEmpty && area == null ? 0.6 : 0.9)),
+                              ),
+                            ),
+                          ),
+                          if (spots != null)
+                            Text(
+                              mode == null ? '${spots!} spots' : '${spots!} spots · ${free ? 'Free' : NytoFormat.inr(price)}',
+                              style: DsText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w700),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                _ReviewRow(LucideIcons.mapPin, '$venue · $area'),
-                _ReviewRow(LucideIcons.users, '$spots spots'),
-                _ReviewRow(LucideIcons.wallet, free ? 'Free to join' : '${NytoFormat.inr(price)} per spot + GST'),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+
+  String get _place {
+    final v = venue;
+    final a = area;
+    if (v.isEmpty && a == null) return 'Pick a place';
+    if (v.isEmpty) return a!;
+    if (a == null) return v;
+    return '$v · $a';
+  }
+
+  static Widget _swap(Widget child) => AnimatedSwitcher(
+    duration: _dur,
+    switchInCurve: _ease,
+    transitionBuilder: (w, a) => FadeTransition(
+      opacity: a,
+      child: SlideTransition(
+        position: Tween(begin: const Offset(0, 0.35), end: Offset.zero).animate(a),
+        child: w,
+      ),
+    ),
+    layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+    child: child,
+  );
 }
 
-class _ReviewRow extends StatelessWidget {
-  const _ReviewRow(this.icon, this.text);
+/// How complete the card is: a small ring that fills as answers land.
+class _Ring extends StatelessWidget {
+  const _Ring({required this.value});
 
-  final IconData icon;
-  final String text;
+  final double value;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      children: [
-        Icon(icon, size: 17, color: DsColors.muted),
-        const SizedBox(width: 10),
-        Expanded(child: Text(text, style: DsText.callout.c(DsColors.ink2))),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: value),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, __) => SizedBox(
+        width: 30,
+        height: 30,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CircularProgressIndicator(
+              value: v,
+              strokeWidth: 3,
+              backgroundColor: Colors.white.withValues(alpha: 0.25),
+              valueColor: const AlwaysStoppedAnimation(Colors.white),
+            ),
+            if (v >= 0.999) const Icon(LucideIcons.check, size: 14, color: Colors.white),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Note extends StatelessWidget {

@@ -5,7 +5,9 @@ import 'package:nyto_app/app/session.dart';
 import 'package:nyto_app/core/media/welcome_video_clip.dart';
 import 'package:nyto_app/features/auth/welcome_screen.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
+import 'package:nyto_app/features/onboarding/day_card_onboarding.dart';
 import 'package:nyto_app/features/onboarding/onboarding_flow.dart';
+import 'package:nyto_app/features/splash/live_city_opening.dart';
 import 'package:nyto_app/features/splash/nyto_brand_splash.dart';
 import 'package:video_player/video_player.dart';
 
@@ -57,14 +59,14 @@ class _SessionResumeState extends State<SessionResume> {
         try {
           await NytoSession.signOut();
         } catch (_) {}
-        await go(const WelcomeScreen());
+        await go(const LiveCityOpening());
         return;
       }
 
       if (onboardingNeedsCompletion(user)) {
         // Verified but not finished: resume at the first unanswered profile
         // step. The number is already proven, so never ask for a code again.
-        await go(PostAuthOnboardingFlow(data: onboardingDataFromUser(user)));
+        await go(DayCardOnboarding(user: user));
         return;
       }
 
@@ -73,7 +75,7 @@ class _SessionResumeState extends State<SessionResume> {
       try {
         await NytoSession.signOut();
       } catch (_) {}
-      await go(const WelcomeScreen());
+      await go(const LiveCityOpening());
     }
   }
 

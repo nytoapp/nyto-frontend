@@ -9,12 +9,14 @@ import 'package:nyto_app/features/explore/plan_booking.dart';
 import 'package:nyto_app/features/explore/plan_detail_screen.dart';
 import 'package:nyto_app/features/explore/widgets/explore_filters.dart';
 import 'package:nyto_app/features/explore/widgets/explore_header.dart';
+import 'package:nyto_app/features/explore/widgets/day_timeline.dart';
 import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
 import 'package:nyto_app/features/activity/activity_sheet.dart';
 import 'package:nyto_app/features/clubs/club_screen.dart';
 import 'package:nyto_app/features/clubs/clubs_sheet.dart';
 import 'package:nyto_app/features/clubs/data/clubs_models.dart';
 import 'package:nyto_app/features/explore/widgets/explore_discovery.dart';
+import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
 
 /// The Explore tab: "What's alive near you".
@@ -114,6 +116,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Future<void> _hostPlan() async {
     _dropFocus();
+    if (!await requireMember(context, face: JoinFace.host) || !mounted) return;
     final published = await HostPlanScreen.open(context);
     if (published == true) await _c.refresh();
   }
@@ -137,7 +140,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 area: _c.area,
                 onLocation: _pickLocation,
                 onClubs: () => showClubsSheet(context),
-                onNotifications: () => showActivitySheet(context, onOpenRequests: widget.onOpenRequests ?? () {}),
+                onNotifications: () async {
+                  if (!await requireMember(context, face: JoinFace.activity) || !context.mounted) return;
+                  await showActivitySheet(context, onOpenRequests: widget.onOpenRequests ?? () {});
+                },
               ),
               SizedBox(
                 height: 2,
@@ -197,6 +203,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  /// Plans on the coming Saturday and Sunday (this weekend, if it is one now).
+  static List<PlanCard> _weekendPlans(List<PlanCard> plans, DateTime now) {
+    final today = DateTime(now.year, now.month, now.day);
+    final saturday = today.weekday == DateTime.sunday
+        ? today.subtract(const Duration(days: 1))
+        : today.add(Duration(days: DateTime.saturday - today.weekday));
+    final monday = saturday.add(const Duration(days: 2));
+    final seen = <String>{};
+    return [
+      for (final p in plans)
+        if (seen.add(p.id) && !p.startsAt.toLocal().isBefore(saturday) && p.startsAt.toLocal().isBefore(monday) && p.startsAt.isAfter(now))
+          p,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
   List<Widget> _body() {
     if (_c.showSkeleton) return [const SliverToBoxAdapter(child: _FeedSkeleton())];
 
@@ -224,7 +245,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
     var i = 0;
     Widget reveal(Widget child) => MediaQuery.disableAnimationsOf(context) ? child : NytoReveal(index: i++, child: child);
 
+    final everything = [if (featured != null) featured, ...feed.forYou, ...feed.instant, ...feed.open];
+    final day = TimelineLayout.build(everything, now);
+    final weekend = browsing ? _weekendPlans(everything, now) : const <PlanCard>[];
+
     return [
+      if (browsing && !day.isEmpty)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: DsSectionHeader(
+                eyebrow: day.dayLabel == 'Today' ? 'Today • Live' : 'Tomorrow • Plan ahead',
+                eyebrowIcon: LucideIcons.clock,
+                eyebrowColor: DsColors.terracotta,
+                title: day.dayLabel == 'Today' ? 'Your day, hour by hour' : 'Tomorrow, hour by hour',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: DayTimeline(plans: everything, onOpen: _openPlan),
+              ),
+            ),
+          ),
+        ),
       if (browsing && featured != null)
         SliverToBoxAdapter(
           child: reveal(
@@ -268,6 +310,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   separatorBuilder: (_, __) => const SizedBox(width: 12),
                   itemBuilder: (_, k) {
                     final p = feed.forYou[k];
+                    return InstantPlanCard(plan: p, position: _c.position, onOpen: () => _openPlan(p), onBook: () => _book(p));
+                  },
+                ),
+              ),
+            ),
+          ),
+        ),
+      if (weekend.isNotEmpty)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: const DsSectionHeader(
+                eyebrow: 'This weekend',
+                eyebrowIcon: LucideIcons.calendarHeart,
+                eyebrowColor: DsColors.amberDeep,
+                title: 'Saturday and Sunday, sorted',
+              ),
+              child: SizedBox(
+                height: 306,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                  clipBehavior: Clip.none,
+                  itemCount: weekend.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (_, k) {
+                    final p = weekend[k];
                     return InstantPlanCard(plan: p, position: _c.position, onOpen: () => _openPlan(p), onBook: () => _book(p));
                   },
                 ),

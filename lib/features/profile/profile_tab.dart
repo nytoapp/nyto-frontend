@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/navigation/app_navigator.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/app/session.dart';
@@ -16,8 +17,9 @@ import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
 import 'package:nyto_app/features/host/organizer_panel.dart';
-import 'package:nyto_app/features/auth/welcome_screen.dart';
+import 'package:nyto_app/features/splash/live_city_opening.dart';
 import 'package:nyto_app/features/passes/data/passes_models.dart';
+import 'package:nyto_app/features/profile/plan_passport.dart';
 import 'package:nyto_app/features/settings/area_settings_screen.dart';
 import 'package:nyto_app/features/settings/help_center_screen.dart';
 import 'package:nyto_app/features/settings/help_topic_screen.dart';
@@ -96,6 +98,7 @@ class _Me {
 class _ProfileTabState extends State<ProfileTab> {
   _Me? _me;
   ProfileStats? _stats;
+  PlanPassport? _passport;
   String? _error;
   String _area = LocationPrefs.allAreas;
   String _language = 'English';
@@ -122,6 +125,13 @@ class _ProfileTabState extends State<ProfileTab> {
     final area = await LocationPrefs.loadArea();
     if (mounted) setState(() => _area = area);
     try {
+      // The passport is extra: if it fails, the rest of Profile still loads.
+      unawaited(
+        passesRepository.passport().then(
+          (p) => mounted ? setState(() => _passport = p) : null,
+          onError: (_) => mounted && _passport == null ? setState(() => _passport = PlanPassport.empty) : null,
+        ),
+      );
       final results = await Future.wait<Object>([authApi.me(), passesRepository.stats()]);
       final json = results[0] as Map<String, dynamic>;
       final user = json['user'];
@@ -303,11 +313,9 @@ class _ProfileTabState extends State<ProfileTab> {
       showDsToast(context, 'Couldn’t log out. Try again.', icon: LucideIcons.circleAlert);
       return;
     }
-    if (!mounted) return;
-    Navigator.of(
-      context,
-      rootNavigator: true,
-    ).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()), (_) => false);
+    // Not gated on `mounted`: signing out turns this tab into a guest
+    // placeholder, so route through the app navigator instead.
+    await AppNavigator.resetTo(const LiveCityOpening());
   }
 
   // ── Build ──────────────────────────────────────────────────────────────
@@ -350,22 +358,7 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
               if (_error != null) ...[const SizedBox(height: 10), _ErrorStrip(message: _error!, onRetry: _load)],
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatTile(
-                      icon: LucideIcons.ticket,
-                      tone: DsColors.ink,
-                      value: _stats?.outingsAttended,
-                      label: 'Outings attended',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatTile(icon: LucideIcons.flame, tone: DsColors.terracotta, value: _stats?.streak, label: 'Outing streak'),
-                  ),
-                ],
-              ),
+              PlanPassportCard(name: me?.name, passport: _passport, stats: _stats),
               const SizedBox(height: 12),
               const _HostCard(),
               const SizedBox(height: 22),

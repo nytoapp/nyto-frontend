@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/theme/ds_tokens.dart';
@@ -708,6 +710,12 @@ class DsPhoto extends StatelessWidget {
 }
 
 /// Shimmering placeholder block, shaped like the content it stands in for.
+///
+/// Two rules make loading feel like motion rather than waiting:
+/// * It stays invisible for [DsSkeleton.revealDelay]. A fast load never shows
+///   a placeholder at all; the content simply arrives.
+/// * Every block on screen shares one clock, so the warm shimmer sweeps across
+///   the whole layout as a single wave instead of each block pulsing alone.
 class DsSkeleton extends StatefulWidget {
   const DsSkeleton({super.key, this.width, this.height = 16, this.radius = 10});
 
@@ -715,38 +723,63 @@ class DsSkeleton extends StatefulWidget {
   final double height;
   final double radius;
 
+  /// How long a load may take before a placeholder shows.
+  static const revealDelay = Duration(milliseconds: 280);
+
+  static const _period = Duration(milliseconds: 1500);
+  static final Stopwatch _clock = Stopwatch()..start();
+
   @override
   State<DsSkeleton> createState() => _DsSkeletonState();
 }
 
 class _DsSkeletonState extends State<DsSkeleton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  late final Ticker _ticker = createTicker((_) => setState(() {}));
+  Timer? _reveal;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal = Timer(DsSkeleton.revealDelay, () {
+      if (!mounted) return;
+      setState(() => _shown = true);
+      _ticker.start();
+    });
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _reveal?.cancel();
+    _ticker.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (_, __) {
-        final t = _c.value * 3 - 1;
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.radius),
-            gradient: LinearGradient(
-              begin: Alignment(t - 1, 0),
-              end: Alignment(t + 1, 0),
-              colors: const [Color(0xFFEFE8DC), Color(0xFFF9F5EE), Color(0xFFEFE8DC)],
-            ),
+    final period = DsSkeleton._period.inMicroseconds;
+    final phase = (DsSkeleton._clock.elapsedMicroseconds % period) / period;
+    // Offset by the block's place on screen so the wave travels left → right.
+    final box = context.findRenderObject() as RenderBox?;
+    final x = box != null && box.hasSize ? box.localToGlobal(Offset.zero).dx : 0.0;
+    final width = MediaQuery.sizeOf(context).width;
+    final t = phase * 3 - 1 - (x / width) * 0.6;
+    return AnimatedOpacity(
+      opacity: _shown ? 1 : 0,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          gradient: LinearGradient(
+            begin: Alignment(t - 1, 0),
+            end: Alignment(t + 1, 0),
+            colors: const [Color(0xFFEFE8DC), Color(0xFFFBEEE7), Color(0xFFEFE8DC)],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

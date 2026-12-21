@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/navigation/app_navigator.dart';
 import 'package:nyto_app/app/session.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/auth/providers/facebook_auth.dart';
 import 'package:nyto_app/core/auth/providers/google_auth.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
-import 'package:nyto_app/features/auth/welcome_screen.dart';
+import 'package:nyto_app/features/splash/live_city_opening.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
-const String _offlineMessage =
-    'We couldn’t reach NYTO. Check your connection and try again.';
+const String _offlineMessage = 'We couldn’t reach NYTO. Check your connection and try again.';
 
 /// How you sign in (from `/auth/me`), log out, and delete the account.
 class LoginSecurityScreen extends StatefulWidget {
@@ -36,31 +36,31 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
   }
 
   String get _methodLabel => switch (_provider) {
-        'GOOGLE' => 'Google',
-        'APPLE' => 'Apple',
-        'FACEBOOK' => 'Facebook',
-        'EMAIL' => 'an email code',
-        'PHONE' => 'a phone code',
-        _ => 'NYTO',
-      };
+    'GOOGLE' => 'Google',
+    'APPLE' => 'Apple',
+    'FACEBOOK' => 'Facebook',
+    'EMAIL' => 'an email code',
+    'PHONE' => 'a phone code',
+    _ => 'NYTO',
+  };
 
   String get _methodDetail => switch (_provider) {
-        'GOOGLE' => 'You sign in with your Google account. No password.',
-        'APPLE' => 'You sign in with your Apple ID. No password.',
-        'FACEBOOK' => 'You sign in with your Facebook account. No password.',
-        'EMAIL' => 'We send a one-time code to your email. No password.',
-        'PHONE' => 'We send a one-time code to your phone. No password.',
-        _ => 'NYTO never uses a password.',
-      };
+    'GOOGLE' => 'You sign in with your Google account. No password.',
+    'APPLE' => 'You sign in with your Apple ID. No password.',
+    'FACEBOOK' => 'You sign in with your Facebook account. No password.',
+    'EMAIL' => 'We send a one-time code to your email. No password.',
+    'PHONE' => 'We send a one-time code to your phone. No password.',
+    _ => 'NYTO never uses a password.',
+  };
 
   IconData get _methodIcon => switch (_provider) {
-        'GOOGLE' => Icons.g_mobiledata_rounded,
-        'APPLE' => Icons.apple_rounded,
-        'FACEBOOK' => Icons.facebook_rounded,
-        'EMAIL' => Icons.mail_outline_rounded,
-        'PHONE' => Icons.sms_outlined,
-        _ => Icons.lock_outline_rounded,
-      };
+    'GOOGLE' => Icons.g_mobiledata_rounded,
+    'APPLE' => Icons.apple_rounded,
+    'FACEBOOK' => Icons.facebook_rounded,
+    'EMAIL' => Icons.mail_outline_rounded,
+    'PHONE' => Icons.sms_outlined,
+    _ => Icons.lock_outline_rounded,
+  };
 
   String _formatPhone(String raw) {
     final digits = raw.replaceAll(RegExp(r'\D'), '');
@@ -125,12 +125,7 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
     await NytoSession.signOut();
   }
 
-  void _goToWelcome() {
-    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => const WelcomeScreen()),
-      (_) => false,
-    );
-  }
+  void _goToWelcome() => AppNavigator.resetTo(const LiveCityOpening());
 
   Future<void> _logOut() async {
     if (_loggingOut || _deleting) return;
@@ -143,17 +138,12 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
       showNytoToast(context, 'Couldn’t log out. Try again.', error: true);
       return;
     }
-    if (!mounted) return;
     _goToWelcome();
   }
 
   Future<void> _confirmDelete() async {
     if (_deleting || _loggingOut) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const _DeleteAccountDialog(),
-    );
+    final confirmed = await showDialog<bool>(context: context, barrierDismissible: false, builder: (ctx) => const _DeleteAccountDialog());
     if (confirmed != true || !mounted) return;
 
     setState(() => _deleting = true);
@@ -174,42 +164,25 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
     try {
       await _signOutEverywhere();
     } catch (_) {}
-    if (!mounted) return;
     _goToWelcome();
   }
 
   @override
   Widget build(BuildContext context) {
-    final email = (_email != null && _email!.trim().isNotEmpty)
-        ? _email!.trim()
-        : null;
-    final phone = (_phone != null && _phone!.trim().isNotEmpty)
-        ? _formatPhone(_phone!.trim())
-        : null;
+    final email = (_email != null && _email!.trim().isNotEmpty) ? _email!.trim() : null;
+    final phone = (_phone != null && _phone!.trim().isNotEmpty) ? _formatPhone(_phone!.trim()) : null;
     final busy = _loggingOut || _deleting;
 
     return SettingsPageScaffold(
       title: 'Login & security',
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          NytoSpace.gutter,
-          NytoSpace.xs,
-          NytoSpace.gutter,
-          NytoSpace.xxl,
-        ),
+        padding: const EdgeInsets.fromLTRB(NytoSpace.gutter, NytoSpace.xs, NytoSpace.gutter, NytoSpace.xxl),
         children: [
-          const SettingsIntro(
-            title: 'How you sign in',
-            body: 'No passwords at NYTO. Just your account or a one-time code.',
-          ),
+          const SettingsIntro(title: 'How you sign in', body: 'No passwords at NYTO. Just your account or a one-time code.'),
           if (_loading)
             const _MethodSkeleton()
           else if (_loadError != null)
-            NytoErrorBanner(
-              title: 'Couldn’t load your sign-in details',
-              message: _loadError!,
-              onRetry: _load,
-            )
+            NytoErrorBanner(title: 'Couldn’t load your sign-in details', message: _loadError!, onRetry: _load)
           else
             _MethodCard(
               icon: _methodIcon,
@@ -245,9 +218,7 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
                 destructive: true,
                 showChevron: !_deleting,
                 enabled: !busy || _deleting,
-                trailing: _deleting
-                    ? const _RowSpinner(color: NytoColors.danger)
-                    : null,
+                trailing: _deleting ? const _RowSpinner(color: NytoColors.danger) : null,
                 onTap: _confirmDelete,
               ),
             ],
@@ -265,11 +236,7 @@ class _RowSpinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 18,
-      height: 18,
-      child: CircularProgressIndicator(strokeWidth: 2, color: color),
-    );
+    return SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: color));
   }
 }
 
@@ -290,13 +257,7 @@ class _MethodCard extends StatelessWidget {
   final String? phone;
   final Map<String, bool> linked;
 
-  static const _names = {
-    'google': 'Google',
-    'apple': 'Apple',
-    'facebook': 'Facebook',
-    'email': 'Email',
-    'phone': 'Phone',
-  };
+  static const _names = {'google': 'Google', 'apple': 'Apple', 'facebook': 'Facebook', 'email': 'Email', 'phone': 'Phone'};
 
   @override
   Widget build(BuildContext context) {
@@ -319,12 +280,7 @@ class _MethodCard extends StatelessWidget {
                   children: [
                     Text(title, style: NytoText.headline),
                     const SizedBox(height: 2),
-                    Text(
-                      detail,
-                      style: NytoText.footnote.copyWith(
-                        fontWeight: FontWeight.w400,
-                      ),
-                    ),
+                    Text(detail, style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400)),
                   ],
                 ),
               ),
@@ -335,19 +291,11 @@ class _MethodCard extends StatelessWidget {
             const NytoDivider(),
             if (email != null) ...[
               const SizedBox(height: NytoSpace.md),
-              NytoInfoRow(
-                icon: Icons.alternate_email_rounded,
-                label: 'Email',
-                value: email!,
-              ),
+              NytoInfoRow(icon: Icons.alternate_email_rounded, label: 'Email', value: email!),
             ],
             if (phone != null) ...[
               const SizedBox(height: NytoSpace.md),
-              NytoInfoRow(
-                icon: Icons.phone_iphone_rounded,
-                label: 'Phone',
-                value: phone!,
-              ),
+              NytoInfoRow(icon: Icons.phone_iphone_rounded, label: 'Phone', value: phone!),
             ],
           ],
           if (methods.length > 1) ...[
@@ -359,15 +307,7 @@ class _MethodCard extends StatelessWidget {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [
-                for (final m in methods)
-                  NytoTag(
-                    m,
-                    tone: NytoTagTone.accent,
-                    icon: Icons.check_rounded,
-                    dense: true,
-                  ),
-              ],
+              children: [for (final m in methods) NytoTag(m, tone: NytoTagTone.accent, icon: Icons.check_rounded, dense: true)],
             ),
           ],
         ],
@@ -390,11 +330,7 @@ class _MethodSkeleton extends StatelessWidget {
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                NytoSkeleton(width: 170, height: 16),
-                SizedBox(height: 8),
-                NytoSkeleton(height: 12),
-              ],
+              children: [NytoSkeleton(width: 170, height: 16), SizedBox(height: 8), NytoSkeleton(height: 12)],
             ),
           ),
         ],
@@ -460,19 +396,14 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
         Row(
           children: [
             Expanded(
-              child: NytoButton.secondary(
-                label: 'Cancel',
-                size: NytoButtonSize.medium,
-                onPressed: () => Navigator.pop(context, false),
-              ),
+              child: NytoButton.secondary(label: 'Cancel', size: NytoButtonSize.medium, onPressed: () => Navigator.pop(context, false)),
             ),
             const SizedBox(width: NytoSpace.sm),
             Expanded(
               child: NytoButton.destructive(
                 label: 'Delete',
                 size: NytoButtonSize.medium,
-                onPressed:
-                    _matches ? () => Navigator.pop(context, true) : null,
+                onPressed: _matches ? () => Navigator.pop(context, true) : null,
               ),
             ),
           ],

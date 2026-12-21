@@ -288,7 +288,18 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
                       : DsButton('Find a plan', style: DsButtonStyle.brand, size: DsButtonSize.md, onTap: widget.onExplore),
                 ),
               ])
-            : _scroll([for (final g in _groups) _GroupRow(group: g, onTap: () => _openGroup(g))]),
+            : _scroll([
+                for (final g in _groups)
+                  if (g.window.canSend) _GroupRow(group: g, onTap: () => _openGroup(g)),
+                if (_groups.any((g) => !g.window.canSend)) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                    child: Text('CLOSED', style: DsText.eyebrow.copyWith(fontSize: 11, color: DsColors.faint)),
+                  ),
+                  for (final g in _groups)
+                    if (!g.window.canSend) _GroupRow(group: g, onTap: () => _openGroup(g)),
+                ],
+              ]),
       _Lane.private =>
         _private.isEmpty
             ? _scroll(const [

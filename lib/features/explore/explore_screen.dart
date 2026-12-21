@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -51,6 +52,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   void initState() {
     super.initState();
+    // Introduce the host button, then fold it so it never sits on the plans.
+    _fabFold = Timer(const Duration(milliseconds: 2600), () {
+      if (mounted && _fabExtended) setState(() => _fabExtended = false);
+    });
     _searchFocus.addListener(() {
       if (mounted) setState(() {});
     });
@@ -70,6 +75,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    _fabFold?.cancel();
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -99,16 +105,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   /// The host button folds to a round "+" while the user reads downward, so
-  /// it never sits on a card's call to action, and unfolds when they scroll
-  /// back up or stop at the top.
+  /// it never sits on a card; it unfolds when they scroll back up.
   bool _fabExtended = true;
+  Timer? _fabFold;
 
   bool _onUserScroll(UserScrollNotification n) {
     if (n.depth != 0) return false; // ignore the horizontal rails
     final extended = switch (n.direction) {
       ScrollDirection.reverse => false,
       ScrollDirection.forward => true,
-      ScrollDirection.idle => n.metrics.pixels <= n.metrics.minScrollExtent + 8 || _fabExtended,
+      ScrollDirection.idle => _fabExtended,
     };
     if (extended != _fabExtended) setState(() => _fabExtended = extended);
     return false;

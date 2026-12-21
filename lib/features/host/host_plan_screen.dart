@@ -10,6 +10,8 @@ import 'package:nyto_app/features/explore/data/explore_repository.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/explore/plan_detail_screen.dart';
 import 'package:nyto_app/features/host/data/host_models.dart';
+import 'package:nyto_app/features/host/hosted_plan_screen.dart';
+import 'package:nyto_app/features/passes/data/passes_models.dart';
 
 /// "Host a plan": three quick questions (what → when & where → who) under a
 /// live preview of the plan card, which builds itself as the host answers. Every limit comes from the server's [HostProfile], so the
@@ -231,13 +233,7 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
                     }),
                   );
                 }
-                if (p.atLimit) {
-                  return _Problem(
-                    message: 'You have ${p.liveCount} plans live, the most you can host at once. Post again after one of them happens.',
-                    action: 'Close',
-                    onTap: () => Navigator.of(context).maybePop(),
-                  );
-                }
+                if (p.atLimit) return _AtLimit(max: p.liveCount);
                 _spots ??= p.minSpots;
                 final last = _step == _Step.values.last;
                 return Column(
@@ -1086,4 +1082,149 @@ class _Problem extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// At the hosting limit: not a dead end, but your live plans, one tap from
+/// managing each, and when the next slot opens.
+class _AtLimit extends StatefulWidget {
+  const _AtLimit({required this.max});
+
+  final int max;
+
+  @override
+  State<_AtLimit> createState() => _AtLimitState();
+}
+
+class _AtLimitState extends State<_AtLimit> {
+  late Future<List<HostedPlan>> _plans = _load();
+
+  Future<List<HostedPlan>> _load() async {
+    final book = await passesRepository.load();
+    return [
+      for (final h in book.hosted)
+        if (h.phase != HostedPhase.ended) h,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  Future<void> _open(HostedPlan h) async {
+    await HostedPlanScreen.open(context, h.planId);
+    if (mounted) setState(() => _plans = _load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 32),
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: IconButton(
+            tooltip: 'Close',
+            onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(LucideIcons.x, color: DsColors.ink),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(gradient: DsGradients.brand, borderRadius: BorderRadius.circular(18)),
+            child: const Icon(LucideIcons.calendarCheck, color: Colors.white, size: 26),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Text('All ${widget.max} of your plans are live', style: DsText.title2),
+        const SizedBox(height: 8),
+        Text(
+          'You can host ${widget.max} at a time, so each one gets your full attention. A slot opens as soon as one of them happens.',
+          style: DsText.callout,
+        ),
+        const SizedBox(height: 24),
+        FutureBuilder<List<HostedPlan>>(
+          future: _plans,
+          builder: (context, snap) {
+            if (snap.connectionState != ConnectionState.done) {
+              return Column(
+                children: [
+                  for (var i = 0; i < widget.max; i++) ...[const DsSkeleton(height: 84, radius: DsRadius.lg), const SizedBox(height: 12)],
+                ],
+              );
+            }
+            final plans = snap.data ?? const <HostedPlan>[];
+            if (plans.isEmpty) return const SizedBox.shrink();
+            final next = plans.first.startsAt.toLocal();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final h in plans) ...[_LivePlanRow(plan: h, onTap: () => _open(h)), const SizedBox(height: 12)],
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    const Icon(LucideIcons.clock, size: 15, color: DsColors.terracotta),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Next slot opens after ${ExploreFormat.when(next)}', style: DsText.caption.c(DsColors.ink2))),
+                  ],
+                ),
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _LivePlanRow extends StatelessWidget {
+  const _LivePlanRow({required this.plan, required this.onTap});
+
+  final HostedPlan plan;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final live = plan.phase == HostedPhase.live;
+    return Semantics(
+      button: true,
+      label: 'Manage ${plan.title}',
+      child: NytoPressable(
+        onTap: onTap,
+        child: DsCard(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(DsRadius.md),
+                child: SizedBox(width: 64, height: 64, child: DsPhoto(plan.coverImageUrl, category: plan.category)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      plan.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsText.headline.copyWith(fontSize: 15, height: 1.25),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      live ? 'Happening now' : ExploreFormat.when(plan.startsAt.toLocal()),
+                      style: DsText.caption.c(live ? DsColors.emeraldDeep : DsColors.muted),
+                    ),
+                    const SizedBox(height: 3),
+                    Text('${plan.sold} of ${plan.capacity} going', style: DsText.caption.copyWith(fontSize: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

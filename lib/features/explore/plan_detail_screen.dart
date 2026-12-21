@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/format.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -139,6 +140,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                           padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 24),
                           sliver: SliverList.list(
                             children: [
+                              reveal(_Facts(plan: p)),
+                              const SizedBox(height: 18),
                               if (p.location != null && widget.position != null) ...[
                                 reveal(
                                   _TravelCard(
@@ -162,7 +165,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                               else if (d != null) ...[
                                 reveal(_ReadinessCard(plan: p, detail: d)),
                                 const SizedBox(height: 22),
-                                if (d.gallery.length > 1 || d.photoUrls.isNotEmpty) ...[
+                                if (d.gallery.length > 1) ...[
                                   reveal(_Gallery(photos: d.gallery, category: p.category)),
                                   const SizedBox(height: 22),
                                 ],
@@ -219,7 +222,7 @@ class _HeroHeader extends StatelessWidget {
       pinned: true,
       stretch: true,
       expandedHeight: 330,
-      backgroundColor: DsColors.ink,
+      backgroundColor: Color.lerp(c.color, const Color(0xFF0B0B0F), 0.72),
       surfaceTintColor: Colors.transparent,
       automaticallyImplyLeading: false,
       systemOverlayStyle: DsSystemUi.onPhoto,
@@ -447,12 +450,7 @@ class _ReadinessCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(child: Text('Know before you go', style: DsText.title4)),
-              DsBadge.soft('Readiness guide', color: c.soft, fg: c.text),
-            ],
-          ),
+          Text('Know before you go', style: DsText.title4),
           for (final r in rows) ...[const SizedBox(height: 16), r],
         ],
       ),
@@ -611,6 +609,112 @@ class _PhotoViewerState extends State<_PhotoViewer> {
   }
 }
 
+/// The three things people decide on, side by side: when, room left, price.
+class _Facts extends StatelessWidget {
+  const _Facts({required this.plan});
+
+  final PlanCard plan;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = plan.startsAt.toLocal();
+    final left = plan.spotsLeft;
+    final full = left == 0;
+    return DsCard(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 6),
+      child: IntrinsicHeight(
+        child: Row(
+          children: [
+            Expanded(
+              child: _Fact(label: 'When', value: ExploreFormat.time(start), sub: NytoFormat.dayDate(start)),
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
+            Expanded(
+              child: _Fact(
+                label: 'Spots',
+                value: full ? 'Full' : '$left left',
+                valueColor: full
+                    ? DsColors.danger
+                    : left <= 3
+                    ? DsColors.amberDeep
+                    : DsColors.ink,
+                subWidget: _Seats(capacity: plan.capacity, taken: plan.taken),
+              ),
+            ),
+            const VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
+            Expanded(
+              child: _Fact(label: 'Price', value: ExploreFormat.price(plan), sub: plan.isFree ? 'No payment' : 'per person'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value, this.sub, this.subWidget, this.valueColor = DsColors.ink});
+
+  final String label;
+  final String value;
+  final String? sub;
+  final Widget? subWidget;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(label.toUpperCase(), style: DsText.eyebrow.copyWith(fontSize: 10.5, color: DsColors.faint)),
+        const SizedBox(height: 6),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: DsText.headline.copyWith(fontSize: 17, color: valueColor),
+        ),
+        const SizedBox(height: 5),
+        subWidget ?? Text(sub ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.copyWith(fontSize: 12)),
+      ],
+    );
+  }
+}
+
+/// One dot per seat, filled for each one taken (up to 12 shown).
+class _Seats extends StatelessWidget {
+  const _Seats({required this.capacity, required this.taken});
+
+  final int capacity;
+  final int taken;
+
+  @override
+  Widget build(BuildContext context) {
+    if (capacity <= 0) return const SizedBox(height: 16);
+    if (capacity > 12) return Text('$taken of $capacity taken', style: DsText.caption.copyWith(fontSize: 12));
+    return SizedBox(
+      height: 16,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (var i = 0; i < capacity; i++)
+            Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: i < taken ? DsColors.terracotta : DsColors.card,
+                border: Border.all(color: i < taken ? DsColors.terracotta : DsColors.borderStrong, width: 1.2),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the plan is kept fair: the minimum group, and what happens if it
+/// isn't reached. Words differ for free and paid plans.
 class _GuaranteeCard extends StatelessWidget {
   const _GuaranteeCard({required this.plan});
 
@@ -619,6 +723,9 @@ class _GuaranteeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final confirmed = plan.crowdConfirmed;
+    final need = plan.minGuests;
+    final progress = need <= 0 ? 1.0 : (plan.taken / need).clamp(0.0, 1.0);
+    final toGo = (need - plan.taken).clamp(0, need);
     return DsCard(
       color: DsColors.cream,
       shadow: null,
@@ -628,23 +735,56 @@ class _GuaranteeCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(LucideIcons.shieldCheck, size: 18, color: DsColors.emeraldDeep),
-              const SizedBox(width: 8),
-              Expanded(child: Text('Minimum crowd & fair play', style: DsText.label)),
-              DsBadge.soft(
-                confirmed ? '✓ Confirmed' : '${plan.taken}/${plan.minGuests} needed',
-                color: confirmed ? DsColors.emeraldSoft : DsColors.amberSoft,
-                fg: confirmed ? DsColors.emeraldDeep : DsColors.amberDeep,
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(color: DsColors.emeraldSoft, borderRadius: BorderRadius.circular(DsRadius.xs)),
+                child: const Icon(LucideIcons.shieldCheck, size: 17, color: DsColors.emeraldDeep),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(confirmed ? 'It’s happening' : 'Goes ahead with $need+', style: DsText.label),
+                    const SizedBox(height: 2),
+                    Text(
+                      confirmed
+                          ? 'The minimum group is in.'
+                          : toGo == 1
+                          ? '1 more to confirm it'
+                          : '$toGo more to confirm it',
+                      style: DsText.caption,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: DsColors.border,
+              color: confirmed ? DsColors.emerald : DsColors.terracotta,
+            ),
+          ),
+          const SizedBox(height: 14),
           _Bullet(
-            strong: 'Low-crowd protection.',
-            text: ' If fewer than ${plan.minGuests} people have booked 4 hours before the start, you get a full refund.',
+            strong: plan.isFree ? 'Bring a friend.' : 'Low-crowd refund.',
+            text: plan.isFree
+                ? ' It needs $need people to work, and every friend you bring helps it fill.'
+                : ' If fewer than $need people have booked 4 hours before the start, you get a full refund.',
           ),
           const SizedBox(height: 8),
-          const _Bullet(strong: 'Cancel freely', text: ' up to 24 hours before. Late cancellations and no-shows reset your outing streak.'),
+          _Bullet(
+            strong: 'Cancel freely',
+            text: plan.isFree
+                ? ' up to 24 hours before, so your spot goes to someone else.'
+                : ' up to 24 hours before. Late cancellations and no-shows reset your streak.',
+          ),
         ],
       ),
     );

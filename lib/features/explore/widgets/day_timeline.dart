@@ -4,109 +4,61 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
+import 'package:nyto_app/features/explore/explore_format.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Layout (pure, unit-tested)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Where each plan sits on the day strip: its x on the hour track and the
-/// lane it takes so cards never overlap.
-@immutable
-class TimelineSlot {
-  const TimelineSlot(this.plan, this.x, this.lane);
-
-  final PlanCard plan;
-  final double x;
-  final int lane;
-}
-
-/// The day strip: an hour track from [start] to [end], with plans pinned to
-/// their start times in up to [maxLanes] lanes.
+/// The day as a route: plans in start order, one stop each, and where "now"
+/// falls between them.
 @immutable
 class TimelineLayout {
-  const TimelineLayout({required this.start, required this.end, required this.slots, required this.lanes, required this.dayLabel});
+  const TimelineLayout({required this.plans, required this.dayLabel, required this.nowIndex});
 
-  static const hourWidth = 124.0;
-  static const cardWidth = 172.0;
-  static const gap = 10.0;
-  static const maxLanes = 2;
-
-  /// First hour on the track (top of the hour, local time).
-  final DateTime start;
-  final DateTime end;
-  final List<TimelineSlot> slots;
-  final int lanes;
+  /// The plans, earliest first, each once.
+  final List<PlanCard> plans;
 
   /// "Today" or "Tomorrow".
   final String dayLabel;
 
-  double get width => end.difference(start).inMinutes / 60 * hourWidth + cardWidth;
+  /// Today only: the index of the first plan that has not started yet, where
+  /// the "Now" stop goes (plans.length when everything left is live). Null
+  /// for tomorrow.
+  final int? nowIndex;
 
-  double xOf(DateTime t) => t.difference(start).inMinutes / 60 * hourWidth;
-
-  bool get isEmpty => slots.isEmpty;
+  bool get isEmpty => plans.isEmpty;
 
   /// Today's plans from now on. From 10 pm, or when nothing is left today,
-  /// tomorrow's day instead. Plans that started within the last hour stay on
-  /// as "live".
+  /// tomorrow's instead. Plans that started within the last hour stay on as
+  /// live.
   static TimelineLayout build(Iterable<PlanCard> plans, DateTime now) {
     final list = plans.toList();
     if (now.hour < 22) {
-      final today = _layout(list, now, DateTime(now.year, now.month, now.day), tomorrow: false);
-      if (!today.isEmpty) return today;
+      final today = _on(list, now, DateTime(now.year, now.month, now.day));
+      if (today.isNotEmpty) {
+        final next = today.indexWhere((p) => p.startsAt.toLocal().isAfter(now));
+        return TimelineLayout(plans: today, dayLabel: 'Today', nowIndex: next == -1 ? today.length : next);
+      }
     }
-    return _layout(list, now, DateTime(now.year, now.month, now.day + 1), tomorrow: true);
+    return TimelineLayout(plans: _on(list, now, DateTime(now.year, now.month, now.day + 1)), dayLabel: 'Tomorrow', nowIndex: null);
   }
 
-  static TimelineLayout _layout(List<PlanCard> plans, DateTime now, DateTime day, {required bool tomorrow}) {
-    bool onDay(DateTime t) => t.year == day.year && t.month == day.month && t.day == day.day;
-
+  static List<PlanCard> _on(List<PlanCard> plans, DateTime now, DateTime day) {
     final seen = <String>{};
-    final today = [
+    final earliest = now.subtract(const Duration(hours: 1));
+    return [
       for (final p in plans)
-        if (seen.add(p.id) && onDay(p.startsAt.toLocal()) && p.startsAt.toLocal().isAfter(now.subtract(const Duration(hours: 1)))) p,
+        if (_sameDay(p.startsAt.toLocal(), day) && p.startsAt.toLocal().isAfter(earliest) && seen.add(p.id)) p,
     ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
-
-    // Track starts at the earlier of "now" and the first plan, on the hour.
-    var from = tomorrow ? DateTime(day.year, day.month, day.day, 6) : DateTime(now.year, now.month, now.day, now.hour);
-    if (today.isNotEmpty) {
-      final first = today.first.startsAt.toLocal();
-      final firstHour = DateTime(first.year, first.month, first.day, first.hour);
-      if (firstHour.isBefore(from)) from = firstHour;
-    }
-    var to = DateTime(day.year, day.month, day.day, 23);
-    if (!to.isAfter(from)) to = from.add(const Duration(hours: 1));
-
-    // Greedy lanes: each card takes the first lane that is free by its x.
-    final laneEnds = <double>[];
-    final slots = <TimelineSlot>[];
-    for (final p in today) {
-      final x = p.startsAt.toLocal().difference(from).inMinutes / 60 * hourWidth;
-      var lane = laneEnds.indexWhere((end) => end + gap <= x);
-      if (lane == -1 && laneEnds.length < maxLanes) {
-        lane = laneEnds.length;
-        laneEnds.add(double.negativeInfinity);
-      }
-      if (lane == -1) {
-        // Busy hour: tuck into whichever lane frees up first.
-        lane = laneEnds.indexOf(laneEnds.reduce(math.min));
-      }
-      final placed = math.max(x, laneEnds[lane] + gap);
-      laneEnds[lane] = placed + cardWidth;
-      slots.add(TimelineSlot(p, placed, lane));
-    }
-    return TimelineLayout(
-      start: from,
-      end: to,
-      slots: slots,
-      lanes: math.max(1, laneEnds.length),
-      dayLabel: tomorrow ? 'Tomorrow' : 'Today',
-    );
   }
+
+  static bool _sameDay(DateTime t, DateTime d) => t.year == d.year && t.month == d.month && t.day == d.day;
 }
 
-/// "in 40 min", "in 2 h 10 min", "live now", or the clock time.
+/// "in 40 min", "in 2 h 10 min", "Live now", or the clock time.
 String startsIn(DateTime start, DateTime now) {
   final d = start.difference(now);
   if (d.inMinutes <= 0) return 'Live now';
@@ -128,8 +80,8 @@ String clockTime(DateTime t) {
 // Widget
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// The day, hour by hour: plans pinned where they happen, a glowing "now"
-/// line, and live countdowns on whatever is about to start.
+/// The day as one line you can follow with a thumb: a stop at each plan's
+/// time, the plan under it, and a live "Now" stop on today's route.
 class DayTimeline extends StatefulWidget {
   const DayTimeline({super.key, required this.plans, required this.onOpen});
 
@@ -144,6 +96,11 @@ class _DayTimelineState extends State<DayTimeline> with SingleTickerProviderStat
   late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
   Timer? _tick;
   DateTime _now = DateTime.now();
+
+  static const _stopWidth = 188.0;
+  static const _nowWidth = 64.0;
+  static const _railTop = 30.0;
+  static const _height = 300.0;
 
   @override
   void initState() {
@@ -161,135 +118,206 @@ class _DayTimelineState extends State<DayTimeline> with SingleTickerProviderStat
     super.dispose();
   }
 
-  static const _laneHeight = 78.0;
-  static const _trackHeight = 34.0;
-
   @override
   Widget build(BuildContext context) {
     final layout = TimelineLayout.build(widget.plans, _now);
     if (layout.isEmpty) return const SizedBox.shrink();
-    final height = _trackHeight + layout.lanes * (_laneHeight + 8) + 4;
-    final nowX = layout.dayLabel == 'Today' ? layout.xOf(_now) : null;
-
+    final stops = <Widget>[];
+    for (var i = 0; i <= layout.plans.length; i++) {
+      if (layout.nowIndex == i) stops.add(_NowStop(pulse: _pulse, first: i == 0, last: i == layout.plans.length));
+      if (i == layout.plans.length) break;
+      final p = layout.plans[i];
+      final isFirst = i == 0 && layout.nowIndex != 0;
+      final isLast = i == layout.plans.length - 1 && layout.nowIndex != layout.plans.length;
+      // A long quiet gap after this plan reads as a dashed stretch of line.
+      final quietAfter = i < layout.plans.length - 1 && layout.plans[i + 1].startsAt.difference(p.startsAt).inMinutes >= 150;
+      stops.add(
+        _Stop(plan: p, now: _now, pulse: _pulse, first: isFirst, last: isLast, quietAfter: quietAfter, onTap: () => widget.onOpen(p)),
+      );
+    }
     return SizedBox(
-      height: height,
-      child: SingleChildScrollView(
+      height: _height,
+      child: ListView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.gutter),
-        clipBehavior: Clip.none,
-        child: SizedBox(
-          width: layout.width,
-          height: height,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(painter: _TrackPainter(layout, trackHeight: _trackHeight)),
-              ),
-              for (var h = layout.start; !h.isAfter(layout.end); h = h.add(const Duration(hours: 1)))
-                Positioned(
-                  left: layout.xOf(h) - 1,
-                  top: 0,
-                  child: Text(_hourLabel(h), style: DsText.micro.c(DsColors.faint)),
-                ),
-              if (nowX != null)
-                Positioned(
-                  left: nowX - 1,
-                  top: 18,
-                  bottom: 0,
-                  child: AnimatedBuilder(
-                    animation: _pulse,
-                    builder: (_, __) => _NowLine(t: _pulse.value),
-                  ),
-                ),
-              for (final s in layout.slots)
-                Positioned(
-                  left: s.x,
-                  top: _trackHeight + s.lane * (_laneHeight + 8),
-                  width: TimelineLayout.cardWidth,
-                  height: _laneHeight,
-                  child: _PinCard(plan: s.plan, now: _now, pulse: _pulse, onTap: () => widget.onOpen(s.plan)),
-                ),
-            ],
-          ),
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.gutter - 6),
+        physics: const BouncingScrollPhysics(),
+        children: stops,
       ),
     );
   }
-
-  static String _hourLabel(DateTime h) {
-    if (h.hour == 12) return '12 pm';
-    return h.hour < 12 ? '${h.hour == 0 ? 12 : h.hour} am' : '${h.hour - 12} pm';
-  }
 }
 
-class _TrackPainter extends CustomPainter {
-  _TrackPainter(this.layout, {required this.trackHeight});
+/// The rail itself: a line through the stop, dot on it, and the time above.
+class _Rail extends StatelessWidget {
+  const _Rail({required this.first, required this.last, required this.dashedRight, required this.dot, required this.label});
 
-  final TimelineLayout layout;
-  final double trackHeight;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final y = trackHeight - 10;
-    final line = Paint()
-      ..color = DsColors.border
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(Offset(0, y), Offset(layout.xOf(layout.end), y), line);
-    final tick = Paint()..color = DsColors.borderStrong;
-    for (var h = layout.start; !h.isAfter(layout.end); h = h.add(const Duration(hours: 1))) {
-      canvas.drawCircle(Offset(layout.xOf(h), y), 3, tick);
-    }
-    // A short stem from the track down to each pinned card.
-    final stem = Paint()
-      ..color = DsColors.terracotta.withValues(alpha: 0.35)
-      ..strokeWidth = 1.5;
-    for (final s in layout.slots) {
-      final x = layout.xOf(s.plan.startsAt.toLocal());
-      canvas.drawCircle(Offset(x, y), 4.5, Paint()..color = DsColors.terracotta);
-      if (s.lane == 0) canvas.drawLine(Offset(x, y), Offset(x, trackHeight), stem);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TrackPainter old) => old.layout != layout;
-}
-
-class _NowLine extends StatelessWidget {
-  const _NowLine({required this.t});
-
-  final double t;
+  final bool first;
+  final bool last;
+  final bool dashedRight;
+  final Widget dot;
+  final Widget label;
 
   @override
   Widget build(BuildContext context) {
-    final glow = 0.35 + 0.35 * math.sin(t * math.pi * 2).abs();
     return SizedBox(
-      width: 2,
+      height: _DayTimelineState._railTop + 14,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
-            child: DecoratedBox(
+          Positioned(left: 6, top: 0, child: label),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _DayTimelineState._railTop + 5,
+            child: CustomPaint(
+              size: const Size.fromHeight(2),
+              painter: _LinePainter(first: first, last: last, dashedRight: dashedRight),
+            ),
+          ),
+          Positioned(left: 6, top: _DayTimelineState._railTop, child: dot),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinePainter extends CustomPainter {
+  _LinePainter({required this.first, required this.last, required this.dashedRight});
+
+  final bool first;
+  final bool last;
+  final bool dashedRight;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = DsColors.borderStrong
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    const dotX = 12.0;
+    final y = size.height / 2;
+    if (!first) canvas.drawLine(Offset(0, y), Offset(dotX, y), p);
+    if (last) return;
+    if (!dashedRight) {
+      canvas.drawLine(Offset(dotX, y), Offset(size.width, y), p);
+      return;
+    }
+    for (var x = dotX + 8; x < size.width; x += 9) {
+      canvas.drawLine(Offset(x, y), Offset(math.min(x + 4, size.width), y), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LinePainter old) => old.first != first || old.last != last || old.dashedRight != dashedRight;
+}
+
+class _Stop extends StatelessWidget {
+  const _Stop({
+    required this.plan,
+    required this.now,
+    required this.pulse,
+    required this.first,
+    required this.last,
+    required this.quietAfter,
+    required this.onTap,
+  });
+
+  final PlanCard plan;
+  final DateTime now;
+  final Animation<double> pulse;
+  final bool first;
+  final bool last;
+  final bool quietAfter;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = plan.startsAt.toLocal();
+    final mins = start.difference(now).inMinutes;
+    final live = mins <= 0;
+    final soon = mins <= 90;
+    final left = plan.spotsLeft;
+    return SizedBox(
+      width: _DayTimelineState._stopWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _Rail(
+            first: first,
+            last: last,
+            dashedRight: quietAfter,
+            label: Text(clockTime(start), style: DsText.labelSm.c(soon ? DsColors.terracotta : DsColors.ink)),
+            dot: Container(
+              width: 12,
+              height: 12,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [DsColors.terracotta, Color(0x00E85D3F)],
-                ),
-                boxShadow: [BoxShadow(color: DsColors.terracotta.withValues(alpha: glow), blurRadius: 8)],
+                shape: BoxShape.circle,
+                color: soon ? DsColors.terracotta : DsColors.card,
+                border: Border.all(color: soon ? DsColors.terracotta : DsColors.ink, width: 2.5),
               ),
             ),
           ),
-          Positioned(
-            top: -10,
-            left: -18,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(gradient: DsGradients.brand, borderRadius: BorderRadius.circular(DsRadius.pill)),
-              child: Text(
-                'Now',
-                style: DsText.micro.copyWith(color: Colors.white, fontWeight: FontWeight.w800),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: Semantics(
+              button: true,
+              label: '${plan.title}, ${startsIn(start, now)}',
+              excludeSemantics: true,
+              child: NytoPressable(
+                onTap: onTap,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(DsRadius.lg),
+                      child: SizedBox(
+                        height: 136,
+                        width: double.infinity,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            DsPhoto(plan.photo, category: plan.category),
+                            if (soon)
+                              Positioned(
+                                left: 8,
+                                top: 8,
+                                child: _Chip(pulse: pulse, text: live ? 'Live now' : startsIn(start, now), color: DsColors.terracotta),
+                              ),
+                            Positioned(
+                              right: 8,
+                              bottom: 8,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.94),
+                                  borderRadius: BorderRadius.circular(DsRadius.pill),
+                                ),
+                                child: Text(ExploreFormat.price(plan), style: DsText.micro.c(DsColors.ink)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      plan.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsText.headline.copyWith(fontSize: 15, height: 1.25),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      left > 0 && left <= 3
+                          ? '${plan.area ?? plan.city} · ${left == 1 ? '1 spot left' : '$left spots left'}'
+                          : (plan.area ?? plan.city),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsText.caption.c(left > 0 && left <= 3 ? DsColors.amberDeep : DsColors.muted),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -299,95 +327,76 @@ class _NowLine extends StatelessWidget {
   }
 }
 
-class _PinCard extends StatelessWidget {
-  const _PinCard({required this.plan, required this.now, required this.pulse, required this.onTap});
+class _Chip extends StatelessWidget {
+  const _Chip({required this.pulse, required this.text, required this.color});
 
-  final PlanCard plan;
-  final DateTime now;
   final Animation<double> pulse;
-  final VoidCallback onTap;
+  final String text;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final start = plan.startsAt.toLocal();
-    final soon = start.difference(now).inMinutes <= 90;
-    final left = plan.spotsLeft;
-    return Semantics(
-      button: true,
-      label: '${plan.title}, ${startsIn(start, now)}',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: DsColors.card,
-            borderRadius: BorderRadius.circular(DsRadius.lg),
-            border: Border.all(color: soon ? DsColors.terracotta.withValues(alpha: 0.5) : DsColors.border),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.05), blurRadius: 12, offset: const Offset(0, 4))],
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(DsRadius.pill)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (_, _) => Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.45 + 0.55 * (1 - pulse.value)),
+                shape: BoxShape.circle,
+              ),
+            ),
           ),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(DsRadius.md),
-                child: SizedBox(
-                  width: 54,
-                  height: double.infinity,
-                  child: DsPhoto(plan.photo, category: plan.category),
-                ),
+          const SizedBox(width: 5),
+          Text(text, style: DsText.micro.c(Colors.white)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where you are in the day: a pulsing stop between what's on and what's next.
+class _NowStop extends StatelessWidget {
+  const _NowStop({required this.pulse, required this.first, required this.last});
+
+  final Animation<double> pulse;
+  final bool first;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _DayTimelineState._nowWidth,
+      child: Align(
+        alignment: Alignment.topLeft,
+        child: _Rail(
+          first: first,
+          last: last,
+          dashedRight: false,
+          label: Text('Now', style: DsText.labelSm.c(DsColors.terracotta)),
+          dot: AnimatedBuilder(
+            animation: pulse,
+            builder: (_, _) => Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: DsGradients.brand,
+                boxShadow: [
+                  BoxShadow(
+                    color: DsColors.terracotta.withValues(alpha: 0.5 * (1 - pulse.value)),
+                    blurRadius: 2,
+                    spreadRadius: 10 * pulse.value,
+                  ),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      plan.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: DsText.label.copyWith(fontWeight: FontWeight.w700, height: 1.2),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        if (soon)
-                          AnimatedBuilder(
-                            animation: pulse,
-                            builder: (_, __) => Container(
-                              width: 7,
-                              height: 7,
-                              margin: const EdgeInsets.only(right: 5),
-                              decoration: BoxDecoration(
-                                color: DsColors.terracotta.withValues(alpha: 0.4 + 0.6 * (1 - pulse.value)),
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                        Flexible(
-                          child: Text(
-                            soon ? startsIn(start, now) : clockTime(start),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: DsText.micro.copyWith(fontWeight: FontWeight.w700, color: soon ? DsColors.terracotta : DsColors.muted),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (left > 0 && left <= 3) ...[
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          const Icon(LucideIcons.flame, size: 11, color: DsColors.amberDeep),
-                          const SizedBox(width: 3),
-                          Text(left == 1 ? '1 spot left' : '$left spots left', style: DsText.micro.c(DsColors.amberDeep)),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

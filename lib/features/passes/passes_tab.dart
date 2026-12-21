@@ -5,6 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/prefs/city_prefs.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
+import 'package:nyto_app/features/explore/data/explore_models.dart';
+import 'package:nyto_app/features/explore/data/explore_repository.dart';
+import 'package:nyto_app/features/explore/explore_format.dart';
+import 'package:nyto_app/features/explore/plan_detail_screen.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/chats/data/chats_models.dart' show EntryPass;
 import 'package:nyto_app/features/host/host_plan_screen.dart';
@@ -160,6 +166,7 @@ class _PassesTabState extends State<PassesTab> {
                 b.past.isEmpty
                     ? empty('Nothing booked yet', 'Pick a plan on Explore. Your entry code lands here the moment you book.')
                     : empty('Nothing coming up', 'Your next plan is one tap away. Entry codes land here the moment you book.'),
+                const _SoonPicks(),
               ])
             : _list([for (final p in b.upcoming) _PassCard(pass: p, onManage: () => _manage(p), onChat: () => _openChat(p))]),
       _Lane.past =>
@@ -682,4 +689,98 @@ class _Skeleton extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Under an empty Upcoming: the next few plans in the city, one tap from
+/// their page, so the tab never ends in a dead end.
+class _SoonPicks extends StatefulWidget {
+  const _SoonPicks();
+
+  @override
+  State<_SoonPicks> createState() => _SoonPicksState();
+}
+
+class _SoonPicksState extends State<_SoonPicks> {
+  late final Future<List<PlanCard>> _picks = _load();
+
+  Future<List<PlanCard>> _load() async {
+    final feed = await exploreRepository.feed(city: LocationPrefs.launchCity);
+    final now = DateTime.now();
+    final seen = <String>{};
+    return [
+      for (final p in [if (feed.featured != null) feed.featured!, ...feed.forYou, ...feed.instant, ...feed.open])
+        if (p.startsAt.isAfter(now) && p.spotsLeft > 0 && seen.add(p.id)) p,
+    ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<PlanCard>>(
+      future: _picks,
+      builder: (context, snap) {
+        final picks = (snap.data ?? const <PlanCard>[]).take(3).toList();
+        if (picks.isEmpty) return const SizedBox.shrink();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 6, 4, 12),
+              child: Text('Coming up you could join', style: DsText.title4),
+            ),
+            for (final p in picks) ...[
+              _SoonRow(
+                plan: p,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PlanDetailScreen(plan: p))),
+              ),
+              const SizedBox(height: 10),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _SoonRow extends StatelessWidget {
+  const _SoonRow({required this.plan, required this.onTap});
+
+  final PlanCard plan;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${plan.title}, ${ExploreFormat.when(plan.startsAt.toLocal())}',
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        child: DsCard(
+          padding: const EdgeInsets.all(10),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(DsRadius.md),
+                child: SizedBox(width: 60, height: 60, child: DsPhoto(plan.photo, category: plan.category)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline.copyWith(fontSize: 15)),
+                    const SizedBox(height: 3),
+                    Text(ExploreFormat.when(plan.startsAt.toLocal()), style: DsText.caption),
+                    const SizedBox(height: 2),
+                    Text('${plan.area ?? plan.city} · ${ExploreFormat.price(plan)}', style: DsText.caption.copyWith(fontSize: 12)),
+                  ],
+                ),
+              ),
+              const Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

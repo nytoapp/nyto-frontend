@@ -22,15 +22,7 @@ import 'package:socket_io_client/socket_io_client.dart' as io;
 // ═══════════════════════════════════════════════════════════════════════════
 
 abstract final class ChatTime {
-  static const _weekdaysLong = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
+  static const _weekdaysLong = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
   /// "8:05 PM"
   static String clock(DateTime d) {
@@ -39,13 +31,11 @@ abstract final class ChatTime {
     return '$h:$m ${d.hour >= 12 ? 'PM' : 'AM'}';
   }
 
-  static bool sameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  static bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   static DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
-  static int _daysAgo(DateTime d, DateTime now) =>
-      _dateOnly(now).difference(_dateOnly(d)).inDays;
+  static int _daysAgo(DateTime d, DateTime now) => _dateOnly(now).difference(_dateOnly(d)).inDays;
 
   /// Day separator inside a thread: Today · Yesterday · Monday · Sat, 5 Dec.
   static String dayLabel(DateTime d, {DateTime? now}) {
@@ -119,33 +109,26 @@ class ChatLine {
   bool get pending => state != ChatSendState.sent;
 
   ChatLine copyWith({ChatSendState? state, DateTime? arrivedAt}) => ChatLine(
-        id: id,
-        clientId: clientId,
-        senderId: senderId,
-        senderName: senderName,
-        text: text,
-        createdAt: createdAt,
-        isYou: isYou,
-        state: state ?? this.state,
-        arrivedAt: arrivedAt ?? this.arrivedAt,
-      );
+    id: id,
+    clientId: clientId,
+    senderId: senderId,
+    senderName: senderName,
+    text: text,
+    createdAt: createdAt,
+    isYou: isYou,
+    state: state ?? this.state,
+    arrivedAt: arrivedAt ?? this.arrivedAt,
+  );
 
   /// Parses the API/socket message shape shared by table, DM and meetup
   /// chats (`sender` may be a brief or a raw user row).
-  factory ChatLine.fromJson(
-    Map<String, dynamic> json, {
-    required bool Function(String senderId) isMine,
-    bool live = false,
-  }) {
+  factory ChatLine.fromJson(Map<String, dynamic> json, {required bool Function(String senderId) isMine, bool live = false}) {
     final sender = json['sender'];
     final s = sender is Map ? sender.cast<String, dynamic>() : null;
-    final senderId =
-        (s?['id'] as String?) ?? (json['senderId'] as String?) ?? '';
+    final senderId = (s?['id'] as String?) ?? (json['senderId'] as String?) ?? '';
     final rawName = (s?['firstName'] as String?)?.trim();
     final fullName = (s?['fullName'] as String?)?.trim();
-    final name = (rawName != null && rawName.isNotEmpty)
-        ? rawName
-        : (fullName != null && fullName.isNotEmpty ? fullName : 'Guest');
+    final name = (rawName != null && rawName.isNotEmpty) ? rawName : (fullName != null && fullName.isNotEmpty ? fullName : 'Guest');
     final created = ChatTime.parse(json['createdAt']) ?? DateTime.now();
     final mine = senderId.isNotEmpty && isMine(senderId);
     return ChatLine(
@@ -225,9 +208,7 @@ class ChatThread {
     if (!_seen.add(line.id)) return false;
     // Keep chronological order for confirmed lines; pending stay last.
     var at = lines.length;
-    while (at > 0 &&
-        (lines[at - 1].pending ||
-            lines[at - 1].createdAt.isAfter(line.createdAt))) {
+    while (at > 0 && (lines[at - 1].pending || lines[at - 1].createdAt.isAfter(line.createdAt))) {
       at--;
     }
     lines.insert(at, line);
@@ -241,8 +222,7 @@ class ChatThread {
     if (i >= 0) lines[i] = lines[i].copyWith(state: state);
   }
 
-  void removePending(String clientId) =>
-      lines.removeWhere((l) => l.pending && l.clientId == clientId);
+  void removePending(String clientId) => lines.removeWhere((l) => l.pending && l.clientId == clientId);
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -293,13 +273,7 @@ enum ChatLinkState { connecting, live, reconnecting, offline }
 /// own handlers (never `off(event)` for everyone), rejoins its room after a
 /// reconnect and asks the screen to resync missed messages.
 class ChatLiveLink {
-  ChatLiveLink({
-    required this.join,
-    required this.leave,
-    required this.onMessage,
-    this.onResync,
-    this.extraEvents = const {},
-  });
+  ChatLiveLink({required this.join, required this.leave, required this.onMessage, this.onResync, this.extraEvents = const {}});
 
   final void Function() join;
   final void Function() leave;
@@ -315,9 +289,7 @@ class ChatLiveLink {
   Future<void> start() async {
     try {
       final existing = ChatSocket.socket;
-      final io.Socket socket = existing != null && existing.active
-          ? existing
-          : await ChatSocket.connect();
+      final io.Socket socket = existing != null && existing.active ? existing : await ChatSocket.connect();
       if (_disposed) return;
       _disposers
         ..add(socket.on('message.created', _handleMessage))
@@ -392,13 +364,7 @@ String chatInitial(String name) {
 
 /// Initial on a tinted circle. Tone is stable per person (seeded by id).
 class ChatAvatar extends StatelessWidget {
-  const ChatAvatar({
-    super.key,
-    required this.name,
-    required this.seed,
-    this.size = 44,
-    this.ring = false,
-  });
+  const ChatAvatar({super.key, required this.name, required this.seed, this.size = 44, this.ring = false});
 
   final String name;
   final String seed;
@@ -427,19 +393,13 @@ class ChatAvatar extends StatelessWidget {
           shape: BoxShape.circle,
           color: bg,
           gradient: grad,
-          border: ring
-              ? Border.all(color: NytoColors.surfaceElevated, width: 2)
-              : null,
+          border: ring ? Border.all(color: NytoColors.surfaceElevated, width: 2) : null,
         ),
         child: Text(
           initial,
           style: serif
               ? NytoText.title3.copyWith(fontSize: size * 0.42, color: fg)
-              : NytoText.label.copyWith(
-                  fontSize: size * 0.42,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                ),
+              : NytoText.label.copyWith(fontSize: size * 0.42, fontWeight: FontWeight.w700, color: fg),
         ),
       ),
     );
@@ -449,13 +409,7 @@ class ChatAvatar extends StatelessWidget {
 /// One rounded tile with the group’s icon — reads as "a group" at a
 /// glance without stacked circles.
 class ChatGroupAvatar extends StatelessWidget {
-  const ChatGroupAvatar({
-    super.key,
-    required this.label,
-    this.icon = Icons.restaurant_rounded,
-    this.size = 52,
-    this.muted = false,
-  });
+  const ChatGroupAvatar({super.key, required this.label, this.icon = Icons.restaurant_rounded, this.size = 52, this.muted = false});
 
   /// Front circle shows this initial (venue / meetup).
   final String label;
@@ -477,11 +431,7 @@ class ChatGroupAvatar extends StatelessWidget {
           color: muted ? NytoColors.surfaceSoft : null,
           gradient: muted ? null : NytoGradients.bubble,
         ),
-        child: Icon(
-          icon,
-          size: size * 0.46,
-          color: muted ? NytoColors.muted : Colors.white,
-        ),
+        child: Icon(icon, size: size * 0.46, color: muted ? NytoColors.muted : Colors.white),
       ),
     );
   }
@@ -523,14 +473,7 @@ class ChatHeader extends StatelessWidget {
                 key: const ValueKey('down'),
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox(
-                    width: 10,
-                    height: 10,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.6,
-                      color: NytoColors.muted,
-                    ),
-                  ),
+                  SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.6, color: NytoColors.muted)),
                   const SizedBox(width: 6),
                   Text('Reconnecting…', style: NytoText.caption),
                 ],
@@ -554,20 +497,9 @@ class ChatHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: NytoText.headline,
-              ),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: NytoText.headline),
               const SizedBox(height: 2),
-              if (link == null)
-                sub(null)
-              else
-                ValueListenableBuilder<ChatLinkState>(
-                  valueListenable: link!,
-                  builder: (_, s, __) => sub(s),
-                ),
+              if (link == null) sub(null) else ValueListenableBuilder<ChatLinkState>(valueListenable: link!, builder: (_, s, __) => sub(s)),
             ],
           ),
         ),
@@ -575,16 +507,11 @@ class ChatHeader extends StatelessWidget {
     );
 
     return Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: NytoColors.ground,
         border: Border(bottom: BorderSide(color: NytoColors.border)),
       ),
-      padding: const EdgeInsets.fromLTRB(
-        NytoSpace.sm,
-        NytoSpace.xxs,
-        NytoSpace.sm,
-        NytoSpace.xs,
-      ),
+      padding: const EdgeInsets.fromLTRB(NytoSpace.sm, NytoSpace.xxs, NytoSpace.sm, NytoSpace.xs),
       child: Row(
         children: [
           const NytoBackButton(),
@@ -596,11 +523,7 @@ class ChatHeader extends StatelessWidget {
                     button: true,
                     label: '$title. Details',
                     excludeSemantics: false,
-                    child: NytoPressable(
-                      onTap: onTitleTap,
-                      scale: 0.99,
-                      child: titleBlock,
-                    ),
+                    child: NytoPressable(onTap: onTitleTap, scale: 0.99, child: titleBlock),
                   ),
           ),
           ...actions,
@@ -612,13 +535,7 @@ class ChatHeader extends StatelessWidget {
 
 /// Slim notice that sits above the composer (or replaces it).
 class ChatNotice extends StatelessWidget {
-  const ChatNotice({
-    super.key,
-    required this.icon,
-    required this.text,
-    this.actionLabel,
-    this.onAction,
-  });
+  const ChatNotice({super.key, required this.icon, required this.text, this.actionLabel, this.onAction});
 
   final IconData icon;
   final String text;
@@ -628,12 +545,7 @@ class ChatNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(
-        NytoSpace.md,
-        NytoSpace.xs,
-        NytoSpace.md,
-        0,
-      ),
+      margin: const EdgeInsets.fromLTRB(NytoSpace.md, NytoSpace.xs, NytoSpace.md, 0),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: NytoColors.surfaceElevated,
@@ -645,10 +557,7 @@ class ChatNotice extends StatelessWidget {
           Icon(icon, size: 18, color: NytoColors.subtext),
           const SizedBox(width: 10),
           Expanded(child: Text(text, style: NytoText.footnote)),
-          if (actionLabel != null) ...[
-            const SizedBox(width: NytoSpace.xs),
-            NytoButton.text(label: actionLabel!, onPressed: onAction),
-          ],
+          if (actionLabel != null) ...[const SizedBox(width: NytoSpace.xs), NytoButton.text(label: actionLabel!, onPressed: onAction)],
         ],
       ),
     );
@@ -670,7 +579,7 @@ class ChatLinkBanner extends StatelessWidget {
         // live updates couldn't start at all.
         final text = s == ChatLinkState.offline
             ? 'Live updates are off. Messages still send — reopen the chat '
-                'to catch up.'
+                  'to catch up.'
             : null;
         return AnimatedSize(
           duration: const Duration(milliseconds: 180),
@@ -683,24 +592,13 @@ class ChatLinkBanner extends StatelessWidget {
                   child: Container(
                     width: double.infinity,
                     color: NytoColors.surfaceSoft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: NytoSpace.gutter,
-                      vertical: NytoSpace.xs,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: NytoSpace.gutter, vertical: NytoSpace.xs),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.wifi_off_rounded,
-                          size: 15,
-                          color: NytoColors.subtext,
-                        ),
+                        Icon(Icons.wifi_off_rounded, size: 15, color: NytoColors.subtext),
                         const SizedBox(width: NytoSpace.xs),
                         Expanded(
-                          child: Text(
-                            text,
-                            style: NytoText.caption
-                                .copyWith(color: NytoColors.subtext),
-                          ),
+                          child: Text(text, style: NytoText.caption.copyWith(color: NytoColors.subtext)),
                         ),
                       ],
                     ),
@@ -749,13 +647,7 @@ List<_Item> _itemsFor(List<ChatLine> lines) {
     if (prev == null || !ChatTime.sameDay(prev.createdAt, l.createdAt)) {
       out.add(_DayItem(l.createdAt));
     }
-    out.add(
-      _LineItem(
-        l,
-        joinPrev: prev != null && _joins(prev, l),
-        joinNext: next != null && _joins(l, next),
-      ),
-    );
+    out.add(_LineItem(l, joinPrev: prev != null && _joins(prev, l), joinNext: next != null && _joins(l, next)));
   }
   return out;
 }
@@ -836,11 +728,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
     if (MediaQuery.disableAnimationsOf(context)) {
       c.jumpTo(0);
     } else {
-      c.animateTo(
-        0,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
+      c.animateTo(0, duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
     }
   }
 
@@ -857,29 +745,17 @@ class _ChatMessageListState extends State<ChatMessageList> {
           reverse: true,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            NytoSpace.md,
-            NytoSpace.md,
-            NytoSpace.md,
-            NytoSpace.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(NytoSpace.md, NytoSpace.md, NytoSpace.md, NytoSpace.md),
           itemCount: count,
           itemBuilder: (context, i) {
             if (hasTop && i == count - 1) {
               return Column(
                 children: [
                   if (widget.loadingOlder)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.symmetric(vertical: NytoSpace.md),
                       child: Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: NytoColors.muted,
-                          ),
-                        ),
+                        child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: NytoColors.muted)),
                       ),
                     ),
                   if (widget.top != null) widget.top!,
@@ -888,25 +764,19 @@ class _ChatMessageListState extends State<ChatMessageList> {
             }
             final item = items[items.length - 1 - i];
             return switch (item) {
-              _DayItem(:final day) => ChatDaySeparator(
-                  key: ValueKey('day_${day.year}_${day.month}_${day.day}'),
-                  day: day,
+              _DayItem(:final day) => ChatDaySeparator(key: ValueKey('day_${day.year}_${day.month}_${day.day}'), day: day),
+              _LineItem(:final line, :final joinPrev, :final joinNext) => ChatEntrance(
+                key: ValueKey(line.key),
+                arrivedAt: line.arrivedAt,
+                child: ChatBubbleRow(
+                  line: line,
+                  group: widget.group,
+                  joinPrev: joinPrev,
+                  joinNext: joinNext,
+                  onRetry: () => widget.onRetry(line),
+                  onSenderTap: widget.onSender == null || line.isYou ? null : () => widget.onSender!(line),
                 ),
-              _LineItem(:final line, :final joinPrev, :final joinNext) =>
-                ChatEntrance(
-                  key: ValueKey(line.key),
-                  arrivedAt: line.arrivedAt,
-                  child: ChatBubbleRow(
-                    line: line,
-                    group: widget.group,
-                    joinPrev: joinPrev,
-                    joinNext: joinNext,
-                    onRetry: () => widget.onRetry(line),
-                    onSenderTap: widget.onSender == null || line.isYou
-                        ? null
-                        : () => widget.onSender!(line),
-                  ),
-                ),
+              ),
             };
           },
         ),
@@ -933,10 +803,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
                       border: Border.all(color: NytoColors.border),
                       boxShadow: NytoShadow.float,
                     ),
-                    child: const Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: NytoColors.headline,
-                    ),
+                    child: Icon(Icons.keyboard_arrow_down_rounded, color: NytoColors.headline),
                   ),
                 ),
               ),
@@ -960,13 +827,8 @@ class ChatEntrance extends StatefulWidget {
   State<ChatEntrance> createState() => _ChatEntranceState();
 }
 
-class _ChatEntranceState extends State<ChatEntrance>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-    value: 1,
-  );
+class _ChatEntranceState extends State<ChatEntrance> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 200), value: 1);
   bool _decided = false;
 
   @override
@@ -975,8 +837,7 @@ class _ChatEntranceState extends State<ChatEntrance>
     if (_decided) return;
     _decided = true;
     final at = widget.arrivedAt;
-    final recent = at != null &&
-        DateTime.now().difference(at) < const Duration(milliseconds: 800);
+    final recent = at != null && DateTime.now().difference(at) < const Duration(milliseconds: 800);
     if (recent && !MediaQuery.disableAnimationsOf(context)) {
       _c.value = 0;
       _c.forward();
@@ -997,10 +858,7 @@ class _ChatEntranceState extends State<ChatEntrance>
       child: AnimatedBuilder(
         animation: a,
         child: widget.child,
-        builder: (_, child) => Transform.translate(
-          offset: Offset(0, (1 - a.value) * 8),
-          child: child,
-        ),
+        builder: (_, child) => Transform.translate(offset: Offset(0, (1 - a.value) * 8), child: child),
       ),
     );
   }
@@ -1020,16 +878,10 @@ class ChatDaySeparator extends StatelessWidget {
         child: Center(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            decoration: BoxDecoration(
-              color: NytoColors.surfaceSoft,
-              borderRadius: BorderRadius.circular(NytoRadius.pill),
-            ),
+            decoration: BoxDecoration(color: NytoColors.surfaceSoft, borderRadius: BorderRadius.circular(NytoRadius.pill)),
             child: Text(
               ChatTime.dayLabel(day),
-              style: NytoText.caption.copyWith(
-                color: NytoColors.subtext,
-                fontWeight: FontWeight.w600,
-              ),
+              style: NytoText.caption.copyWith(color: NytoColors.subtext, fontWeight: FontWeight.w600),
             ),
           ),
         ),
@@ -1091,13 +943,7 @@ class ChatBubbleRow extends StatelessWidget {
         borderRadius: senderSide,
         border: me ? null : Border.all(color: NytoColors.border),
       ),
-      child: Text(
-        line.text,
-        style: NytoText.body.copyWith(
-          height: 1.38,
-          color: me ? Colors.white : NytoColors.headline,
-        ),
-      ),
+      child: Text(line.text, style: NytoText.body.copyWith(height: 1.38, color: me ? Colors.white : NytoColors.headline)),
     );
 
     final meta = failed
@@ -1113,28 +959,18 @@ class ChatBubbleRow extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
-                      Icons.error_outline_rounded,
-                      size: 14,
-                      color: NytoColors.danger,
-                    ),
+                    const Icon(Icons.error_outline_rounded, size: 14, color: NytoColors.danger),
                     const SizedBox(width: 4),
                     Text(
                       'Not sent · Tap to retry',
-                      style: NytoText.caption.copyWith(
-                        color: NytoColors.danger,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: NytoText.caption.copyWith(color: NytoColors.danger, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
               ),
             ),
           )
-        : Text(
-            sending ? 'Sending…' : ChatTime.clock(line.createdAt),
-            style: NytoText.caption.copyWith(fontSize: 11),
-          );
+        : Text(sending ? 'Sending…' : ChatTime.clock(line.createdAt), style: NytoText.caption.copyWith(fontSize: 11));
 
     final column = Column(
       crossAxisAlignment: me ? CrossAxisAlignment.end : CrossAxisAlignment.start,
@@ -1148,10 +984,7 @@ class ChatBubbleRow extends StatelessWidget {
               padding: const EdgeInsets.only(left: 4, bottom: 4),
               child: Text(
                 line.senderName,
-                style: NytoText.caption.copyWith(
-                  color: NytoColors.subtext,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: NytoText.caption.copyWith(color: NytoColors.subtext, fontWeight: FontWeight.w600),
               ),
             ),
           ),
@@ -1162,19 +995,11 @@ class ChatBubbleRow extends StatelessWidget {
             HapticFeedback.selectionClick();
             showNytoToast(context, 'Message copied');
           },
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 180),
-            opacity: sending ? 0.72 : 1,
-            child: bubble,
-          ),
+          child: AnimatedOpacity(duration: const Duration(milliseconds: 180), opacity: sending ? 0.72 : 1, child: bubble),
         ),
         if (showMeta)
           Padding(
-            padding: EdgeInsets.only(
-              top: failed ? 0 : 4,
-              left: me ? 0 : 4,
-              right: me ? 4 : 0,
-            ),
+            padding: EdgeInsets.only(top: failed ? 0 : 4, left: me ? 0 : 4, right: me ? 4 : 0),
             child: meta,
           ),
       ],
@@ -1182,7 +1007,11 @@ class ChatBubbleRow extends StatelessWidget {
 
     final semanticsLabel =
         '${me ? 'You' : line.senderName}, ${ChatTime.clock(line.createdAt)}: ${line.text}'
-        '${failed ? '. Not sent' : sending ? '. Sending' : ''}';
+        '${failed
+            ? '. Not sent'
+            : sending
+            ? '. Sending'
+            : ''}';
 
     return Semantics(
       label: semanticsLabel,
@@ -1190,8 +1019,7 @@ class ChatBubbleRow extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.only(top: joinPrev ? 2 : NytoSpace.sm),
         child: Row(
-          mainAxisAlignment:
-              me ? MainAxisAlignment.end : MainAxisAlignment.start,
+          mainAxisAlignment: me ? MainAxisAlignment.end : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             if (showAvatar) ...[
@@ -1208,11 +1036,7 @@ class ChatBubbleRow extends StatelessWidget {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: onSenderTap,
-                            child: ChatAvatar(
-                              name: line.senderName,
-                              seed: line.senderId,
-                              size: 30,
-                            ),
+                            child: ChatAvatar(name: line.senderName, seed: line.senderId, size: 30),
                           ),
                         ),
                       ),
@@ -1222,11 +1046,7 @@ class ChatBubbleRow extends StatelessWidget {
             if (me && failed)
               const Padding(
                 padding: EdgeInsets.only(right: 6, bottom: 30),
-                child: Icon(
-                  Icons.error_rounded,
-                  size: 18,
-                  color: NytoColors.danger,
-                ),
+                child: Icon(Icons.error_rounded, size: 18, color: NytoColors.danger),
               ),
             Flexible(child: column),
           ],
@@ -1242,14 +1062,7 @@ class ChatBubbleRow extends StatelessWidget {
 
 /// White pill composer + round ink send button (dimmed when empty).
 class ChatComposer extends StatelessWidget {
-  const ChatComposer({
-    super.key,
-    required this.controller,
-    required this.onSend,
-    this.focusNode,
-    this.hint = 'Message',
-    this.leading,
-  });
+  const ChatComposer({super.key, required this.controller, required this.onSend, this.focusNode, this.hint = 'Message', this.leading});
 
   final TextEditingController controller;
   final FocusNode? focusNode;
@@ -1263,12 +1076,7 @@ class ChatComposer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: NytoColors.ground,
-      padding: const EdgeInsets.fromLTRB(
-        NytoSpace.sm,
-        NytoSpace.xs,
-        NytoSpace.sm,
-        NytoSpace.xs,
-      ),
+      padding: const EdgeInsets.fromLTRB(NytoSpace.sm, NytoSpace.xs, NytoSpace.sm, NytoSpace.xs),
       child: SafeArea(
         top: false,
         child: Row(
@@ -1303,8 +1111,7 @@ class ChatComposer extends StatelessWidget {
                         style: NytoText.body.copyWith(height: 1.35),
                         decoration: InputDecoration(
                           hintText: hint,
-                          hintStyle:
-                              NytoText.body.copyWith(color: NytoColors.muted),
+                          hintStyle: NytoText.body.copyWith(color: NytoColors.muted),
                           counterText: '',
                           isDense: true,
                           filled: false,
@@ -1312,12 +1119,7 @@ class ChatComposer extends StatelessWidget {
                           enabledBorder: InputBorder.none,
                           focusedBorder: InputBorder.none,
                           disabledBorder: InputBorder.none,
-                          contentPadding: EdgeInsets.fromLTRB(
-                            leading == null ? 18 : 4,
-                            12,
-                            14,
-                            12,
-                          ),
+                          contentPadding: EdgeInsets.fromLTRB(leading == null ? 18 : 4, 12, 14, 12),
                         ),
                       ),
                     ),
@@ -1342,17 +1144,8 @@ class ChatComposer extends StatelessWidget {
                       curve: Curves.easeOut,
                       width: 46,
                       height: 46,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: ready
-                            ? NytoColors.primaryCta
-                            : NytoColors.surfaceHighlight,
-                      ),
-                      child: Icon(
-                        Icons.arrow_upward_rounded,
-                        size: 22,
-                        color: ready ? Colors.white : NytoColors.muted,
-                      ),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: ready ? NytoColors.primaryCta : NytoColors.surfaceHighlight),
+                      child: Icon(Icons.arrow_upward_rounded, size: 22, color: ready ? Colors.white : NytoColors.muted),
                     ),
                   ),
                 );
@@ -1424,25 +1217,13 @@ Future<bool> confirmChatAction(
         Row(
           children: [
             Expanded(
-              child: NytoButton.secondary(
-                label: 'Cancel',
-                size: NytoButtonSize.medium,
-                onPressed: () => Navigator.pop(ctx, false),
-              ),
+              child: NytoButton.secondary(label: 'Cancel', size: NytoButtonSize.medium, onPressed: () => Navigator.pop(ctx, false)),
             ),
             const SizedBox(width: NytoSpace.xs),
             Expanded(
               child: destructive
-                  ? NytoButton.destructive(
-                      label: confirmLabel,
-                      size: NytoButtonSize.medium,
-                      onPressed: () => Navigator.pop(ctx, true),
-                    )
-                  : NytoButton(
-                      label: confirmLabel,
-                      size: NytoButtonSize.medium,
-                      onPressed: () => Navigator.pop(ctx, true),
-                    ),
+                  ? NytoButton.destructive(label: confirmLabel, size: NytoButtonSize.medium, onPressed: () => Navigator.pop(ctx, true))
+                  : NytoButton(label: confirmLabel, size: NytoButtonSize.medium, onPressed: () => Navigator.pop(ctx, true)),
             ),
           ],
         ),
@@ -1453,13 +1234,7 @@ Future<bool> confirmChatAction(
 }
 
 class ChatSheetAction {
-  const ChatSheetAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.detail,
-    this.destructive = false,
-  });
+  const ChatSheetAction({required this.icon, required this.label, required this.onTap, this.detail, this.destructive = false});
 
   final IconData icon;
   final String label;
@@ -1481,31 +1256,20 @@ Future<void> showChatActions(
     builder: (ctx) => SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          NytoSpace.gutter,
-          0,
-          NytoSpace.gutter,
-          NytoSpace.md,
-        ),
+        padding: const EdgeInsets.fromLTRB(NytoSpace.gutter, 0, NytoSpace.gutter, NytoSpace.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
-                if (leading != null) ...[
-                  leading,
-                  const SizedBox(width: NytoSpace.sm),
-                ],
+                if (leading != null) ...[leading, const SizedBox(width: NytoSpace.sm)],
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(title, style: NytoText.title3),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(subtitle, style: NytoText.footnote),
-                      ],
+                      if (subtitle != null) ...[const SizedBox(height: 2), Text(subtitle, style: NytoText.footnote)],
                     ],
                   ),
                 ),
@@ -1551,24 +1315,14 @@ class _SheetRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                NytoIconTile(
-                  icon: action.icon,
-                  size: 40,
-                  color: action.destructive ? NytoColors.danger : null,
-                ),
+                NytoIconTile(icon: action.icon, size: 40, color: action.destructive ? NytoColors.danger : null),
                 const SizedBox(width: NytoSpace.sm),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        action.label,
-                        style: NytoText.bodyStrong.copyWith(color: color),
-                      ),
-                      if (action.detail != null) ...[
-                        const SizedBox(height: 2),
-                        Text(action.detail!, style: NytoText.caption),
-                      ],
+                      Text(action.label, style: NytoText.bodyStrong.copyWith(color: color)),
+                      if (action.detail != null) ...[const SizedBox(height: 2), Text(action.detail!, style: NytoText.caption)],
                     ],
                   ),
                 ),
@@ -1582,11 +1336,7 @@ class _SheetRow extends StatelessWidget {
 }
 
 /// Blocks [userId] after a confirm. Returns true when blocked.
-Future<bool> blockChatUser(
-  BuildContext context, {
-  required String userId,
-  required String name,
-}) async {
+Future<bool> blockChatUser(BuildContext context, {required String userId, required String name}) async {
   final ok = await confirmChatAction(
     context,
     title: 'Block $name?',
@@ -1611,12 +1361,7 @@ Future<bool> blockChatUser(
 }
 
 /// Report sheet → creates a support ticket for the NYTO team.
-Future<void> reportChatUser(
-  BuildContext context, {
-  required String userId,
-  required String name,
-  required String where,
-}) {
+Future<void> reportChatUser(BuildContext context, {required String userId, required String name, required String where}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -1626,11 +1371,7 @@ Future<void> reportChatUser(
 }
 
 class _ReportSheet extends StatefulWidget {
-  const _ReportSheet({
-    required this.userId,
-    required this.name,
-    required this.where,
-  });
+  const _ReportSheet({required this.userId, required this.name, required this.where});
 
   final String userId;
   final String name;
@@ -1641,13 +1382,7 @@ class _ReportSheet extends StatefulWidget {
 }
 
 class _ReportSheetState extends State<_ReportSheet> {
-  static const _reasons = [
-    'Made me uncomfortable',
-    'Harassment or hate',
-    'Inappropriate messages',
-    'Spam or scam',
-    'Something else',
-  ];
+  static const _reasons = ['Made me uncomfortable', 'Harassment or hate', 'Inappropriate messages', 'Spam or scam', 'Something else'];
 
   final _details = TextEditingController();
   String? _reason;
@@ -1684,11 +1419,7 @@ class _ReportSheetState extends State<_ReportSheet> {
       Navigator.pop(context);
       messenger?.hideCurrentSnackBar();
       if (messenger != null) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text('Report sent. Our team reviews every one.'),
-          ),
-        );
+        messenger.showSnackBar(const SnackBar(content: Text('Report sent. Our team reviews every one.')));
       }
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -1709,12 +1440,7 @@ class _ReportSheetState extends State<_ReportSheet> {
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            NytoSpace.gutter,
-            0,
-            NytoSpace.gutter,
-            NytoSpace.md,
-          ),
+          padding: const EdgeInsets.fromLTRB(NytoSpace.gutter, 0, NytoSpace.gutter, NytoSpace.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1730,14 +1456,7 @@ class _ReportSheetState extends State<_ReportSheet> {
               Wrap(
                 spacing: NytoSpace.xs,
                 runSpacing: NytoSpace.xs,
-                children: [
-                  for (final r in _reasons)
-                    NytoChip(
-                      label: r,
-                      selected: _reason == r,
-                      onTap: () => setState(() => _reason = r),
-                    ),
-                ],
+                children: [for (final r in _reasons) NytoChip(label: r, selected: _reason == r, onTap: () => setState(() => _reason = r))],
               ),
               const SizedBox(height: NytoSpace.md),
               TextField(
@@ -1747,20 +1466,11 @@ class _ReportSheetState extends State<_ReportSheet> {
                 maxLength: 1500,
                 textCapitalization: TextCapitalization.sentences,
                 style: NytoText.body,
-                decoration: const InputDecoration(
-                  hintText: 'Anything else we should know (optional)',
-                ),
+                decoration: const InputDecoration(hintText: 'Anything else we should know (optional)'),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: NytoSpace.sm),
-                NytoErrorBanner(message: _error!),
-              ],
+              if (_error != null) ...[const SizedBox(height: NytoSpace.sm), NytoErrorBanner(message: _error!)],
               const SizedBox(height: NytoSpace.md),
-              NytoButton(
-                label: 'Send report',
-                loading: _sending,
-                onPressed: _reason == null ? null : _submit,
-              ),
+              NytoButton(label: 'Send report', loading: _sending, onPressed: _reason == null ? null : _submit),
             ],
           ),
         ),

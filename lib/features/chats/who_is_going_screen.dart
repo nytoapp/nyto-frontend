@@ -246,7 +246,7 @@ class _MemberRow extends StatelessWidget {
                       ),
                     ),
                     if (m.verified) ...[const SizedBox(width: 4), const VerifiedTick()],
-                    if (m.isHost) ...[const SizedBox(width: 6), const DsBadge('Host', color: DsColors.ink)],
+                    if (m.isHost) ...[const SizedBox(width: 6), DsBadge('Host', color: DsColors.ink)],
                   ],
                 ),
                 if (m.chip != null || m.guests > 0) ...[
@@ -376,7 +376,7 @@ class _SpotsRow extends StatelessWidget {
         Container(
           width: 44,
           height: 44,
-          decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
           child: Icon(icon, size: 18, color: DsColors.muted),
         ),
         const SizedBox(width: 12),
@@ -447,7 +447,7 @@ class _SayHiSheetState extends State<SayHiSheet> {
                 label: Text(idea, maxLines: 1, overflow: TextOverflow.ellipsis),
                 labelStyle: DsText.micro.c(DsColors.ink2),
                 backgroundColor: DsColors.card,
-                side: const BorderSide(color: DsColors.border),
+                side: BorderSide(color: DsColors.border),
                 shape: const StadiumBorder(),
                 onPressed: () {
                   HapticFeedback.selectionClick();

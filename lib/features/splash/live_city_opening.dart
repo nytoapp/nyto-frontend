@@ -1,17 +1,20 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/data/explore_repository.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
-import 'package:nyto_app/features/splash/nyto_brand_splash.dart';
+import 'package:nyto_app/features/host/host_plan_screen.dart';
+import 'package:nyto_app/core/theme/ds_mode.dart';
 
 /// The part of the day decides what the opening screen talks about.
 enum DayPart {
@@ -65,10 +68,13 @@ class CityPulse {
   }
 }
 
-/// First screen for anyone not signed in: Hyderabad, live, right now.
+/// What the headline cycles through: real kinds of plans, any time of day.
+const openingWords = ['padel partner.', 'brunch crew.', 'chess rival.', 'sunrise run.', 'founders’ lunch.', 'film club.', 'chai circle.'];
+
+/// First screen for anyone not signed in: Hyderabad's plans, alive.
 ///
-/// No video and no slides. A pulse shows how many plans are on, real plan
-/// names drift past, and one swipe up drops you into Explore as a guest.
+/// A slow wall of real plan photos, the ring mark, a headline whose last
+/// words keep changing, and two ways in. Light or dark, the guest's choice.
 class LiveCityOpening extends StatefulWidget {
   const LiveCityOpening({super.key, this.repository});
 
@@ -79,12 +85,12 @@ class LiveCityOpening extends StatefulWidget {
 }
 
 class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 2800))..repeat();
-  late final AnimationController _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..forward();
-  final DateTime _now = DateTime.now();
-  late final DayPart _part = DayPart.of(_now);
+  late final AnimationController _drift = AnimationController(vsync: this, duration: const Duration(seconds: 60))..repeat();
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  late final AnimationController _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..forward();
+  Timer? _wordTimer;
+  int _word = 0;
   CityPulse? _city;
-  bool _failed = false;
   double _drag = 0;
   bool _leaving = false;
 
@@ -92,6 +98,9 @@ class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderSt
   void initState() {
     super.initState();
     unawaited(_load());
+    _wordTimer = Timer.periodic(const Duration(milliseconds: 2400), (_) {
+      if (mounted) setState(() => _word = (_word + 1) % openingWords.length);
+    });
   }
 
   Future<void> _load() async {
@@ -99,12 +108,23 @@ class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderSt
       final feed = await (widget.repository ?? exploreRepository).feed(city: LocationPrefs.launchCity);
       if (mounted) setState(() => _city = CityPulse.from(feed, DateTime.now()));
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      // Offline: the wall falls back to category photos and the counts hide.
     }
   }
 
+  /// The sun/moon button is the app-wide switch: everything after this
+  /// screen opens in the same mode.
+  Future<void> _toggleTheme() async {
+    HapticFeedback.selectionClick();
+    await DsMode.toggle();
+  }
+
+  bool get _dark => DsMode.isDark;
+
   @override
   void dispose() {
+    _wordTimer?.cancel();
+    _drift.dispose();
     _pulse.dispose();
     _enter.dispose();
     super.dispose();
@@ -122,6 +142,16 @@ class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderSt
     if (ok && mounted) await _explore();
   }
 
+  Future<void> _host() async {
+    final ok = await requireMember(context, face: JoinFace.host);
+    if (!ok || !mounted) return;
+    final nav = Navigator.of(context);
+    _leaving = true;
+    unawaited(nav.pushReplacement(_riseRoute(const HomeScreen())));
+    await Future<void>.delayed(const Duration(milliseconds: 650));
+    if (nav.mounted) unawaited(HostPlanScreen.open(nav.context));
+  }
+
   void _onDragUpdate(DragUpdateDetails d) => setState(() => _drag = (_drag + d.delta.dy).clamp(-220.0, 0.0));
 
   void _onDragEnd(DragEndDetails d) {
@@ -134,81 +164,169 @@ class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderSt
 
   @override
   Widget build(BuildContext context) {
+    final t = _OpeningTheme.of(_dark);
     final pull = (-_drag / 220).clamp(0.0, 1.0);
+    final city = _city;
+    final photos = _wallPhotos(city?.plans ?? const []);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Colors.transparent),
-      child: Scaffold(
-        backgroundColor: NytoBrandSplash.ink,
-        body: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: _onDragUpdate,
-          onVerticalDragEnd: _onDragEnd,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              _Aurora(animation: _pulse),
-              SafeArea(
-                child: AnimatedContainer(
-                  duration: _drag == 0 ? const Duration(milliseconds: 320) : Duration.zero,
-                  curve: Curves.easeOutBack,
-                  transform: Matrix4.translationValues(0, _drag * 0.6, 0),
-                  child: Opacity(
-                    opacity: 1 - pull * 0.5,
-                    child: Column(
-                      children: [
-                        _TopBar(onSignIn: _signIn),
-                        const Spacer(flex: 2),
-                        _Reveal(
-                          animation: _enter,
-                          start: 0.0,
-                          child: Text(_part.eyebrow.toUpperCase(), style: DsText.eyebrow.c(const Color(0xFFFFB199))),
-                        ),
-                        const SizedBox(height: 10),
-                        _Reveal(
-                          animation: _enter,
-                          start: 0.1,
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 32),
-                            child: Text(_part.mood, textAlign: TextAlign.center, style: DsText.title1.c(Colors.white)),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        // Shrinks on short screens so nothing is ever cut off.
-                        Flexible(
-                          flex: 8,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: _Reveal(
-                              animation: _enter,
-                              start: 0.25,
-                              child: _PulseDial(animation: _pulse, city: _city, failed: _failed),
-                            ),
-                          ),
-                        ),
-                        const Spacer(flex: 2),
-                        _Reveal(
-                          animation: _enter,
-                          start: 0.45,
-                          child: _PlanTicker(plans: _city?.plans ?? const []),
-                        ),
-                        const SizedBox(height: 28),
-                        _Reveal(
-                          animation: _enter,
-                          start: 0.6,
-                          child: _SwipeCue(animation: _pulse, onTap: _explore),
-                        ),
-                        const SizedBox(height: 18),
-                      ],
+      value: (_dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+      ),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 420),
+        color: t.ground,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onVerticalDragUpdate: _onDragUpdate,
+            onVerticalDragEnd: _onDragEnd,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _PhotoWall(photos: photos, drift: _drift),
+                // The veil: lets the photos breathe at the top and hands the
+                // lower half to the words. It re-tints with the theme.
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 420),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [t.ground.withValues(alpha: 0.96), t.ground.withValues(alpha: 0.6), t.veilTop, t.veilMid, t.ground, t.ground],
+                      stops: const [0, 0.07, 0.2, 0.4, 0.62, 1],
                     ),
                   ),
                 ),
-              ),
-            ],
+                SafeArea(
+                  child: AnimatedContainer(
+                    duration: _drag == 0 ? const Duration(milliseconds: 320) : Duration.zero,
+                    curve: Curves.easeOutBack,
+                    transform: Matrix4.translationValues(0, _drag * 0.5, 0),
+                    child: Opacity(
+                      opacity: 1 - pull * 0.5,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 10),
+                            _TopBar(theme: t, dark: _dark, onTheme: _toggleTheme, onSignIn: _signIn),
+                            const Spacer(),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.05,
+                              child: _LivePill(theme: t, pulse: _pulse, city: city),
+                            ),
+                            const SizedBox(height: 18),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.15,
+                              child: Text('Your next', style: _headline(t.ink)),
+                            ),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.22,
+                              child: _RotatingWord(word: openingWords[_word], style: _headline(Colors.white)),
+                            ),
+                            const SizedBox(height: 14),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.32,
+                              child: Text(
+                                'Real plans, real people, all over Hyderabad.',
+                                style: DsText.body.copyWith(color: t.soft, fontSize: 15.5, height: 1.5),
+                              ),
+                            ),
+                            const SizedBox(height: 26),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.42,
+                              child: _PrimaryCta(label: 'Explore plans', onTap: _explore),
+                            ),
+                            const SizedBox(height: 12),
+                            _Reveal(
+                              animation: _enter,
+                              start: 0.5,
+                              child: _GhostCta(theme: t, label: 'Host a plan', icon: LucideIcons.sparkles, onTap: _host),
+                            ),
+                            const SizedBox(height: 10),
+                            const SizedBox(height: 14),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static TextStyle _headline(Color c) => DsText.hero.copyWith(fontSize: 44, height: 1.02, letterSpacing: -1.4, color: c);
+
+  /// Real plan photos first, then a photo per category so the wall is full
+  /// even on a quiet day or offline.
+  static List<String> _wallPhotos(List<PlanCard> plans) {
+    final seen = <String>{};
+    final out = <String>[
+      for (final p in plans)
+        if (seen.add(p.photo)) p.photo,
+    ];
+    for (final c in DsCategory.values) {
+      if (c == DsCategory.all) continue;
+      if (seen.add(c.fallbackPhoto)) out.add(c.fallbackPhoto);
+    }
+    return out;
+  }
+}
+
+/// Colours for the opening in each theme.
+@immutable
+class _OpeningTheme {
+  const _OpeningTheme({
+    required this.ground,
+    required this.veilTop,
+    required this.veilMid,
+    required this.ink,
+    required this.soft,
+    required this.glass,
+    required this.line,
+  });
+
+  static _OpeningTheme of(bool dark) => dark ? _dark : _light;
+
+  static const _dark = _OpeningTheme(
+    ground: Color(0xFF07080C),
+    veilTop: Color(0x5507080C),
+    veilMid: Color(0xCC07080C),
+    ink: Colors.white,
+    soft: Color(0xB3FFFFFF),
+    glass: Color(0x1FFFFFFF),
+    line: Color(0x33FFFFFF),
+  );
+
+  static const _light = _OpeningTheme(
+    ground: Color(0xFFFAF7F2),
+    veilTop: Color(0x0FFAF7F2),
+    veilMid: Color(0xB3FAF7F2),
+    ink: Color(0xFF18181B),
+    soft: Color(0xFF6B6860),
+    glass: Color(0xCCFFFFFF),
+    line: Color(0xFFEAE4D8),
+  );
+
+  final Color ground;
+  final Color veilTop;
+  final Color veilMid;
+  final Color ink;
+  final Color soft;
+  final Color glass;
+  final Color line;
 }
 
 Route<void> _riseRoute(Widget page) => PageRouteBuilder<void>(
@@ -246,137 +364,217 @@ class _Reveal extends StatelessWidget {
   }
 }
 
-class _TopBar extends StatelessWidget {
-  const _TopBar({required this.onSignIn});
+/// Three tilted columns of plan photos, drifting in opposite directions.
+class _PhotoWall extends StatelessWidget {
+  const _PhotoWall({required this.photos, required this.drift});
 
+  final List<String> photos;
+  final Animation<double> drift;
+
+  static const _tile = 168.0;
+  static const _gap = 12.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = [
+      for (var c = 0; c < 3; c++) [for (var i = 0; i < photos.length; i++) photos[(i * 3 + c * 2) % photos.length]],
+    ];
+    return IgnorePointer(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final colWidth = (box.maxWidth * 1.25 - _gap * 2) / 3;
+          return OverflowBox(
+            maxWidth: box.maxWidth * 1.25,
+            maxHeight: box.maxHeight * 1.3,
+            child: Transform.rotate(
+              angle: -0.12,
+              child: AnimatedBuilder(
+                animation: drift,
+                builder: (_, __) => Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var c = 0; c < 3; c++) ...[
+                      if (c > 0) const SizedBox(width: _gap),
+                      SizedBox(
+                        width: colWidth,
+                        height: box.maxHeight * 1.3,
+                        child: ClipRect(
+                          child: _Column(photos: cols[c], t: drift.value, up: c.isEven, offset: c * 0.33),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Column extends StatelessWidget {
+  const _Column({required this.photos, required this.t, required this.up, required this.offset});
+
+  final List<String> photos;
+  final double t;
+  final bool up;
+  final double offset;
+
+  @override
+  Widget build(BuildContext context) {
+    const step = _PhotoWall._tile + _PhotoWall._gap;
+    final loop = photos.length * step;
+    final p = ((t + offset) % 1) * loop;
+    final shift = up ? -p : p - loop;
+    return Stack(
+      clipBehavior: Clip.hardEdge,
+      children: [
+        for (var k = 0; k < photos.length * 2 + 2; k++)
+          Positioned(
+            top: shift + k * step,
+            left: 0,
+            right: 0,
+            height: _PhotoWall._tile,
+            child: ClipRRect(borderRadius: BorderRadius.circular(22), child: DsPhoto(photos[k % photos.length])),
+          ),
+      ],
+    );
+  }
+}
+
+class _TopBar extends StatelessWidget {
+  const _TopBar({required this.theme, required this.dark, required this.onTheme, required this.onSignIn});
+
+  final _OpeningTheme theme;
+  final bool dark;
+  final VoidCallback onTheme;
   final VoidCallback onSignIn;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 10, 14, 0),
-      child: Row(
-        children: [
-          Image.asset(NytoBrandSplash.art, height: 26, filterQuality: FilterQuality.medium),
-          const Spacer(),
-          TextButton(
-            onPressed: onSignIn,
-            style: TextButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: Colors.white.withValues(alpha: 0.10),
-              shape: const StadiumBorder(),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    return Row(
+      children: [
+        Semantics(
+          label: 'NYTO',
+          image: true,
+          child: _Badge(theme: theme, child: Image.asset('assets/brand/nyto_icon_ring_only.png', width: 26, height: 26)),
+        ),
+        const Spacer(),
+        _Glass(
+          theme: theme,
+          onTap: onTheme,
+          label: dark ? 'Switch to light' : 'Switch to dark',
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 320),
+            transitionBuilder: (c, a) => RotationTransition(
+              turns: Tween(begin: 0.6, end: 1.0).animate(a),
+              child: FadeTransition(opacity: a, child: c),
             ),
-            child: Text('Sign in', style: DsText.labelSm.c(Colors.white)),
+            child: Icon(dark ? LucideIcons.sun : LucideIcons.moon, key: ValueKey(dark), size: 18, color: theme.ink),
           ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 10),
+        _Glass(
+          theme: theme,
+          onTap: onSignIn,
+          label: 'Sign in',
+          wide: true,
+          child: Text('Sign in', style: DsText.labelSm.c(theme.ink)),
+        ),
+      ],
     );
   }
 }
 
-/// Two slow pools of coral and magenta light breathing in the dark.
-class _Aurora extends StatelessWidget {
-  const _Aurora({required this.animation});
+class _Glass extends StatelessWidget {
+  const _Glass({required this.theme, required this.onTap, required this.label, required this.child, this.wide = false});
 
-  final Animation<double> animation;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: animation,
-      builder: (_, __) {
-        final t = animation.value * 2 * math.pi;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Align(
-              alignment: Alignment(-0.6 + 0.15 * math.sin(t), -0.15 + 0.1 * math.cos(t)),
-              child: _Glow(color: DsColors.terracotta.withValues(alpha: 0.42), size: 420),
-            ),
-            Align(
-              alignment: Alignment(0.7 + 0.12 * math.cos(t), 0.35 + 0.1 * math.sin(t)),
-              child: _Glow(color: DsColors.magenta.withValues(alpha: 0.30), size: 380),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  const _Glow({required this.color, required this.size});
-
-  final Color color;
-  final double size;
+  final _OpeningTheme theme;
+  final VoidCallback onTap;
+  final String label;
+  final Widget child;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(DsRadius.pill),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 420),
+              height: 42,
+              width: wide ? null : 42,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 18 : 0),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: theme.glass,
+                borderRadius: BorderRadius.circular(DsRadius.pill),
+                border: Border.all(color: theme.line),
+              ),
+              child: child,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// The heartbeat: rings ripple out from the number of plans that are on.
-class _PulseDial extends StatelessWidget {
-  const _PulseDial({required this.animation, required this.city, required this.failed});
+/// "● 7 plans across Hyderabad this week", with a breathing dot.
+class _LivePill extends StatelessWidget {
+  const _LivePill({required this.theme, required this.pulse, required this.city});
 
-  final Animation<double> animation;
+  final _OpeningTheme theme;
+  final Animation<double> pulse;
   final CityPulse? city;
-  final bool failed;
 
   @override
   Widget build(BuildContext context) {
     final c = city;
-    return SizedBox(
-      width: 260,
-      height: 260,
-      child: Stack(
-        alignment: Alignment.center,
+    final text = c == null || c.count == 0
+        ? 'Live across Hyderabad'
+        : '${c.count} ${c.count == 1 ? 'plan' : 'plans'} ${c.scope} in Hyderabad';
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 420),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: theme.glass,
+        borderRadius: BorderRadius.circular(DsRadius.pill),
+        border: Border.all(color: theme.line),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Positioned.fill(child: CustomPaint(painter: _RipplePainter(animation))),
-          Container(
-            width: 150,
-            height: 150,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: DsGradients.brand,
-              boxShadow: [BoxShadow(color: DsColors.terracotta.withValues(alpha: 0.55), blurRadius: 48, spreadRadius: 2)],
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (c != null && c.count > 0) ...[
-                  TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: c.count.toDouble()),
-                    duration: const Duration(milliseconds: 1200),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => Text('${v.round()}', style: DsText.hero.copyWith(fontSize: 52, color: Colors.white, height: 1)),
+          AnimatedBuilder(
+            animation: pulse,
+            builder: (_, __) => Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: DsColors.emerald,
+                boxShadow: [
+                  BoxShadow(
+                    color: DsColors.emerald.withValues(alpha: 0.6 * (1 - pulse.value)),
+                    spreadRadius: 6 * pulse.value,
                   ),
-                  const SizedBox(height: 4),
-                  Text(c.count == 1 ? 'plan ${c.scope}' : 'plans ${c.scope}', style: DsText.micro.c(Colors.white.withValues(alpha: 0.9))),
-                ] else if (c != null || failed)
-                  const Icon(LucideIcons.mapPin, color: Colors.white, size: 40)
-                else
-                  const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white)),
-              ],
+                ],
+              ),
             ),
           ),
-          Positioned(
-            bottom: 0,
-            child: Text(
-              c != null && c.count > 0 ? 'across Hyderabad' : 'Hyderabad, live',
-              style: DsText.label.c(Colors.white.withValues(alpha: 0.75)),
-            ),
+          const SizedBox(width: 9),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            child: Text(text, key: ValueKey(text), style: DsText.labelSm.c(theme.ink).copyWith(fontSize: 12.5)),
           ),
         ],
       ),
@@ -384,71 +582,42 @@ class _PulseDial extends StatelessWidget {
   }
 }
 
-class _RipplePainter extends CustomPainter {
-  _RipplePainter(this.t) : super(repaint: t);
+/// The changing end of the headline: rolls up, painted in the brand gradient.
+class _RotatingWord extends StatelessWidget {
+  const _RotatingWord({required this.word, required this.style});
 
-  final Animation<double> t;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    for (var i = 0; i < 3; i++) {
-      final p = (t.value + i / 3) % 1;
-      final r = 75 + p * 60;
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.6
-        ..color = const Color(0xFFFF8A6B).withValues(alpha: (1 - p) * 0.55);
-      canvas.drawCircle(center, r, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RipplePainter old) => false;
-}
-
-/// Real plans, drifting past slowly, so the city feels in motion.
-class _PlanTicker extends StatefulWidget {
-  const _PlanTicker({required this.plans});
-
-  final List<PlanCard> plans;
-
-  @override
-  State<_PlanTicker> createState() => _PlanTickerState();
-}
-
-class _PlanTickerState extends State<_PlanTicker> with SingleTickerProviderStateMixin {
-  late final AnimationController _scroll = AnimationController(vsync: this, duration: const Duration(seconds: 40))..repeat();
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
+  final String word;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) {
-    final plans = widget.plans.take(10).toList();
-    if (plans.isEmpty) return const SizedBox(height: 44);
-    final chips = [for (final p in plans) _TickerChip(plan: p)];
     return SizedBox(
-      height: 44,
-      child: ShaderMask(
-        shaderCallback: (r) => const LinearGradient(
-          colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-          stops: [0, 0.12, 0.88, 1],
-        ).createShader(r),
-        blendMode: BlendMode.dstIn,
-        child: ClipRect(
-          child: AnimatedBuilder(
-            animation: _scroll,
-            // The row holds the chips twice; sliding it half its own width loops seamlessly.
-            builder: (_, child) => OverflowBox(
+      height: (style.fontSize ?? 44) * 1.18,
+      width: double.infinity,
+      child: ClipRect(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 560),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) =>
+              Stack(alignment: Alignment.centerLeft, children: [...previous, if (current != null) current]),
+          transitionBuilder: (child, a) {
+            final incoming = child.key == ValueKey(word);
+            final slide = Tween(begin: Offset(0, incoming ? 0.9 : -0.9), end: Offset.zero).animate(a);
+            return SlideTransition(
+              position: slide,
+              child: FadeTransition(opacity: a, child: child),
+            );
+          },
+          child: ShaderMask(
+            key: ValueKey(word),
+            blendMode: BlendMode.srcIn,
+            shaderCallback: (r) => const LinearGradient(colors: [Color(0xFFFF7A59), DsColors.magenta, DsColors.violet]).createShader(r),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              maxWidth: double.infinity,
-              child: FractionalTranslation(translation: Offset(-_scroll.value * 0.5, 0), child: child),
+              child: Text(word, maxLines: 1, style: style),
             ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [...chips, ...chips]),
           ),
         ),
       ),
@@ -456,66 +625,103 @@ class _PlanTickerState extends State<_PlanTicker> with SingleTickerProviderState
   }
 }
 
-class _TickerChip extends StatelessWidget {
-  const _TickerChip({required this.plan});
+class _PrimaryCta extends StatelessWidget {
+  const _PrimaryCta({required this.label, required this.onTap});
 
-  final PlanCard plan;
+  final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(right: 10),
-      padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(DsRadius.pill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipOval(
-            child: SizedBox(width: 30, height: 30, child: DsPhoto(plan.photo, category: plan.category)),
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        child: Container(
+          height: 58,
+          decoration: BoxDecoration(
+            gradient: DsGradients.brand,
+            borderRadius: BorderRadius.circular(DsRadius.pill),
+            boxShadow: [BoxShadow(color: DsColors.terracotta.withValues(alpha: 0.38), blurRadius: 24, offset: const Offset(0, 10))],
           ),
-          const SizedBox(width: 8),
-          Text(ExploreFormat.time(plan.startsAt.toLocal()), style: DsText.micro.c(const Color(0xFFFFB199))),
-          const SizedBox(width: 6),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 190),
-            child: Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.labelSm.c(Colors.white)),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(label, style: DsText.button.c(Colors.white).copyWith(fontSize: 16.5)),
+              const SizedBox(width: 10),
+              const Icon(LucideIcons.arrowRight, size: 19, color: Colors.white),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-class _SwipeCue extends StatelessWidget {
-  const _SwipeCue({required this.animation, required this.onTap});
+class _GhostCta extends StatelessWidget {
+  const _GhostCta({required this.theme, required this.label, required this.icon, required this.onTap});
 
-  final Animation<double> animation;
+  final _OpeningTheme theme;
+  final String label;
+  final IconData icon;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 8),
-        child: Column(
-          children: [
-            AnimatedBuilder(
-              animation: animation,
-              builder: (_, child) =>
-                  Transform.translate(offset: Offset(0, -8 * math.sin(animation.value * 2 * math.pi).abs()), child: child),
-              child: const Icon(LucideIcons.chevronsUp, color: Colors.white, size: 26),
-            ),
-            const SizedBox(height: 6),
-            Text('Swipe up to explore', style: DsText.label.c(Colors.white)),
-            const SizedBox(height: 4),
-            Text('No account needed to look around', style: DsText.caption.c(Colors.white.withValues(alpha: 0.6))),
-          ],
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: NytoPressable(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 420),
+          height: 54,
+          decoration: BoxDecoration(
+            color: theme.glass,
+            borderRadius: BorderRadius.circular(DsRadius.pill),
+            border: Border.all(color: theme.line),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: theme.ink),
+              const SizedBox(width: 9),
+              Text(label, style: DsText.button.c(theme.ink)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The logo's glass seat: the same frosted circle as the buttons beside it,
+/// so the mark reads on any photo in either theme.
+class _Badge extends StatelessWidget {
+  const _Badge({required this.theme, required this.child});
+
+  final _OpeningTheme theme;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipOval(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 420),
+          width: 46,
+          height: 46,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: theme.glass,
+            shape: BoxShape.circle,
+            border: Border.all(color: theme.line),
+          ),
+          child: child,
         ),
       ),
     );

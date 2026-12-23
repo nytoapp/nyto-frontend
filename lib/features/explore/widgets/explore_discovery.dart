@@ -39,12 +39,12 @@ class ExploreSearchField extends StatelessWidget {
             fillColor: DsColors.card,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(vertical: 14),
-            prefixIcon: const Icon(LucideIcons.search, size: 18, color: DsColors.muted),
+            prefixIcon: Icon(LucideIcons.search, size: 18, color: DsColors.muted),
             suffixIcon: value.text.isEmpty
                 ? null
                 : IconButton(
                     tooltip: 'Clear search',
-                    icon: const Icon(LucideIcons.x, size: 18, color: DsColors.muted),
+                    icon: Icon(LucideIcons.x, size: 18, color: DsColors.muted),
                     onPressed: () {
                       HapticFeedback.selectionClick();
                       controller.clear();
@@ -53,11 +53,11 @@ class ExploreSearchField extends StatelessWidget {
                   ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DsRadius.pill),
-              borderSide: const BorderSide(color: DsColors.border),
+              borderSide: BorderSide(color: DsColors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DsRadius.pill),
-              borderSide: const BorderSide(color: DsColors.border),
+              borderSide: BorderSide(color: DsColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DsRadius.pill),
@@ -97,7 +97,7 @@ class ClubsStrip extends StatelessWidget {
             return _Tile(
               label: 'See all',
               onTap: onSeeAll,
-              child: const ColoredBox(
+              child: ColoredBox(
                 color: DsColors.cream,
                 child: Center(child: Icon(LucideIcons.arrowRight, size: 22, color: DsColors.ink2)),
               ),
@@ -158,7 +158,7 @@ class _Tile extends StatelessWidget {
                     ),
                   ),
                   if (verified)
-                    const Positioned(
+                    Positioned(
                       right: 0,
                       bottom: 2,
                       child: DecoratedBox(

@@ -266,7 +266,7 @@ class _CountryButton extends StatelessWidget {
               const SizedBox(width: 6),
               Text(country.dial, style: DsText.bodyStrong.copyWith(fontSize: 16)),
               const SizedBox(width: 2),
-              const Icon(Icons.expand_more_rounded, size: 20, color: DsColors.faint),
+              Icon(Icons.expand_more_rounded, size: 20, color: DsColors.faint),
             ],
           ),
         ),

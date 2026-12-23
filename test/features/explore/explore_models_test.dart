@@ -4,30 +4,30 @@ import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 
 Map<String, dynamic> _card([Map<String, dynamic> over = const {}]) => {
-      'id': 'm1',
-      'source': 'meetup',
-      'category': 'sports',
-      'hostType': 'VENUE',
-      'audience': 'OPEN',
-      'title': 'Watch Party',
-      'subtitle': 'Front-screen sofas',
-      'startsAt': '2026-12-10T15:00:00.000Z',
-      'bookingOpensAt': null,
-      'city': 'Hyderabad',
-      'area': 'Gachibowli',
-      'venueName': 'SkyDeck',
-      'location': {'lat': 17.44, 'lng': 78.35},
-      'coverImageUrl': null,
-      'price': 350,
-      'priceUnit': 'seat',
-      'paymentNote': 'Cover + 1 drink',
-      'capacity': 8,
-      'taken': 5,
-      'minGuests': 4,
-      'guestInitials': ['R', 'A'],
-      'community': {'id': 'g1', 'name': 'SkyDeck Sports Collective'},
-      ...over,
-    };
+  'id': 'm1',
+  'source': 'meetup',
+  'category': 'sports',
+  'hostType': 'VENUE',
+  'audience': 'OPEN',
+  'title': 'Watch Party',
+  'subtitle': 'Front-screen sofas',
+  'startsAt': '2026-12-10T15:00:00.000Z',
+  'bookingOpensAt': null,
+  'city': 'Hyderabad',
+  'area': 'Gachibowli',
+  'venueName': 'SkyDeck',
+  'location': {'lat': 17.44, 'lng': 78.35},
+  'coverImageUrl': null,
+  'price': 350,
+  'priceUnit': 'seat',
+  'paymentNote': 'Cover + 1 drink',
+  'capacity': 8,
+  'taken': 5,
+  'minGuests': 4,
+  'guestInitials': ['R', 'A'],
+  'community': {'id': 'g1', 'name': 'SkyDeck Sports Collective'},
+  ...over,
+};
 
 void main() {
   group('PlanCard.fromJson', () {
@@ -45,7 +45,12 @@ void main() {
     });
 
     test('never throws on missing or malformed fields', () {
-      final p = PlanCard.fromJson({'id': 'x', 'price': 'oops', 'location': 'nowhere', 'guestInitials': [1, 'K']});
+      final p = PlanCard.fromJson({
+        'id': 'x',
+        'price': 'oops',
+        'location': 'nowhere',
+        'guestInitials': [1, 'K'],
+      });
       expect(p.price, 0);
       expect(p.isFree, isTrue);
       expect(p.location, isNull);
@@ -61,7 +66,10 @@ void main() {
 
   test('ExploreFeed drops cards without an id', () {
     final feed = ExploreFeed.fromJson({
-      'instant': [_card(), {'title': 'no id'}],
+      'instant': [
+        _card(),
+        {'title': 'no id'},
+      ],
       'open': const [],
       'comingSoon': 'bad',
     });
@@ -72,8 +80,9 @@ void main() {
   group('ExploreFilters', () {
     test('only sends set filters', () {
       expect(const ExploreFilters().toQuery(), isEmpty);
-      final f = const ExploreFilters(category: DsCategory.music)
-          .copyWith(day: () => DayFilter.weekend, price: () => PriceFilter.mid, audience: () => PlanAudience.womenLed);
+      final f = const ExploreFilters(
+        category: DsCategory.music,
+      ).copyWith(day: () => DayFilter.weekend, price: () => PriceFilter.mid, audience: () => PlanAudience.womenLed);
       expect(f.toQuery(), {'category': 'music', 'day': 'weekend', 'price': '500to1000', 'audience': 'WOMEN_LED'});
     });
 
@@ -117,14 +126,14 @@ void main() {
 
   group('PlanCard.whereLine', () {
     PlanCard card({String venue = '', String? area}) => PlanCard.fromJson({
-          'id': 'p',
-          'source': 'meetup',
-          'title': 'T',
-          'startsAt': '2026-12-20T14:00:00Z',
-          'venueName': venue,
-          if (area != null) 'area': area,
-          'city': 'Hyderabad',
-        });
+      'id': 'p',
+      'source': 'meetup',
+      'title': 'T',
+      'startsAt': '2026-12-20T14:00:00Z',
+      'venueName': venue,
+      if (area != null) 'area': area,
+      'city': 'Hyderabad',
+    });
 
     test('joins venue and place', () {
       expect(card(venue: 'Olive', area: 'Jubilee Hills').whereLine(), 'Olive · Jubilee Hills, Hyderabad');
@@ -142,7 +151,11 @@ void main() {
         'open': [],
         'comingSoon': [],
         'featured': _card({'id': 'f1'}),
-        'forYou': [_card({'id': 'y1'}), 'junk', _card({'id': ''})],
+        'forYou': [
+          _card({'id': 'y1'}),
+          'junk',
+          _card({'id': ''}),
+        ],
       });
       expect(feed.featured?.id, 'f1');
       expect(feed.forYou.map((p) => p.id), ['y1']);

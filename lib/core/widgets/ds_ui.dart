@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/theme/ds_mode.dart';
 import 'package:nyto_app/core/theme/ds_tokens.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 
@@ -61,6 +62,7 @@ class DsButton extends StatelessWidget {
         gradient = DsGradients.club;
       case DsButtonStyle.ink:
         fill = DsColors.ink;
+        fg = DsColors.onInk;
       case DsButtonStyle.danger:
         fill = DsColors.danger;
       case DsButtonStyle.outline:
@@ -119,17 +121,17 @@ class DsButton extends StatelessWidget {
 /// Quiet text action ("Change number", "Resend code"). Ink by default; dims
 /// when [onPressed] is null. Keeps a 44px tap target.
 class DsTextButton extends StatelessWidget {
-  const DsTextButton({super.key, required this.label, required this.onPressed, this.icon, this.color = DsColors.ink});
+  const DsTextButton({super.key, required this.label, required this.onPressed, this.icon, this.color});
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
-  final Color color;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
-    final fg = enabled ? color : DsColors.faint;
+    final fg = enabled ? (color ?? DsColors.ink) : DsColors.faint;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -265,11 +267,11 @@ class DsCategoryPill extends StatelessWidget {
                 duration: const Duration(milliseconds: 240),
                 width: 30,
                 height: 30,
-                decoration: BoxDecoration(color: active ? Colors.white.withValues(alpha: 0.22) : c.soft, shape: BoxShape.circle),
-                child: Icon(c.icon, size: 16, color: active ? Colors.white : c.text),
+                decoration: BoxDecoration(color: active ? c.onColor.withValues(alpha: 0.22) : c.soft, shape: BoxShape.circle),
+                child: Icon(c.icon, size: 16, color: active ? c.onColor : c.text),
               ),
               const SizedBox(width: 8),
-              Text(c.label, style: DsText.label.c(active ? Colors.white : DsColors.ink)),
+              Text(c.label, style: DsText.label.c(active ? c.onColor : DsColors.ink)),
             ],
           ),
         ),
@@ -291,7 +293,7 @@ class DsFilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = active ? Colors.white : DsColors.ink;
+    final fg = active ? DsColors.onInk : DsColors.ink;
     return NytoPressable(
       onTap: onTap,
       scale: 0.95,
@@ -318,19 +320,21 @@ class DsFilterPill extends StatelessWidget {
 
 /// Small solid badge ("Dining", "★ NYTO Original").
 class DsBadge extends StatelessWidget {
-  const DsBadge(this.text, {super.key, this.color = DsColors.ink, this.fg = Colors.white, this.icon, this.trailing});
+  const DsBadge(this.text, {super.key, this.color, this.fg, this.icon, this.trailing});
 
   /// Tinted badge (soft background, coloured text).
   const DsBadge.soft(this.text, {super.key, required this.color, required this.fg, this.icon, this.trailing});
 
   final String text;
-  final Color color;
-  final Color fg;
+  final Color? color;
+  final Color? fg;
   final IconData? icon;
   final IconData? trailing;
 
   @override
   Widget build(BuildContext context) {
+    final color = this.color ?? DsColors.ink;
+    final fg = this.fg ?? DsColors.onInk;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(DsRadius.pill)),
@@ -446,8 +450,8 @@ class DsCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.radius = DsRadius.lg,
-    this.color = DsColors.card,
-    this.borderColor = DsColors.border,
+    this.color,
+    this.borderColor,
     this.shadow = DsShadow.xs,
     this.clip = false,
   });
@@ -456,8 +460,8 @@ class DsCard extends StatelessWidget {
   final EdgeInsets padding;
   final VoidCallback? onTap;
   final double radius;
-  final Color color;
-  final Color borderColor;
+  final Color? color;
+  final Color? borderColor;
   final List<BoxShadow>? shadow;
   final bool clip;
 
@@ -467,9 +471,9 @@ class DsCard extends StatelessWidget {
       padding: padding,
       clipBehavior: clip ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
-        color: color,
+        color: color ?? DsColors.card,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor),
+        border: Border.all(color: borderColor ?? DsColors.border),
         boxShadow: shadow,
       ),
       child: child,
@@ -597,7 +601,7 @@ class DsSegmented extends StatelessWidget {
                               children: [
                                 AnimatedDefaultTextStyle(
                                   duration: const Duration(milliseconds: 200),
-                                  style: DsText.labelSm.c(i == index ? Colors.white : DsColors.muted),
+                                  style: DsText.labelSm.c(i == index ? DsColors.onInk : DsColors.muted),
                                   child: Text(items[i]),
                                 ),
                                 if ((badges[i] ?? 0) > 0) ...[
@@ -682,7 +686,7 @@ class DsPhoto extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: category == null ? const [DsColors.cream, DsColors.border] : [category!.soft, category!.color.withValues(alpha: 0.35)],
+          colors: category == null ? [DsColors.cream, DsColors.border] : [category!.soft, category!.color.withValues(alpha: 0.35)],
         ),
       ),
       child: category == null ? null : Center(child: Icon(category!.icon, size: 30, color: category!.color.withValues(alpha: 0.55))),
@@ -776,7 +780,9 @@ class _DsSkeletonState extends State<DsSkeleton> with SingleTickerProviderStateM
           gradient: LinearGradient(
             begin: Alignment(t - 1, 0),
             end: Alignment(t + 1, 0),
-            colors: const [Color(0xFFEFE8DC), Color(0xFFFBEEE7), Color(0xFFEFE8DC)],
+            colors: DsMode.isDark
+                ? const [Color(0xFF1A1A22), Color(0xFF26222A), Color(0xFF1A1A22)]
+                : const [Color(0xFFEFE8DC), Color(0xFFFBEEE7), Color(0xFFEFE8DC)],
           ),
         ),
       ),
@@ -810,7 +816,7 @@ class DsTopBar extends StatelessWidget {
   Widget _bar(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(12, MediaQuery.paddingOf(context).top + 6, 12, 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: DsColors.canvas,
         border: Border(bottom: BorderSide(color: DsColors.border)),
       ),
@@ -853,7 +859,7 @@ class DsActionBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + MediaQuery.paddingOf(context).bottom),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: DsColors.card,
         border: Border(top: BorderSide(color: DsColors.border)),
       ),
@@ -996,7 +1002,7 @@ class _DsToastState extends State<_DsToast> with SingleTickerProviderStateMixin 
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
                   decoration: BoxDecoration(
-                    color: DsColors.ink,
+                    color: DsColors.panel,
                     borderRadius: BorderRadius.circular(DsRadius.pill),
                     boxShadow: DsShadow.lift,
                   ),

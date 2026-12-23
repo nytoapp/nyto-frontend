@@ -212,8 +212,8 @@ class _CaughtUp extends StatelessWidget {
         Container(
           width: 56,
           height: 56,
-          decoration: const BoxDecoration(color: DsColors.emeraldSoft, shape: BoxShape.circle),
-          child: const Icon(LucideIcons.bellRing, color: DsColors.emeraldDeep),
+          decoration: BoxDecoration(color: DsColors.emeraldSoft, shape: BoxShape.circle),
+          child: Icon(LucideIcons.bellRing, color: DsColors.emeraldDeep),
         ),
         const SizedBox(height: 12),
         Text('You’re all caught up', style: DsText.bodyStrong),

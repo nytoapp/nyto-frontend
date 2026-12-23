@@ -227,7 +227,7 @@ class _ChatsTabState extends State<ChatsTab> with WidgetsBindingObserver {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: DsColors.canvas,
               border: Border(bottom: BorderSide(color: DsColors.border)),
             ),

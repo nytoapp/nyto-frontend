@@ -60,7 +60,7 @@ class PersonAvatar extends StatelessWidget {
   final bool you;
   final bool vivid;
 
-  static const _tones = <(Color, Color)>[
+  static List<(Color, Color)> get _tones => <(Color, Color)>[
     (DsColors.terracottaSoft, DsColors.terracotta),
     (DsColors.violetSoft, DsColors.violet),
     (DsColors.emeraldSoft, DsColors.emeraldDeep),
@@ -301,7 +301,7 @@ class _Bubble extends StatelessWidget {
             ? BorderRadius.only(topLeft: r, topRight: row.firstOfRun ? r : tight, bottomLeft: r, bottomRight: tight)
             : BorderRadius.only(topLeft: tight, topRight: r, bottomLeft: row.lastOfRun ? r : tight, bottomRight: r),
       ),
-      child: Text(m.body, style: DsText.body.copyWith(fontSize: 15, height: 1.4, color: mine ? Colors.white : DsColors.ink)),
+      child: Text(m.body, style: DsText.body.copyWith(fontSize: 15, height: 1.4, color: mine ? DsColors.onInk : DsColors.ink)),
     );
 
     final meta = row.lastOfRun || failed
@@ -425,7 +425,7 @@ class _ChatComposerState extends State<ChatComposer> {
     final notice = widget.closedNotice;
     return Container(
       padding: EdgeInsets.fromLTRB(12, 10, 12, 10 + bottom),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: DsColors.card,
         border: Border(top: BorderSide(color: DsColors.border)),
       ),
@@ -434,7 +434,7 @@ class _ChatComposerState extends State<ChatComposer> {
               padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.lock, size: 16, color: DsColors.muted),
+                  Icon(LucideIcons.lock, size: 16, color: DsColors.muted),
                   const SizedBox(width: 10),
                   Expanded(child: Text(notice, style: DsText.caption)),
                 ],
@@ -517,7 +517,7 @@ class ChatsEmpty extends StatelessWidget {
         Container(
           width: 64,
           height: 64,
-          decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
+          decoration: BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
           child: Icon(icon, size: 28, color: DsColors.muted),
         ),
         const SizedBox(height: 16),

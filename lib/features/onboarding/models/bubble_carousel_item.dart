@@ -13,7 +13,7 @@ class BubbleCarouselItem {
     required this.description,
     required this.icon,
     this.gradient = const [DsColors.terracotta, DsColors.magenta],
-    this.soft = DsColors.terracottaSoft,
+    this.soft = const Color(0xFFFFF0EC),
     this.accent = DsColors.terracotta,
   });
 

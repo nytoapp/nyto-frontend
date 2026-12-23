@@ -144,7 +144,7 @@ class _Chip extends StatelessWidget {
             borderRadius: BorderRadius.circular(DsRadius.pill),
             border: Border.all(color: selected ? DsColors.ink : DsColors.border),
           ),
-          child: Text(label, style: DsText.labelSm.c(selected ? Colors.white : DsColors.ink)),
+          child: Text(label, style: DsText.labelSm.c(selected ? DsColors.onInk : DsColors.ink)),
         ),
       ),
     );

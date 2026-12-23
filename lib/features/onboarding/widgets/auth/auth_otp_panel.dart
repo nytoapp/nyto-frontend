@@ -124,7 +124,7 @@ class _StatusLine extends StatelessWidget {
       child: Row(
         children: [
           if (loading)
-            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8, color: DsColors.ink))
+            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 1.8, color: DsColors.ink))
           else if (icon != null)
             Icon(icon, size: 16, color: DsColors.faint),
           const SizedBox(width: NytoSpace.xs),

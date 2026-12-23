@@ -628,7 +628,7 @@ class _Facts extends StatelessWidget {
             Expanded(
               child: _Fact(label: 'When', value: ExploreFormat.time(start), sub: NytoFormat.dayDate(start)),
             ),
-            const VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
+            VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
             Expanded(
               child: _Fact(
                 label: 'Spots',
@@ -641,7 +641,7 @@ class _Facts extends StatelessWidget {
                 subWidget: _Seats(capacity: plan.capacity, taken: plan.taken),
               ),
             ),
-            const VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
+            VerticalDivider(width: 1, thickness: 1, color: DsColors.border),
             Expanded(
               child: _Fact(label: 'Price', value: ExploreFormat.price(plan), sub: plan.isFree ? 'No payment' : 'per person'),
             ),
@@ -653,13 +653,13 @@ class _Facts extends StatelessWidget {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value, this.sub, this.subWidget, this.valueColor = DsColors.ink});
+  const _Fact({required this.label, required this.value, this.sub, this.subWidget, this.valueColor});
 
   final String label;
   final String value;
   final String? sub;
   final Widget? subWidget;
-  final Color valueColor;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -671,7 +671,7 @@ class _Fact extends StatelessWidget {
           value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: DsText.headline.copyWith(fontSize: 17, color: valueColor),
+          style: DsText.headline.copyWith(fontSize: 17, color: valueColor ?? DsColors.ink),
         ),
         const SizedBox(height: 5),
         subWidget ?? Text(sub ?? '', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.copyWith(fontSize: 12)),
@@ -739,7 +739,7 @@ class _GuaranteeCard extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(color: DsColors.emeraldSoft, borderRadius: BorderRadius.circular(DsRadius.xs)),
-                child: const Icon(LucideIcons.shieldCheck, size: 17, color: DsColors.emeraldDeep),
+                child: Icon(LucideIcons.shieldCheck, size: 17, color: DsColors.emeraldDeep),
               ),
               const SizedBox(width: 12),
               Expanded(

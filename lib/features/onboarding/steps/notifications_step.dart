@@ -29,29 +29,30 @@ class _NotificationsStepState extends State<NotificationsStep> {
     widget.onFinish();
   }
 
-  static const _reasons = <({IconData icon, Color color, Color soft, String title, String body})>[
-    (
-      icon: LucideIcons.ticket,
-      color: DsColors.terracotta,
-      soft: DsColors.terracottaSoft,
-      title: 'Spot & ticket confirmations',
-      body: 'Know the moment your spot, pass or crew link is claimed.',
-    ),
-    (
-      icon: LucideIcons.messageSquare,
-      color: DsColors.violet,
-      soft: DsColors.violetSoft,
-      title: 'Group chat & match reveals',
-      body: 'Hear when your group unlocks so you can break the ice.',
-    ),
-    (
-      icon: LucideIcons.zap,
-      color: DsColors.amberDeep,
-      soft: DsColors.amberSoft,
-      title: 'Last-minute drops & reminders',
-      body: 'Same-day plans near you, and your entry code before you go.',
-    ),
-  ];
+  static List<({IconData icon, Color color, Color soft, String title, String body})> get _reasons =>
+      <({IconData icon, Color color, Color soft, String title, String body})>[
+        (
+          icon: LucideIcons.ticket,
+          color: DsColors.terracotta,
+          soft: DsColors.terracottaSoft,
+          title: 'Spot & ticket confirmations',
+          body: 'Know the moment your spot, pass or crew link is claimed.',
+        ),
+        (
+          icon: LucideIcons.messageSquare,
+          color: DsColors.violet,
+          soft: DsColors.violetSoft,
+          title: 'Group chat & match reveals',
+          body: 'Hear when your group unlocks so you can break the ice.',
+        ),
+        (
+          icon: LucideIcons.zap,
+          color: DsColors.amberDeep,
+          soft: DsColors.amberSoft,
+          title: 'Last-minute drops & reminders',
+          body: 'Same-day plans near you, and your entry code before you go.',
+        ),
+      ];
 
   @override
   Widget build(BuildContext context) {

@@ -125,7 +125,7 @@ class _ClubRow extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
         ],
       ),
     );

@@ -43,9 +43,7 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _selected = widget.selectedArea.isEmpty
-        ? LocationPrefs.allAreas
-        : widget.selectedArea;
+    _selected = widget.selectedArea.isEmpty ? LocationPrefs.allAreas : widget.selectedArea;
     _loadRemote();
   }
 
@@ -91,28 +89,23 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
     String? error;
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        error = 'Location is turned off on this phone. Turn it on, or pick '
+        error =
+            'Location is turned off on this phone. Turn it on, or pick '
             'an area below.';
       } else {
         var permission = await Geolocator.checkPermission();
         if (permission == LocationPermission.denied) {
           permission = await Geolocator.requestPermission();
         }
-        if (permission == LocationPermission.denied ||
-            permission == LocationPermission.deniedForever) {
-          error = 'NYTO doesn’t have location access. Allow it in Settings, '
+        if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+          error =
+              'NYTO doesn’t have location access. Allow it in Settings, '
               'or pick an area below.';
         } else {
           final pos = await Geolocator.getCurrentPosition(
-            locationSettings: const LocationSettings(
-              accuracy: LocationAccuracy.medium,
-              timeLimit: Duration(seconds: 8),
-            ),
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.medium, timeLimit: Duration(seconds: 8)),
           );
-          final res = await locationsApi.nearestArea(
-            lat: pos.latitude,
-            lng: pos.longitude,
-          );
+          final res = await locationsApi.nearestArea(lat: pos.latitude, lng: pos.longitude);
           final area = res['area'];
           if (area is String && area.isNotEmpty) {
             if (!mounted) return;
@@ -132,7 +125,8 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'We couldn’t get your location. Try again, or pick an area '
+      error =
+          'We couldn’t get your location. Try again, or pick an area '
           'below.';
     }
     if (!mounted) return;
@@ -168,28 +162,18 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
       ),
       child: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(
-          NytoSpace.gutter,
-          NytoSpace.xs,
-          NytoSpace.gutter,
-          NytoSpace.xl,
-        ),
+        padding: const EdgeInsets.fromLTRB(NytoSpace.gutter, NytoSpace.xs, NytoSpace.gutter, NytoSpace.xl),
         children: [
           const SettingsIntro(
             title: 'Where in Hyderabad?',
-            body: 'We show plans in your area first, then the neighbourhoods '
+            body:
+                'We show plans in your area first, then the neighbourhoods '
                 'around it.',
           ),
-          _LocateCard(
-            locating: _locating,
-            onTap: _useMyLocation,
-          ),
+          _LocateCard(locating: _locating, onTap: _useMyLocation),
           if (_locateError != null) ...[
             const SizedBox(height: NytoSpace.sm),
-            NytoErrorBanner(
-              message: _locateError!,
-              onDismiss: () => setState(() => _locateError = null),
-            ),
+            NytoErrorBanner(message: _locateError!, onDismiss: () => setState(() => _locateError = null)),
           ],
           const SizedBox(height: NytoSpace.xl),
           TextField(
@@ -211,17 +195,15 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
           ),
           const SizedBox(height: NytoSpace.md),
           if (_loading)
-            for (var i = 0; i < 6; i++) ...[
-              const NytoSkeleton(height: 58, radius: NytoRadius.input),
-              const SizedBox(height: NytoSpace.xs),
-            ]
+            for (var i = 0; i < 6; i++) ...[const NytoSkeleton(height: 58, radius: NytoRadius.input), const SizedBox(height: NytoSpace.xs)]
           else if (list.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: NytoSpace.xl),
               child: NytoEmptyState(
                 icon: Icons.location_searching_rounded,
                 title: 'No area called “${_search.text.trim()}”',
-                message: 'NYTO is in a handful of Hyderabad areas for now. '
+                message:
+                    'NYTO is in a handful of Hyderabad areas for now. '
                     'Try another name, or clear the search to see them all.',
                 secondaryLabel: 'Clear search',
                 onSecondary: () => setState(_search.clear),
@@ -231,9 +213,7 @@ class _AreaSettingsScreenState extends State<AreaSettingsScreen> {
             for (final a in list) ...[
               _AreaTile(
                 name: a.name,
-                subtitle: a.id == LocationPrefs.allAreas
-                    ? 'Every plan in Hyderabad'
-                    : null,
+                subtitle: a.id == LocationPrefs.allAreas ? 'Every plan in Hyderabad' : null,
                 selected: _selected == a.id,
                 onTap: () => setState(() => _selected = a.id),
               ),
@@ -263,36 +243,19 @@ class _LocateCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           children: [
-            const NytoIconTile(
-              icon: Icons.my_location_rounded,
-              size: 38,
-              accent: true,
-            ),
+            const NytoIconTile(icon: Icons.my_location_rounded, size: 38, accent: true),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    locating ? 'Finding your area…' : 'Use my location',
-                    style: NytoText.bodyStrong.on(NytoColors.cta),
-                  ),
+                  Text(locating ? 'Finding your area…' : 'Use my location', style: NytoText.bodyStrong.on(NytoColors.cta)),
                   const SizedBox(height: 2),
-                  Text(
-                    'Picks the closest NYTO area to you.',
-                    style: NytoText.footnote.copyWith(
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
+                  Text('Picks the closest NYTO area to you.', style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400)),
                 ],
               ),
             ),
-            if (locating)
-              const SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
+            if (locating) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
           ],
         ),
       ),
@@ -302,12 +265,7 @@ class _LocateCard extends StatelessWidget {
 
 /// Selected = ctaTint fill + 1.5px forest border + deep label + check.
 class _AreaTile extends StatelessWidget {
-  const _AreaTile({
-    required this.name,
-    required this.selected,
-    required this.onTap,
-    this.subtitle,
-  });
+  const _AreaTile({required this.name, required this.selected, required this.onTap, this.subtitle});
 
   final String name;
   final String? subtitle;
@@ -338,21 +296,14 @@ class _AreaTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        name,
-                        style: NytoText.bodyStrong.on(
-                          selected ? NytoColors.ctaDeep : NytoColors.headline,
-                        ),
-                      ),
+                      Text(name, style: NytoText.bodyStrong.on(selected ? NytoColors.ctaDeep : NytoColors.headline)),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
                         Text(
                           subtitle!,
                           style: NytoText.footnote.copyWith(
                             fontWeight: FontWeight.w400,
-                            color: selected
-                                ? NytoColors.ctaDeep
-                                : NytoColors.subtext,
+                            color: selected ? NytoColors.ctaDeep : NytoColors.subtext,
                           ),
                         ),
                       ],
@@ -361,23 +312,10 @@ class _AreaTile extends StatelessWidget {
                 ),
               ),
               AnimatedSwitcher(
-                duration: settingsMotion(
-                  context,
-                  const Duration(milliseconds: 180),
-                ),
+                duration: settingsMotion(context, const Duration(milliseconds: 180)),
                 child: selected
-                    ? const Icon(
-                        Icons.check_circle_rounded,
-                        key: ValueKey('on'),
-                        size: 22,
-                        color: NytoColors.cta,
-                      )
-                    : const Icon(
-                        Icons.radio_button_unchecked_rounded,
-                        key: ValueKey('off'),
-                        size: 22,
-                        color: NytoColors.borderStrong,
-                      ),
+                    ? const Icon(Icons.check_circle_rounded, key: ValueKey('on'), size: 22, color: NytoColors.cta)
+                    : Icon(Icons.radio_button_unchecked_rounded, key: ValueKey('off'), size: 22, color: NytoColors.borderStrong),
               ),
             ],
           ),

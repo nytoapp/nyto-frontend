@@ -337,13 +337,13 @@ class _DayCardOnboardingState extends State<DayCardOnboarding> {
                 left: 0,
                 right: 0,
                 height: MediaQuery.paddingOf(context).top + 14,
-                child: const IgnorePointer(
+                child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [DsColors.canvas, Color(0x00FAF7F2)],
+                        colors: [DsColors.canvas, DsColors.canvas.withValues(alpha: 0)],
                         stops: [0.7, 1],
                       ),
                     ),
@@ -587,7 +587,7 @@ class _TimeChip extends StatelessWidget {
                   color: on ? null : DsColors.cream,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(time.icon, size: 17, color: on ? Colors.white : DsColors.ink2),
+                child: Icon(time.icon, size: 17, color: on ? DsColors.onInk : DsColors.ink2),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -597,9 +597,9 @@ class _TimeChip extends StatelessWidget {
                   children: [
                     Text(
                       time.label,
-                      style: DsText.label.copyWith(fontWeight: FontWeight.w700, color: on ? Colors.white : DsColors.ink),
+                      style: DsText.label.copyWith(fontWeight: FontWeight.w700, color: on ? DsColors.onInk : DsColors.ink),
                     ),
-                    Text(time.hint, style: DsText.micro.c(on ? Colors.white.withValues(alpha: 0.7) : DsColors.muted)),
+                    Text(time.hint, style: DsText.micro.c(on ? DsColors.onInk.withValues(alpha: 0.7) : DsColors.muted)),
                   ],
                 ),
               ),
@@ -633,14 +633,14 @@ class _NameField extends StatelessWidget {
       decoration: InputDecoration(
         counterText: '',
         hintText: 'First name',
-        prefixIcon: const Icon(LucideIcons.user, size: 18, color: DsColors.muted),
+        prefixIcon: Icon(LucideIcons.user, size: 18, color: DsColors.muted),
         filled: true,
         fillColor: DsColors.card,
         errorText: error ? 'At least 2 letters' : null,
         contentPadding: const EdgeInsets.symmetric(vertical: 18),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DsRadius.lg),
-          borderSide: const BorderSide(color: DsColors.border),
+          borderSide: BorderSide(color: DsColors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DsRadius.lg),
@@ -687,7 +687,7 @@ class _BirthdayTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              const Icon(LucideIcons.cake, size: 18, color: DsColors.muted),
+              Icon(LucideIcons.cake, size: 18, color: DsColors.muted),
               const SizedBox(width: 12),
               Expanded(
                 child: b == null
@@ -697,7 +697,7 @@ class _BirthdayTile extends StatelessWidget {
               if (b != null)
                 DsBadge('${DayAnswers.ageOn(b, today)} yrs')
               else
-                const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+                Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
             ],
           ),
         ),
@@ -726,7 +726,7 @@ class _LiveBar extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
           padding: EdgeInsets.fromLTRB(18, 14, 18, 14 + MediaQuery.paddingOf(context).bottom),
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             color: Color(0xEBFFFFFF),
             border: Border(top: BorderSide(color: DsColors.border)),
           ),

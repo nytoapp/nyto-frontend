@@ -51,7 +51,7 @@ class _CountrySheetState extends State<_CountrySheet> {
         maxChildSize: 0.94,
         builder: (_, scroll) {
           return Container(
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: DsColors.card,
               borderRadius: BorderRadius.vertical(top: Radius.circular(NytoRadius.sheet)),
             ),
@@ -159,7 +159,7 @@ class _CountryRow extends StatelessWidget {
                   color: selected ? DsColors.ink : DsColors.muted,
                 ),
               ),
-              if (selected) ...[const SizedBox(width: 10), const Icon(Icons.check_rounded, size: 18, color: DsColors.ink)],
+              if (selected) ...[const SizedBox(width: 10), Icon(Icons.check_rounded, size: 18, color: DsColors.ink)],
             ],
           ),
         ),

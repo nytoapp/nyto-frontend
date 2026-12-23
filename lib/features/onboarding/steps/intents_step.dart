@@ -20,7 +20,7 @@ class OnboardingIntent {
   final Color soft;
 }
 
-const onboardingIntents = <OnboardingIntent>[
+List<OnboardingIntent> get onboardingIntents => <OnboardingIntent>[
   OnboardingIntent(
     'discover',
     'Discover',

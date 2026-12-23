@@ -400,7 +400,7 @@ class _NumberStepState extends State<_NumberStep> {
                       Text(auth.country.flag, style: const TextStyle(fontSize: 18)),
                       const SizedBox(width: 6),
                       Text(auth.country.dial, style: DsText.bodyStrong),
-                      const Icon(Icons.expand_more_rounded, size: 18, color: DsColors.faint),
+                      Icon(Icons.expand_more_rounded, size: 18, color: DsColors.faint),
                     ],
                   ),
                 ),

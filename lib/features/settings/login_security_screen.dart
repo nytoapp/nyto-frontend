@@ -7,6 +7,7 @@ import 'package:nyto_app/core/auth/providers/facebook_auth.dart';
 import 'package:nyto_app/core/auth/providers/google_auth.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 import 'package:nyto_app/features/splash/live_city_opening.dart';
+import 'package:nyto_app/features/splash/splash_screen.dart';
 import 'package:nyto_app/features/settings/settings_chrome.dart';
 
 const String _offlineMessage = 'We couldn’t reach NYTO. Check your connection and try again.';
@@ -125,7 +126,7 @@ class _LoginSecurityScreenState extends State<LoginSecurityScreen> {
     await NytoSession.signOut();
   }
 
-  void _goToWelcome() => AppNavigator.resetTo(const LiveCityOpening());
+  void _goToWelcome() => AppNavigator.resetTo(const SessionResume(guest: true));
 
   Future<void> _logOut() async {
     if (_loggingOut || _deleting) return;

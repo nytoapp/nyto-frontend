@@ -208,9 +208,9 @@ class _CityChip extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$flag $city', style: DsText.labelSm.c(active ? Colors.white : DsColors.ink)),
+            Text('$flag $city', style: DsText.labelSm.c(active ? DsColors.onInk : DsColors.ink)),
             const SizedBox(height: 2),
-            Text(caption, style: DsText.micro.c(active ? Colors.white70 : DsColors.muted)),
+            Text(caption, style: DsText.micro.c(active ? DsColors.onInk.withValues(alpha: 0.7) : DsColors.muted)),
           ],
         ),
       ),

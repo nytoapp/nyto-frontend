@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'ds_mode.dart';
+
 /// NYTO "District" design system (December 2026), based on the manager's
 /// Gemini reference.
 ///
@@ -12,35 +14,45 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// `NytoText` tokens until they are redesigned.
 abstract final class DsColors {
   // Surfaces
-  static const canvas = Color(0xFFFAF7F2); // alabaster
-  static const cream = Color(0xFFF5EFE6);
-  static const card = Color(0xFFFFFFFF);
-  static const border = Color(0xFFEAE4D8);
-  static const borderStrong = Color(0xFFDCD3C3);
+  static Color get canvas => DsMode.isDark ? const Color(0xFF0B0B10) : const Color(0xFFFAF7F2); // alabaster
+  static Color get cream => DsMode.isDark ? const Color(0xFF17171E) : const Color(0xFFF5EFE6);
+  static Color get card => DsMode.isDark ? const Color(0xFF131319) : const Color(0xFFFFFFFF);
+  static Color get border => DsMode.isDark ? const Color(0xFF25252E) : const Color(0xFFEAE4D8);
+  static Color get borderStrong => DsMode.isDark ? const Color(0xFF34343F) : const Color(0xFFDCD3C3);
 
   // Ink
-  static const ink = Color(0xFF18181B); // charcoal
-  static const ink2 = Color(0xFF3F3F46);
-  static const muted = Color(0xFF6B6860);
-  static const faint = Color(0xFF9A968C);
+  static Color get ink => DsMode.isDark ? const Color(0xFFF5F2EC) : const Color(0xFF18181B); // charcoal
+  static Color get ink2 => DsMode.isDark ? const Color(0xFFD6D2CA) : const Color(0xFF3F3F46);
+  static Color get muted => DsMode.isDark ? const Color(0xFFA29E95) : const Color(0xFF6B6860);
+  static Color get faint => DsMode.isDark ? const Color(0xFF6F6C66) : const Color(0xFF9A968C);
 
   // Accents
   static const terracotta = Color(0xFFE85D3F);
-  static const terracottaSoft = Color(0xFFFFF0EC);
+  static Color get terracottaSoft => DsMode.isDark ? const Color(0xFF2B1813) : const Color(0xFFFFF0EC);
   static const emerald = Color(0xFF10B981);
-  static const emeraldDeep = Color(0xFF0F4C3A);
-  static const emeraldSoft = Color(0xFFE6F7F1);
+
+  /// Deep green for text on soft green; a bright green in dark mode.
+  static Color get emeraldDeep => DsMode.isDark ? const Color(0xFF34D399) : const Color(0xFF0F4C3A);
+  static Color get emeraldSoft => DsMode.isDark ? const Color(0xFF0F2721) : const Color(0xFFE6F7F1);
   static const violet = Color(0xFF6366F1);
-  static const violetSoft = Color(0xFFEEF0FF);
+  static Color get violetSoft => DsMode.isDark ? const Color(0xFF1C1D36) : const Color(0xFFEEF0FF);
   static const amber = Color(0xFFF59E0B);
-  static const amberDeep = Color(0xFFB45309);
-  static const amberSoft = Color(0xFFFEF6E6);
+  static Color get amberDeep => DsMode.isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+  static Color get amberSoft => DsMode.isDark ? const Color(0xFF2A2111) : const Color(0xFFFEF6E6);
   static const magenta = Color(0xFFEC4899);
-  static const magentaSoft = Color(0xFFFDF0F7);
+  static Color get magentaSoft => DsMode.isDark ? const Color(0xFF2B1322) : const Color(0xFFFDF0F7);
   static const cobalt = Color(0xFF0EA5E9);
-  static const cobaltSoft = Color(0xFFEBF7FE);
+  static Color get cobaltSoft => DsMode.isDark ? const Color(0xFF0E2331) : const Color(0xFFEBF7FE);
   static const danger = Color(0xFFDC2626);
-  static const dangerSoft = Color(0xFFFEF2F2);
+  static Color get dangerSoft => DsMode.isDark ? const Color(0xFF2C1414) : const Color(0xFFFEF2F2);
+
+  /// Text and icons on an ink-filled pill: white in light mode, charcoal in dark.
+  static Color get onInk => DsMode.isDark ? const Color(0xFF18181B) : const Color(0xFFFFFFFF);
+
+  /// An always-dark panel for white text (toasts, the door check-in card):
+  /// charcoal in light mode, a lifted graphite in dark mode so it still
+  /// stands off the canvas.
+  static Color get panel => DsMode.isDark ? const Color(0xFF262630) : const Color(0xFF18181B);
 
   /// Warm gold used for dates written over photos.
   static const dateGold = Color(0xFFFCD34D);
@@ -57,7 +69,7 @@ abstract final class DsGradients {
   static const club = LinearGradient(colors: [DsColors.violet, DsColors.magenta]);
 
   /// The pass strip in group chats.
-  static const pass = LinearGradient(colors: [DsColors.emeraldDeep, DsColors.emerald]);
+  static const pass = LinearGradient(colors: [Color(0xFF0F4C3A), DsColors.emerald]);
 
   /// Legibility scrim over photography (cards). Eased rather than linear, so
   /// the darkening starts where the text block starts and the photo above
@@ -78,7 +90,11 @@ abstract final class DsGradients {
     stops: [0.0, 0.25, 0.45, 0.68, 1.0],
   );
 
-  static const canvasGlow = RadialGradient(center: Alignment.topLeft, radius: 1.4, colors: [Color(0xFFFBF8F3), DsColors.canvas]);
+  static RadialGradient get canvasGlow => RadialGradient(
+    center: Alignment.topLeft,
+    radius: 1.4,
+    colors: [DsMode.isDark ? const Color(0xFF121218) : const Color(0xFFFBF8F3), DsColors.canvas],
+  );
 }
 
 abstract final class DsRadius {
@@ -103,7 +119,7 @@ abstract final class DsShadow {
   ];
   static const lift = [BoxShadow(color: Color(0x2418181B), blurRadius: 32, spreadRadius: -12, offset: Offset(0, 18))];
   static List<BoxShadow> glow(Color c) => [
-    BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 28, spreadRadius: -6, offset: const Offset(0, 12)),
+    BoxShadow(color: c.withValues(alpha: 0.45), blurRadius: 28, spreadRadius: -6, offset: Offset(0, 12)),
   ];
 }
 
@@ -122,15 +138,15 @@ abstract final class DsText {
     letterSpacing: ls,
     color: DsColors.ink,
     fontWeight: _w(weight),
-    fontVariations: [FontVariation('wght', weight), FontVariation('opsz', size.clamp(9, 144).toDouble()), const FontVariation('SOFT', 30)],
+    fontVariations: [FontVariation('wght', weight), FontVariation('opsz', size.clamp(9, 144).toDouble()), FontVariation('SOFT', 30)],
   );
 
-  static TextStyle _s(double size, double weight, {double height = 1.35, double ls = -0.1, Color color = DsColors.ink}) => TextStyle(
+  static TextStyle _s(double size, double weight, {double height = 1.35, double ls = -0.1, Color? color}) => TextStyle(
     fontFamily: _sans,
     fontSize: size,
     height: height,
     letterSpacing: ls,
-    color: color,
+    color: color ?? DsColors.ink,
     fontWeight: _w(weight),
     fontVariations: [FontVariation('wght', weight)],
   );
@@ -168,31 +184,54 @@ extension DsTextX on TextStyle {
 
 /// Category identity: colour, soft tint, icon and gradient, as in the reference.
 enum DsCategory {
-  all('All', LucideIcons.flame, DsColors.ink, DsColors.cream, DsColors.ink, [DsColors.ink, DsColors.ink2]),
-  dining('Dining', LucideIcons.utensils, DsColors.terracotta, DsColors.terracottaSoft, DsColors.terracotta, [
-    DsColors.terracotta,
-    Color(0xFFF97316),
-  ]),
-  sports('Sports', LucideIcons.trophy, DsColors.emerald, DsColors.emeraldSoft, DsColors.emeraldDeep, [DsColors.emerald, Color(0xFF059669)]),
-  movies('Movies', LucideIcons.clapperboard, DsColors.violet, DsColors.violetSoft, DsColors.violet, [DsColors.violet, Color(0xFF8B5CF6)]),
-  games('Board Games', LucideIcons.dices, DsColors.amber, DsColors.amberSoft, DsColors.amberDeep, [DsColors.amber, Color(0xFFEA580C)]),
-  music('Music & Live', LucideIcons.music, DsColors.magenta, DsColors.magentaSoft, DsColors.magenta, [DsColors.magenta, Color(0xFFF43F5E)]),
-  work('Work & Tech', LucideIcons.sparkles, DsColors.cobalt, DsColors.cobaltSoft, DsColors.cobalt, [DsColors.cobalt, Color(0xFF2563EB)]);
+  all('All', LucideIcons.flame, Color(0xFF3F3F46)),
+  dining('Dining', LucideIcons.utensils, Color(0xFFF97316)),
+  sports('Sports', LucideIcons.trophy, Color(0xFF059669)),
+  movies('Movies', LucideIcons.clapperboard, Color(0xFF8B5CF6)),
+  games('Board Games', LucideIcons.dices, Color(0xFFEA580C)),
+  music('Music & Live', LucideIcons.music, Color(0xFFF43F5E)),
+  work('Work & Tech', LucideIcons.sparkles, Color(0xFF2563EB));
 
-  const DsCategory(this.label, this.icon, this.color, this.soft, this.text, this.gradientColors);
+  const DsCategory(this.label, this.icon, this._gradientEnd);
 
   final String label;
   final IconData icon;
+  final Color _gradientEnd;
 
   /// Solid fill for active pills and badges.
-  final Color color;
+  Color get color => switch (this) {
+    all => DsColors.ink,
+    dining => DsColors.terracotta,
+    sports => DsColors.emerald,
+    movies => DsColors.violet,
+    games => DsColors.amber,
+    music => DsColors.magenta,
+    work => DsColors.cobalt,
+  };
 
-  /// Light tint behind the icon and on info strips.
-  final Color soft;
+  /// Tint behind the icon and on info strips (deep in dark mode).
+  Color get soft => switch (this) {
+    all => DsColors.cream,
+    dining => DsColors.terracottaSoft,
+    sports => DsColors.emeraldSoft,
+    movies => DsColors.violetSoft,
+    games => DsColors.amberSoft,
+    music => DsColors.magentaSoft,
+    work => DsColors.cobaltSoft,
+  };
 
   /// Readable text colour on [soft].
-  final Color text;
-  final List<Color> gradientColors;
+  Color get text => switch (this) {
+    all => DsColors.ink,
+    sports => DsMode.isDark ? DsColors.emerald : DsColors.emeraldDeep,
+    games => DsMode.isDark ? DsColors.amber : DsColors.amberDeep,
+    _ => color,
+  };
+
+  /// Text and icons on [color] (the active pill).
+  Color get onColor => this == all ? DsColors.onInk : Colors.white;
+
+  List<Color> get gradientColors => this == all ? const [Color(0xFF18181B), Color(0xFF3F3F46)] : [color, _gradientEnd];
 
   LinearGradient get gradient => LinearGradient(colors: gradientColors);
 
@@ -235,14 +274,14 @@ abstract final class DsTheme {
       textTheme: base.textTheme.apply(fontFamily: sans, bodyColor: DsColors.ink, displayColor: DsColors.ink),
       primaryTextTheme: base.primaryTextTheme.apply(fontFamily: sans, bodyColor: Colors.white, displayColor: Colors.white),
       dividerColor: DsColors.border,
-      dividerTheme: const DividerThemeData(color: DsColors.border, thickness: 1, space: 1),
-      iconTheme: const IconThemeData(color: DsColors.ink, size: 20),
+      dividerTheme: DividerThemeData(color: DsColors.border, thickness: 1, space: 1),
+      iconTheme: IconThemeData(color: DsColors.ink, size: 20),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: DsColors.terracotta,
         selectionColor: DsColors.terracotta.withValues(alpha: 0.22),
         selectionHandleColor: DsColors.terracotta,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: DsColors.terracotta, linearTrackColor: DsColors.cream),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: DsColors.terracotta, linearTrackColor: DsColors.cream),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: DsColors.card,
@@ -259,7 +298,7 @@ abstract final class DsTheme {
         trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.emerald : DsColors.borderStrong),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: DsColors.canvas,
         surfaceTintColor: Colors.transparent,
         modalBarrierColor: Color(0x8018181B),
@@ -277,14 +316,14 @@ abstract final class DsTheme {
           (s) => s.contains(WidgetState.selected) ? DsColors.terracottaSoft : Colors.transparent,
         ),
         dayPeriodTextColor: WidgetStateColor.resolveWith((s) => s.contains(WidgetState.selected) ? DsColors.terracotta : DsColors.muted),
-        dayPeriodBorderSide: const BorderSide(color: DsColors.border),
+        dayPeriodBorderSide: BorderSide(color: DsColors.border),
         helpTextStyle: DsText.labelSm.c(DsColors.muted),
         // Same as the date picker: a quiet Cancel, the brand colour only on OK.
         cancelButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.muted, textStyle: DsText.button),
         confirmButtonStyle: TextButton.styleFrom(foregroundColor: DsColors.terracotta, textStyle: DsText.button),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: DsColors.ink,
+        backgroundColor: DsColors.panel,
         contentTextStyle: TextStyle(fontFamily: sans, color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
         shape: const StadiumBorder(),
         behavior: SnackBarBehavior.floating,
@@ -341,8 +380,26 @@ abstract final class DsTheme {
 /// navigation bar stays transparent with dark buttons; only the status bar
 /// changes with what sits under it.
 abstract final class DsSystemUi {
-  /// Cream or white under the status bar: dark status icons.
-  static const SystemUiOverlayStyle onLight = SystemUiOverlayStyle(
+  /// The screen's own canvas under the status bar: dark icons in light mode,
+  /// light icons in dark mode.
+  static SystemUiOverlayStyle get onLight => DsMode.isDark ? _canvasDark : _canvasLight;
+
+  /// A photo or dark header under the status bar: light status icons.
+  static SystemUiOverlayStyle get onPhoto => DsMode.isDark ? _photoDark : _photoLight;
+
+  static const _canvasDark = SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarDividerColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarContrastEnforced: false,
+  );
+
+  static const _photoDark = _canvasDark;
+
+  static const _canvasLight = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.dark,
     statusBarBrightness: Brightness.light,
@@ -352,8 +409,7 @@ abstract final class DsSystemUi {
     systemNavigationBarContrastEnforced: false,
   );
 
-  /// A photo or dark header under the status bar: light status icons.
-  static const SystemUiOverlayStyle onPhoto = SystemUiOverlayStyle(
+  static const _photoLight = SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: Brightness.light,
     statusBarBrightness: Brightness.dark,

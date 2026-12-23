@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:nyto_app/core/theme/app_theme.dart';
+import 'package:nyto_app/core/theme/ds_tokens.dart';
 
 /// App-wide: when a page's content scrolls up under the status bar, fade a
 /// linen strip in behind the clock and battery so they stay readable.
@@ -49,9 +49,7 @@ class _NytoStatusBarVeilState extends State<NytoStatusBarVeil> {
     final scrollTop = box.localToGlobal(Offset.zero).dy;
     // Only when the scrollable itself reaches under the status bar and its
     // content has moved up into that band.
-    final show = scrollTop < topInset &&
-        n.metrics.axisDirection == AxisDirection.down &&
-        n.metrics.pixels > 4;
+    final show = scrollTop < topInset && n.metrics.axisDirection == AxisDirection.down && n.metrics.pixels > 4;
     if (_veilShown.value != show) _veilShown.value = show;
     return false;
   }
@@ -75,7 +73,7 @@ class _NytoStatusBarVeilState extends State<NytoStatusBarVeil> {
                 builder: (context, show, _) => AnimatedOpacity(
                   opacity: show ? 1 : 0,
                   duration: const Duration(milliseconds: 180),
-                  child: const ColoredBox(color: NytoColors.ground),
+                  child: ColoredBox(color: DsColors.canvas),
                 ),
               ),
             ),
@@ -95,10 +93,6 @@ class NytoStatusBarOptOut extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) => n.depth == 0,
-      child: child,
-    );
+    return NotificationListener<ScrollNotification>(onNotification: (n) => n.depth == 0, child: child);
   }
 }
-

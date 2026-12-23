@@ -96,47 +96,36 @@ class NytoButton extends StatelessWidget {
   final bool expand;
 
   double get _height => switch (size) {
-        NytoButtonSize.large => 56,
-        NytoButtonSize.medium => 46,
-        NytoButtonSize.small => 36,
-      };
+    NytoButtonSize.large => 56,
+    NytoButtonSize.medium => 46,
+    NytoButtonSize.small => 36,
+  };
 
   double get _fontSize => switch (size) {
-        NytoButtonSize.large => 16,
-        NytoButtonSize.medium => 15,
-        NytoButtonSize.small => 13.5,
-      };
+    NytoButtonSize.large => 16,
+    NytoButtonSize.medium => 15,
+    NytoButtonSize.small => 13.5,
+  };
 
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
 
     final (Color fill, Color fg, Color? stroke) = switch (variant) {
-      NytoButtonVariant.primary => enabled || loading
-          ? (NytoColors.primaryCta, NytoColors.onPrimaryCta, null)
-          : (NytoColors.surfaceHighlight, NytoColors.muted, null),
+      NytoButtonVariant.primary =>
+        enabled || loading ? (NytoColors.primaryCta, NytoColors.onPrimaryCta, null) : (NytoColors.surfaceHighlight, NytoColors.muted, null),
       NytoButtonVariant.secondary => (
-          NytoColors.surfaceElevated,
-          enabled ? NytoColors.headline : NytoColors.muted,
-          NytoColors.borderStrong,
-        ),
+        NytoColors.surfaceElevated,
+        enabled ? NytoColors.headline : NytoColors.muted,
+        NytoColors.borderStrong,
+      ),
       NytoButtonVariant.destructive => (
-          NytoColors.surfaceElevated,
-          enabled ? NytoColors.danger : NytoColors.muted,
-          enabled
-              ? NytoColors.danger.withValues(alpha: 0.4)
-              : NytoColors.border,
-        ),
-      NytoButtonVariant.text => (
-          Colors.transparent,
-          enabled ? NytoColors.cta : NytoColors.muted,
-          null,
-        ),
-      NytoButtonVariant.onDark => (
-          Colors.white,
-          NytoColors.headline,
-          null,
-        ),
+        NytoColors.surfaceElevated,
+        enabled ? NytoColors.danger : NytoColors.muted,
+        enabled ? NytoColors.danger.withValues(alpha: 0.4) : NytoColors.border,
+      ),
+      NytoButtonVariant.text => (Colors.transparent, enabled ? NytoColors.cta : NytoColors.muted, null),
+      NytoButtonVariant.onDark => (Colors.white, NytoColors.headline, null),
     };
 
     final hPad = switch (size) {
@@ -151,16 +140,9 @@ class NytoButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (loading)
-          SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2, color: fg),
-          )
+          SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
         else ...[
-          if (icon != null) ...[
-            Icon(icon, size: iconSize, color: fg),
-            const SizedBox(width: 8),
-          ],
+          if (icon != null) ...[Icon(icon, size: iconSize, color: fg), const SizedBox(width: 8)],
           Flexible(
             child: Text(
               label,
@@ -169,10 +151,7 @@ class NytoButton extends StatelessWidget {
               style: NytoText.button.copyWith(fontSize: _fontSize, color: fg),
             ),
           ),
-          if (trailingIcon != null) ...[
-            const SizedBox(width: 8),
-            Icon(trailingIcon, size: iconSize, color: fg),
-          ],
+          if (trailingIcon != null) ...[const SizedBox(width: 8), Icon(trailingIcon, size: iconSize, color: fg)],
         ],
       ],
     );
@@ -194,9 +173,7 @@ class NytoButton extends StatelessWidget {
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           height: _height,
-          padding: EdgeInsets.symmetric(
-            horizontal: variant == NytoButtonVariant.text ? 4 : hPad,
-          ),
+          padding: EdgeInsets.symmetric(horizontal: variant == NytoButtonVariant.text ? 4 : hPad),
           decoration: BoxDecoration(
             color: fill,
             borderRadius: BorderRadius.circular(NytoRadius.pill),
@@ -248,20 +225,10 @@ class NytoIconButton extends StatelessWidget {
                 height: size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: onDark
-                      ? Colors.black.withValues(alpha: 0.28)
-                      : NytoColors.surfaceElevated,
-                  border: Border.all(
-                    color: onDark
-                        ? Colors.white.withValues(alpha: 0.22)
-                        : NytoColors.border,
-                  ),
+                  color: onDark ? Colors.black.withValues(alpha: 0.28) : NytoColors.surfaceElevated,
+                  border: Border.all(color: onDark ? Colors.white.withValues(alpha: 0.22) : NytoColors.border),
                 ),
-                child: Icon(
-                  icon,
-                  size: size * 0.43,
-                  color: onDark ? Colors.white : NytoColors.headline,
-                ),
+                child: Icon(icon, size: size * 0.43, color: onDark ? Colors.white : NytoColors.headline),
               ),
               if (badge)
                 Positioned(
@@ -273,10 +240,7 @@ class NytoIconButton extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: NytoColors.cta,
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: NytoColors.surfaceElevated,
-                        width: 1.5,
-                      ),
+                      border: Border.all(color: NytoColors.surfaceElevated, width: 1.5),
                     ),
                   ),
                 ),
@@ -340,13 +304,7 @@ enum NytoTagTone {
 /// Small status / category pill. Pair colour with an icon or label — never
 /// rely on colour alone.
 class NytoTag extends StatelessWidget {
-  const NytoTag(
-    this.label, {
-    super.key,
-    this.tone = NytoTagTone.neutral,
-    this.icon,
-    this.dense = false,
-  });
+  const NytoTag(this.label, {super.key, this.tone = NytoTagTone.neutral, this.icon, this.dense = false});
 
   final String label;
   final NytoTagTone tone;
@@ -360,28 +318,13 @@ class NytoTag extends StatelessWidget {
       NytoTagTone.accent => (NytoColors.ctaTint, NytoColors.ctaDeep, null),
       NytoTagTone.success => (NytoColors.mossSoft, NytoColors.moss, null),
       NytoTagTone.ink => (NytoColors.primaryCta, Colors.white, null),
-      NytoTagTone.onDark => (
-          Colors.white.withValues(alpha: 0.14),
-          Colors.white,
-          Colors.white.withValues(alpha: 0.18),
-        ),
-      NytoTagTone.danger => (
-          NytoColors.danger.withValues(alpha: 0.08),
-          NytoColors.danger,
-          null,
-        ),
-      NytoTagTone.outline => (
-          Colors.transparent,
-          NytoColors.subtext,
-          NytoColors.borderStrong,
-        ),
+      NytoTagTone.onDark => (Colors.white.withValues(alpha: 0.14), Colors.white, Colors.white.withValues(alpha: 0.18)),
+      NytoTagTone.danger => (NytoColors.danger.withValues(alpha: 0.08), NytoColors.danger, null),
+      NytoTagTone.outline => (Colors.transparent, NytoColors.subtext, NytoColors.borderStrong),
     };
 
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: dense ? 8 : 10,
-        vertical: dense ? 3 : 5,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: dense ? 8 : 10, vertical: dense ? 3 : 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(NytoRadius.pill),
@@ -390,19 +333,13 @@ class NytoTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: dense ? 12 : 13, color: fg),
-            const SizedBox(width: 4),
-          ],
+          if (icon != null) ...[Icon(icon, size: dense ? 12 : 13, color: fg), const SizedBox(width: 4)],
           Flexible(
             child: Text(
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: NytoText.label.copyWith(
-                fontSize: dense ? 11.5 : 12.5,
-                color: fg,
-              ),
+              style: NytoText.label.copyWith(fontSize: dense ? 11.5 : 12.5, color: fg),
             ),
           ),
         ],
@@ -413,14 +350,7 @@ class NytoTag extends StatelessWidget {
 
 /// Selectable filter / interest chip. Selected = green tint + green border.
 class NytoChip extends StatelessWidget {
-  const NytoChip({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-    this.icon,
-    this.trailingIcon,
-  });
+  const NytoChip({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.trailingIcon});
 
   final String label;
   final bool selected;
@@ -444,23 +374,14 @@ class NytoChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected ? NytoColors.ctaTint : NytoColors.surfaceElevated,
             borderRadius: BorderRadius.circular(NytoRadius.pill),
-            border: Border.all(
-              color: selected ? NytoColors.cta : NytoColors.border,
-              width: selected ? 1.5 : 1,
-            ),
+            border: Border.all(color: selected ? NytoColors.cta : NytoColors.border, width: selected ? 1.5 : 1),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
-                Icon(icon, size: 16, color: selected ? NytoColors.cta : NytoColors.subtext),
-                const SizedBox(width: 6),
-              ],
+              if (icon != null) ...[Icon(icon, size: 16, color: selected ? NytoColors.cta : NytoColors.subtext), const SizedBox(width: 6)],
               Text(label, style: NytoText.label.copyWith(fontSize: 13.5, color: fg)),
-              if (trailingIcon != null) ...[
-                const SizedBox(width: 4),
-                Icon(trailingIcon, size: 16, color: fg),
-              ],
+              if (trailingIcon != null) ...[const SizedBox(width: 4), Icon(trailingIcon, size: 16, color: fg)],
             ],
           ),
         ),
@@ -505,10 +426,7 @@ class NytoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: selected ? NytoColors.ctaTint : (color ?? NytoColors.surfaceElevated),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: selected ? NytoColors.cta : NytoColors.border,
-          width: selected ? 1.5 : 1,
-        ),
+        border: Border.all(color: selected ? NytoColors.cta : NytoColors.border, width: selected ? 1.5 : 1),
         boxShadow: flat || selected ? null : NytoShadow.card,
       ),
       child: child,
@@ -529,10 +447,7 @@ class NytoDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(left: indent),
-      child: Container(
-        height: 1,
-        color: onDark ? Colors.white.withValues(alpha: 0.12) : NytoColors.border,
-      ),
+      child: Container(height: 1, color: onDark ? Colors.white.withValues(alpha: 0.12) : NytoColors.border),
     );
   }
 }
@@ -543,14 +458,7 @@ class NytoDivider extends StatelessWidget {
 
 /// Big screen title: optional eyebrow → serif title → one-line subtext.
 class NytoScreenTitle extends StatelessWidget {
-  const NytoScreenTitle({
-    super.key,
-    required this.title,
-    this.eyebrow,
-    this.subtitle,
-    this.trailing,
-    this.large = true,
-  });
+  const NytoScreenTitle({super.key, required this.title, this.eyebrow, this.subtitle, this.trailing, this.large = true});
 
   final String title;
   final String? eyebrow;
@@ -567,22 +475,13 @@ class NytoScreenTitle extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (eyebrow != null) ...[
-                Text(eyebrow!.toUpperCase(), style: NytoText.eyebrow),
-                const SizedBox(height: 8),
-              ],
+              if (eyebrow != null) ...[Text(eyebrow!.toUpperCase(), style: NytoText.eyebrow), const SizedBox(height: 8)],
               Text(title, style: large ? NytoText.title1 : NytoText.title2),
-              if (subtitle != null) ...[
-                const SizedBox(height: 6),
-                Text(subtitle!, style: NytoText.callout),
-              ],
+              if (subtitle != null) ...[const SizedBox(height: 6), Text(subtitle!, style: NytoText.callout)],
             ],
           ),
         ),
-        if (trailing != null) ...[
-          const SizedBox(width: NytoSpace.sm),
-          trailing!,
-        ],
+        if (trailing != null) ...[const SizedBox(width: NytoSpace.sm), trailing!],
       ],
     );
   }
@@ -590,14 +489,7 @@ class NytoScreenTitle extends StatelessWidget {
 
 /// Section header inside a screen: serif title, optional line, optional link.
 class NytoSectionHeader extends StatelessWidget {
-  const NytoSectionHeader({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.actionLabel,
-    this.onAction,
-    this.leading,
-  });
+  const NytoSectionHeader({super.key, required this.title, this.subtitle, this.actionLabel, this.onAction, this.leading});
 
   final String title;
   final String? subtitle;
@@ -618,17 +510,11 @@ class NytoSectionHeader extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  if (leading != null) ...[
-                    Icon(leading, size: 20, color: NytoColors.cta),
-                    const SizedBox(width: 6),
-                  ],
+                  if (leading != null) ...[Icon(leading, size: 20, color: NytoColors.cta), const SizedBox(width: 6)],
                   Flexible(child: Text(title, style: NytoText.title3)),
                 ],
               ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 3),
-                Text(subtitle!, style: NytoText.footnote),
-              ],
+              if (subtitle != null) ...[const SizedBox(height: 3), Text(subtitle!, style: NytoText.footnote)],
             ],
           ),
         ),
@@ -640,15 +526,8 @@ class NytoSectionHeader extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    actionLabel!,
-                    style: NytoText.label.copyWith(color: NytoColors.cta),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: NytoColors.cta,
-                  ),
+                  Text(actionLabel!, style: NytoText.label.copyWith(color: NytoColors.cta)),
+                  const Icon(Icons.chevron_right_rounded, size: 18, color: NytoColors.cta),
                 ],
               ),
             ),
@@ -673,12 +552,7 @@ class NytoSegment {
 }
 
 class NytoSegmented extends StatelessWidget {
-  const NytoSegmented({
-    super.key,
-    required this.segments,
-    required this.index,
-    required this.onChanged,
-  });
+  const NytoSegmented({super.key, required this.segments, required this.index, required this.onChanged});
 
   final List<NytoSegment> segments;
   final int index;
@@ -689,10 +563,7 @@ class NytoSegmented extends StatelessWidget {
     return Container(
       height: 46,
       padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: NytoColors.surfaceSoft,
-        borderRadius: BorderRadius.circular(NytoRadius.pill),
-      ),
+      decoration: BoxDecoration(color: NytoColors.surfaceSoft, borderRadius: BorderRadius.circular(NytoRadius.pill)),
       child: LayoutBuilder(
         builder: (context, box) {
           final w = box.maxWidth / segments.length;
@@ -706,10 +577,7 @@ class NytoSegmented extends StatelessWidget {
                 bottom: 0,
                 width: w,
                 child: Container(
-                  decoration: BoxDecoration(
-                    color: NytoColors.primaryCta,
-                    borderRadius: BorderRadius.circular(NytoRadius.pill),
-                  ),
+                  decoration: BoxDecoration(color: NytoColors.primaryCta, borderRadius: BorderRadius.circular(NytoRadius.pill)),
                 ),
               ),
               Row(
@@ -726,10 +594,7 @@ class NytoSegmented extends StatelessWidget {
                             HapticFeedback.selectionClick();
                             onChanged(i);
                           },
-                          child: _SegmentLabel(
-                            segment: segments[i],
-                            selected: i == index,
-                          ),
+                          child: _SegmentLabel(segment: segments[i], selected: i == index),
                         ),
                       ),
                     ),
@@ -756,10 +621,7 @@ class _SegmentLabel extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (segment.icon != null) ...[
-            Icon(segment.icon, size: 16, color: fg),
-            const SizedBox(width: 6),
-          ],
+          if (segment.icon != null) ...[Icon(segment.icon, size: 16, color: fg), const SizedBox(width: 6)],
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 200),
             style: NytoText.label.copyWith(fontSize: 14, color: fg),
@@ -772,17 +634,10 @@ class _SegmentLabel extends StatelessWidget {
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 5),
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: NytoColors.cta,
-                borderRadius: BorderRadius.circular(NytoRadius.pill),
-              ),
+              decoration: BoxDecoration(color: NytoColors.cta, borderRadius: BorderRadius.circular(NytoRadius.pill)),
               child: Text(
                 segment.count > 99 ? '99+' : '${segment.count}',
-                style: NytoText.caption.copyWith(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+                style: NytoText.caption.copyWith(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white),
               ),
             ),
           ],
@@ -827,10 +682,7 @@ class NytoEmptyState extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
-              color: NytoColors.ctaTint,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: NytoColors.ctaTint, shape: BoxShape.circle),
             child: Icon(icon, size: 28, color: NytoColors.cta),
           ),
           const SizedBox(height: NytoSpace.lg),
@@ -839,12 +691,7 @@ class NytoEmptyState extends StatelessWidget {
           Text(message, textAlign: TextAlign.center, style: NytoText.callout),
           if (actionLabel != null) ...[
             const SizedBox(height: NytoSpace.xl),
-            NytoButton(
-              label: actionLabel!,
-              onPressed: onAction,
-              size: NytoButtonSize.medium,
-              expand: false,
-            ),
+            NytoButton(label: actionLabel!, onPressed: onAction, size: NytoButtonSize.medium, expand: false),
           ],
           if (secondaryLabel != null) ...[
             const SizedBox(height: NytoSpace.xs),
@@ -858,13 +705,7 @@ class NytoEmptyState extends StatelessWidget {
 
 /// Inline error banner. Shows the real message (e.g. Razorpay's) verbatim.
 class NytoErrorBanner extends StatelessWidget {
-  const NytoErrorBanner({
-    super.key,
-    required this.message,
-    this.title,
-    this.onDismiss,
-    this.onRetry,
-  });
+  const NytoErrorBanner({super.key, required this.message, this.title, this.onDismiss, this.onRetry});
 
   final String message;
   final String? title;
@@ -887,11 +728,7 @@ class NytoErrorBanner extends StatelessWidget {
           children: [
             const Padding(
               padding: EdgeInsets.only(top: 1),
-              child: Icon(
-                Icons.error_outline_rounded,
-                size: 20,
-                color: NytoColors.danger,
-              ),
+              child: Icon(Icons.error_outline_rounded, size: 20, color: NytoColors.danger),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -899,38 +736,21 @@ class NytoErrorBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (title != null) ...[
-                    Text(
-                      title!,
-                      style: NytoText.bodyStrong.copyWith(
-                        fontSize: 14,
-                        color: NytoColors.danger,
-                      ),
-                    ),
+                    Text(title!, style: NytoText.bodyStrong.copyWith(fontSize: 14, color: NytoColors.danger)),
                     const SizedBox(height: 2),
                   ],
-                  SelectableText(
-                    message,
-                    style: NytoText.footnote.copyWith(color: NytoColors.headline),
-                  ),
+                  SelectableText(message, style: NytoText.footnote.copyWith(color: NytoColors.headline)),
                   if (onRetry != null)
                     Semantics(
                       button: true,
                       child: NytoPressable(
                         onTap: onRetry,
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: 44,
-                            minWidth: 88,
-                          ),
+                          constraints: const BoxConstraints(minHeight: 44, minWidth: 88),
                           child: Align(
                             alignment: Alignment.centerLeft,
                             widthFactor: 1,
-                            child: Text(
-                              'Try again',
-                              style: NytoText.label.copyWith(
-                                color: NytoColors.danger,
-                              ),
-                            ),
+                            child: Text('Try again', style: NytoText.label.copyWith(color: NytoColors.danger)),
                           ),
                         ),
                       ),
@@ -943,11 +763,7 @@ class NytoErrorBanner extends StatelessWidget {
                 onPressed: onDismiss,
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Dismiss',
-                icon: const Icon(
-                  Icons.close_rounded,
-                  size: 18,
-                  color: NytoColors.subtext,
-                ),
+                icon: Icon(Icons.close_rounded, size: 18, color: NytoColors.subtext),
               ),
           ],
         ),
@@ -958,12 +774,7 @@ class NytoErrorBanner extends StatelessWidget {
 
 /// Calm shimmer placeholder. Respects reduced motion.
 class NytoSkeleton extends StatefulWidget {
-  const NytoSkeleton({
-    super.key,
-    this.width,
-    this.height = 16,
-    this.radius = NytoRadius.sm,
-  });
+  const NytoSkeleton({super.key, this.width, this.height = 16, this.radius = NytoRadius.sm});
 
   final double? width;
   final double height;
@@ -973,12 +784,8 @@ class NytoSkeleton extends StatefulWidget {
   State<NytoSkeleton> createState() => _NytoSkeletonState();
 }
 
-class _NytoSkeletonState extends State<NytoSkeleton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1400),
-  );
+class _NytoSkeletonState extends State<NytoSkeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
 
   @override
   void didChangeDependencies() {
@@ -1010,11 +817,7 @@ class _NytoSkeletonState extends State<NytoSkeleton>
             gradient: LinearGradient(
               begin: Alignment(-1 + t * 2, 0),
               end: Alignment(t * 2, 0),
-              colors: const [
-                NytoColors.surfaceSoft,
-                NytoColors.surfaceHighlight,
-                NytoColors.surfaceSoft,
-              ],
+              colors: [NytoColors.surfaceSoft, NytoColors.surfaceHighlight, NytoColors.surfaceSoft],
             ),
           ),
         );
@@ -1029,13 +832,7 @@ class _NytoSkeletonState extends State<NytoSkeleton>
 
 /// Six seat dots: filled = taken, outlined = open.
 class NytoSeatDots extends StatelessWidget {
-  const NytoSeatDots({
-    super.key,
-    required this.capacity,
-    required this.taken,
-    this.onDark = false,
-    this.size = 8,
-  });
+  const NytoSeatDots({super.key, required this.capacity, required this.taken, this.onDark = false, this.size = 8});
 
   final int capacity;
   final int taken;
@@ -1047,9 +844,7 @@ class NytoSeatDots extends StatelessWidget {
     final total = capacity.clamp(1, 12);
     final filled = taken.clamp(0, total);
     final on = onDark ? Colors.white : NytoColors.headline;
-    final off = onDark
-        ? Colors.white.withValues(alpha: 0.3)
-        : NytoColors.borderStrong;
+    final off = onDark ? Colors.white.withValues(alpha: 0.3) : NytoColors.borderStrong;
     return Semantics(
       label: '$filled of $total seats taken',
       child: Row(
@@ -1074,13 +869,7 @@ class NytoSeatDots extends StatelessWidget {
 
 /// Icon in a soft rounded tile — settings rows, info lines, goals.
 class NytoIconTile extends StatelessWidget {
-  const NytoIconTile({
-    super.key,
-    required this.icon,
-    this.size = 40,
-    this.accent = false,
-    this.color,
-  });
+  const NytoIconTile({super.key, required this.icon, this.size = 40, this.accent = false, this.color});
 
   final IconData icon;
   final double size;
@@ -1096,9 +885,7 @@ class NytoIconTile extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: color != null
-            ? color!.withValues(alpha: 0.1)
-            : (accent ? NytoColors.ctaTint : NytoColors.surfaceSoft),
+        color: color != null ? color!.withValues(alpha: 0.1) : (accent ? NytoColors.ctaTint : NytoColors.surfaceSoft),
         borderRadius: BorderRadius.circular(size * 0.32),
       ),
       child: Icon(icon, size: size * 0.48, color: fg),
@@ -1108,13 +895,7 @@ class NytoIconTile extends StatelessWidget {
 
 /// Icon + label + value line used in detail summaries (Where / When / Paid).
 class NytoInfoRow extends StatelessWidget {
-  const NytoInfoRow({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.value,
-    this.trailing,
-  });
+  const NytoInfoRow({super.key, required this.icon, required this.label, required this.value, this.trailing});
 
   final IconData icon;
   final String label;

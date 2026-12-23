@@ -1,5 +1,6 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:nyto_app/core/theme/ds_tokens.dart';
 import 'package:nyto_app/core/widgets/nyto_glass.dart';
 import 'package:nyto_app/core/widgets/nyto_ui.dart';
 
@@ -13,14 +14,7 @@ import 'package:nyto_app/core/widgets/nyto_ui.dart';
 /// Additions: [SettingsIntro], [SettingsNote], [SettingsToggleRow],
 /// [SettingsChoiceRow], [settingsMotion].
 class SettingsPageScaffold extends StatelessWidget {
-  const SettingsPageScaffold({
-    super.key,
-    required this.title,
-    required this.child,
-    this.footer,
-    this.actions,
-    this.showBack = true,
-  });
+  const SettingsPageScaffold({super.key, required this.title, required this.child, this.footer, this.actions, this.showBack = true});
 
   final String title;
   final Widget child;
@@ -30,18 +24,12 @@ class SettingsPageScaffold extends StatelessWidget {
   final List<Widget>? actions;
   final bool showBack;
 
-  static const double _sideSlot = 44;
+  static final double _sideSlot = 44;
 
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: NytoColors.ground,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
+      value: DsSystemUi.onLight,
       child: Scaffold(
         backgroundColor: NytoColors.ground,
         body: Stack(
@@ -53,20 +41,12 @@ class SettingsPageScaffold extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      NytoSpace.sm,
-                      NytoSpace.xxs,
-                      NytoSpace.sm,
-                      NytoSpace.xxs,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(NytoSpace.sm, NytoSpace.xxs, NytoSpace.sm, NytoSpace.xxs),
                     child: SizedBox(
                       height: 56,
                       child: Row(
                         children: [
-                          if (showBack)
-                            const NytoBackButton()
-                          else
-                            const SizedBox(width: _sideSlot),
+                          if (showBack) const NytoBackButton() else SizedBox(width: _sideSlot),
                           Expanded(
                             child: Semantics(
                               header: true,
@@ -79,10 +59,7 @@ class SettingsPageScaffold extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (actions != null && actions!.isNotEmpty)
-                            ...actions!
-                          else
-                            const SizedBox(width: _sideSlot),
+                          if (actions != null && actions!.isNotEmpty) ...actions! else SizedBox(width: _sideSlot),
                         ],
                       ),
                     ),
@@ -90,19 +67,12 @@ class SettingsPageScaffold extends StatelessWidget {
                   Expanded(child: child),
                   if (footer != null)
                     DecoratedBox(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         color: NytoColors.ground,
-                        border: Border(
-                          top: BorderSide(color: NytoColors.border),
-                        ),
+                        border: Border(top: BorderSide(color: NytoColors.border)),
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          NytoSpace.gutter,
-                          NytoSpace.sm,
-                          NytoSpace.gutter,
-                          NytoSpace.sm,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(NytoSpace.gutter, NytoSpace.sm, NytoSpace.gutter, NytoSpace.sm),
                         child: footer,
                       ),
                     ),
@@ -118,12 +88,7 @@ class SettingsPageScaffold extends StatelessWidget {
 
 /// Serif page intro under the top bar: optional eyebrow, title, one line.
 class SettingsIntro extends StatelessWidget {
-  const SettingsIntro({
-    super.key,
-    required this.title,
-    this.body,
-    this.eyebrow,
-  });
+  const SettingsIntro({super.key, required this.title, this.body, this.eyebrow});
 
   final String title;
   final String? body;
@@ -137,20 +102,11 @@ class SettingsIntro extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (eyebrow != null) ...[
-            Text(
-              eyebrow!.toUpperCase(),
-              style: NytoText.eyebrow.on(NytoColors.subtext),
-            ),
+            Text(eyebrow!.toUpperCase(), style: NytoText.eyebrow.on(NytoColors.subtext)),
             const SizedBox(height: NytoSpace.xs),
           ],
-          Semantics(
-            header: true,
-            child: Text(title, style: NytoText.title2),
-          ),
-          if (body != null) ...[
-            const SizedBox(height: NytoSpace.xs),
-            Text(body!, style: NytoText.callout),
-          ],
+          Semantics(header: true, child: Text(title, style: NytoText.title2)),
+          if (body != null) ...[const SizedBox(height: NytoSpace.xs), Text(body!, style: NytoText.callout)],
         ],
       ),
     );
@@ -181,12 +137,7 @@ class SettingsSectionLabel extends StatelessWidget {
 
 /// Soft green info card for honest notes ("saved on this device").
 class SettingsNote extends StatelessWidget {
-  const SettingsNote({
-    super.key,
-    required this.text,
-    this.title,
-    this.icon = Icons.info_outline_rounded,
-  });
+  const SettingsNote({super.key, required this.text, this.title, this.icon = Icons.info_outline_rounded});
 
   final String text;
   final String? title;
@@ -196,10 +147,7 @@ class SettingsNote extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
-      decoration: BoxDecoration(
-        color: NytoColors.ctaTint,
-        borderRadius: BorderRadius.circular(NytoRadius.input),
-      ),
+      decoration: BoxDecoration(color: NytoColors.ctaTint, borderRadius: BorderRadius.circular(NytoRadius.input)),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -213,21 +161,12 @@ class SettingsNote extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (title != null) ...[
-                  Text(
-                    title!,
-                    style: NytoText.label.copyWith(
-                      fontSize: 14,
-                      color: NytoColors.ctaDeep,
-                    ),
-                  ),
+                  Text(title!, style: NytoText.label.copyWith(fontSize: 14, color: NytoColors.ctaDeep)),
                   const SizedBox(height: 3),
                 ],
                 Text(
                   text,
-                  style: NytoText.footnote.copyWith(
-                    fontWeight: FontWeight.w400,
-                    color: NytoColors.ctaDeep,
-                  ),
+                  style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400, color: NytoColors.ctaDeep),
                 ),
               ],
             ),
@@ -241,11 +180,7 @@ class SettingsNote extends StatelessWidget {
 /// White grouped card. Rows sit edge to edge so their press highlight
 /// reaches the rounded corners; hairlines start after the icon tile.
 class SettingsGlassGroup extends StatelessWidget {
-  const SettingsGlassGroup({
-    super.key,
-    required this.children,
-    this.dividerIndent = 68,
-  });
+  const SettingsGlassGroup({super.key, required this.children, this.dividerIndent = 68});
 
   final List<Widget> children;
 
@@ -266,11 +201,7 @@ class SettingsGlassGroup extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              children[i],
-              if (i < children.length - 1)
-                NytoDivider(indent: dividerIndent),
-            ],
+            for (var i = 0; i < children.length; i++) ...[children[i], if (i < children.length - 1) NytoDivider(indent: dividerIndent)],
           ],
         ),
       ),
@@ -372,54 +303,29 @@ class SettingsNavRow extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
               child: Row(
                 children: [
-                  NytoIconTile(
-                    icon: icon,
-                    size: 38,
-                    accent: tileColor == null,
-                    color: tileColor,
-                  ),
+                  NytoIconTile(icon: icon, size: 38, accent: tileColor == null, color: tileColor),
                   const SizedBox(width: 14),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: NytoText.bodyStrong.on(labelColor),
-                        ),
+                        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: NytoText.bodyStrong.on(labelColor)),
                         if (subtitle != null) ...[
                           const SizedBox(height: 2),
                           Text(
                             subtitle!,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: NytoText.footnote.copyWith(
-                              fontWeight: FontWeight.w400,
-                            ),
+                            style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  if (value != null) ...[
-                    const SizedBox(width: NytoSpace.xs),
-                    Text(value!, style: NytoText.callout),
-                  ],
-                  if (trailing != null) ...[
-                    const SizedBox(width: NytoSpace.xs),
-                    trailing!,
-                  ],
-                  if (showChevron) ...[
-                    const SizedBox(width: 2),
-                    const Icon(
-                      Icons.chevron_right_rounded,
-                      size: 22,
-                      color: NytoColors.muted,
-                    ),
-                  ],
+                  if (value != null) ...[const SizedBox(width: NytoSpace.xs), Text(value!, style: NytoText.callout)],
+                  if (trailing != null) ...[const SizedBox(width: NytoSpace.xs), trailing!],
+                  if (showChevron) ...[const SizedBox(width: 2), Icon(Icons.chevron_right_rounded, size: 22, color: NytoColors.muted)],
                 ],
               ),
             ),
@@ -471,22 +377,13 @@ class SettingsToggleRow extends StatelessWidget {
                         Text(label, style: NytoText.bodyStrong),
                         if (subtitle != null) ...[
                           const SizedBox(height: 2),
-                          Text(
-                            subtitle!,
-                            style: NytoText.footnote.copyWith(
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
+                          Text(subtitle!, style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400)),
                         ],
                       ],
                     ),
                   ),
                   const SizedBox(width: NytoSpace.xs),
-                  Switch.adaptive(
-                    value: value,
-                    onChanged: onChanged,
-                    activeTrackColor: NytoColors.cta,
-                  ),
+                  Switch.adaptive(value: value, onChanged: onChanged, activeTrackColor: NytoColors.cta),
                 ],
               ),
             ),
@@ -523,11 +420,7 @@ class SettingsChoiceRow extends StatelessWidget {
       button: true,
       selected: selected,
       enabled: available,
-      label: [
-        label,
-        ?subtitle,
-        if (!available) 'not available yet',
-      ].join(', '),
+      label: [label, ?subtitle, if (!available) 'not available yet'].join(', '),
       excludeSemantics: true,
       child: _RowPressable(
         onTap: onTap,
@@ -542,50 +435,23 @@ class SettingsChoiceRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        label,
-                        style: NytoText.bodyStrong.on(
-                          available ? NytoColors.headline : NytoColors.subtext,
-                        ),
-                      ),
+                      Text(label, style: NytoText.bodyStrong.on(available ? NytoColors.headline : NytoColors.subtext)),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: NytoText.footnote.copyWith(
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
+                        Text(subtitle!, style: NytoText.footnote.copyWith(fontWeight: FontWeight.w400)),
                       ],
                     ],
                   ),
                 ),
                 const SizedBox(width: NytoSpace.sm),
                 if (!available)
-                  NytoTag(
-                    unavailableLabel,
-                    tone: NytoTagTone.outline,
-                    dense: true,
-                  )
+                  NytoTag(unavailableLabel, tone: NytoTagTone.outline, dense: true)
                 else
                   AnimatedSwitcher(
-                    duration: settingsMotion(
-                      context,
-                      const Duration(milliseconds: 180),
-                    ),
+                    duration: settingsMotion(context, const Duration(milliseconds: 180)),
                     child: selected
-                        ? const Icon(
-                            Icons.check_circle_rounded,
-                            key: ValueKey('on'),
-                            size: 24,
-                            color: NytoColors.cta,
-                          )
-                        : const Icon(
-                            Icons.radio_button_unchecked_rounded,
-                            key: ValueKey('off'),
-                            size: 24,
-                            color: NytoColors.borderStrong,
-                          ),
+                        ? const Icon(Icons.check_circle_rounded, key: ValueKey('on'), size: 24, color: NytoColors.cta)
+                        : Icon(Icons.radio_button_unchecked_rounded, key: ValueKey('off'), size: 24, color: NytoColors.borderStrong),
                   ),
               ],
             ),
@@ -597,13 +463,7 @@ class SettingsChoiceRow extends StatelessWidget {
 }
 
 class SettingsPrimaryButton extends StatelessWidget {
-  const SettingsPrimaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.enabled = true,
-    this.loading = false,
-  });
+  const SettingsPrimaryButton({super.key, required this.label, required this.onPressed, this.enabled = true, this.loading = false});
 
   final String label;
   final VoidCallback? onPressed;
@@ -612,19 +472,13 @@ class SettingsPrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NytoButton(
-      label: label,
-      loading: loading,
-      onPressed: enabled ? onPressed : null,
-    );
+    return NytoButton(label: label, loading: loading, onPressed: enabled ? onPressed : null);
   }
 }
 
 /// [base] normally, zero when the user asked the OS to reduce motion.
 Duration settingsMotion(BuildContext context, Duration base) {
-  return MediaQuery.maybeDisableAnimationsOf(context) ?? false
-      ? Duration.zero
-      : base;
+  return MediaQuery.maybeDisableAnimationsOf(context) ?? false ? Duration.zero : base;
 }
 
 /// Pushes a settings page with a short fade + 4% slide (260ms easeOutCubic).
@@ -635,26 +489,17 @@ Future<T?> openSettingsPage<T>(BuildContext context, Widget page) {
     PageRouteBuilder<T>(
       pageBuilder: (_, animation, __) => page,
       transitionsBuilder: (_, animation, __, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
+        final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
         return FadeTransition(
           opacity: curved,
           child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.04, 0),
-              end: Offset.zero,
-            ).animate(curved),
+            position: Tween<Offset>(begin: const Offset(0.04, 0), end: Offset.zero).animate(curved),
             child: child,
           ),
         );
       },
-      transitionDuration:
-          reduce ? Duration.zero : const Duration(milliseconds: 260),
-      reverseTransitionDuration:
-          reduce ? Duration.zero : const Duration(milliseconds: 200),
+      transitionDuration: reduce ? Duration.zero : const Duration(milliseconds: 260),
+      reverseTransitionDuration: reduce ? Duration.zero : const Duration(milliseconds: 200),
     ),
   );
 }

@@ -176,7 +176,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
 
   Widget _header(PrivateThread t) => Container(
     padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 6, 8, 8),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: DsColors.card,
       border: Border(bottom: BorderSide(color: DsColors.border)),
     ),
@@ -239,7 +239,7 @@ class _DecisionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: EdgeInsets.fromLTRB(16, 14, 16, 14 + MediaQuery.paddingOf(context).bottom),
-    decoration: const BoxDecoration(
+    decoration: BoxDecoration(
       color: DsColors.card,
       border: Border(top: BorderSide(color: DsColors.border)),
     ),

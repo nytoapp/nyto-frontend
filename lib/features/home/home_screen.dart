@@ -142,14 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final navHeight = _NavBar.height + MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
-        systemNavigationBarContrastEnforced: false,
-      ),
+      value: DsSystemUi.onLight,
       child: Theme(
         data: DsTheme.of(Theme.of(context)),
         child: Scaffold(
@@ -218,8 +211,8 @@ class _NavBar extends StatelessWidget {
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
-          decoration: const BoxDecoration(
-            color: Color(0xF2FFFFFF),
+          decoration: BoxDecoration(
+            color: DsColors.card.withValues(alpha: 0.95),
             border: Border(top: BorderSide(color: DsColors.border)),
           ),
           padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),

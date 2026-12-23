@@ -327,7 +327,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         SliverToBoxAdapter(
           child: reveal(
             _Section(
-              header: const DsSectionHeader(
+              header: DsSectionHeader(
                 eyebrow: 'This weekend',
                 eyebrowIcon: LucideIcons.calendarHeart,
                 eyebrowColor: DsColors.amberDeep,

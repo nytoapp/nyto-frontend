@@ -184,7 +184,7 @@ class _ClubScreenState extends State<ClubScreen> {
           padding: const EdgeInsets.all(18),
           child: Row(
             children: [
-              const Icon(LucideIcons.calendarClock, color: DsColors.muted),
+              Icon(LucideIcons.calendarClock, color: DsColors.muted),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -373,7 +373,7 @@ class _NextPlanCard extends StatelessWidget {
           const SizedBox(width: 8),
           loading
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+              : Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
         ],
       ),
     );

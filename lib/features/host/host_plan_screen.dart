@@ -681,7 +681,7 @@ class _WhenPicker extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
         ],
       ),
     );
@@ -771,7 +771,7 @@ class _PriceFieldState extends State<_PriceField> {
         errorText: over ? 'Max ${NytoFormat.inr(widget.max)} per spot' : null,
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DsRadius.md),
-          borderSide: const BorderSide(color: DsColors.border),
+          borderSide: BorderSide(color: DsColors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DsRadius.md),
@@ -1073,7 +1073,7 @@ class _Problem extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(LucideIcons.calendarPlus, size: 40, color: DsColors.faint),
+          Icon(LucideIcons.calendarPlus, size: 40, color: DsColors.faint),
           const SizedBox(height: 14),
           Text(message, textAlign: TextAlign.center, style: DsText.callout),
           const SizedBox(height: 18),
@@ -1121,7 +1121,7 @@ class _AtLimitState extends State<_AtLimit> {
           child: IconButton(
             tooltip: 'Close',
             onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(LucideIcons.x, color: DsColors.ink),
+            icon: Icon(LucideIcons.x, color: DsColors.ink),
           ),
         ),
         const SizedBox(height: 12),
@@ -1220,7 +1220,7 @@ class _LivePlanRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              const Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
+              Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
             ],
           ),
         ),

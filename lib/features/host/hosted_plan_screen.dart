@@ -345,15 +345,15 @@ class _Door extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (state) {
-      DoorState.notYet => const _Banner(
+      DoorState.notYet => _Banner(
         icon: LucideIcons.doorClosed,
         color: DsColors.muted,
         text: 'Door check-in opens 2 hours before the start.',
       ),
-      DoorState.closed => const _Banner(icon: LucideIcons.doorClosed, color: DsColors.muted, text: 'Door check-in has closed.'),
+      DoorState.closed => _Banner(icon: LucideIcons.doorClosed, color: DsColors.muted, text: 'Door check-in has closed.'),
       DoorState.open => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: DsColors.ink, borderRadius: BorderRadius.circular(DsRadius.lg)),
+        decoration: BoxDecoration(color: DsColors.panel, borderRadius: BorderRadius.circular(DsRadius.lg)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -444,7 +444,7 @@ class _GuestRow extends StatelessWidget {
             ),
           ),
           if (g.checkedIn)
-            const DsBadge.soft('Checked in', color: DsColors.emeraldSoft, fg: DsColors.emeraldDeep, icon: LucideIcons.check)
+            DsBadge.soft('Checked in', color: DsColors.emeraldSoft, fg: DsColors.emeraldDeep, icon: LucideIcons.check)
           else if (canCheckIn)
             DsButton('Check in', size: DsButtonSize.sm, loading: busy, onTap: busy ? null : onCheckIn),
         ],
@@ -494,7 +494,7 @@ class _CodeEntryState extends State<_CodeEntry> {
             fillColor: DsColors.card,
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DsRadius.md),
-              borderSide: const BorderSide(color: DsColors.border),
+              borderSide: BorderSide(color: DsColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DsRadius.md),

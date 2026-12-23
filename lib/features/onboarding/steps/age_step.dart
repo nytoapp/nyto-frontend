@@ -172,7 +172,7 @@ class _AgeStepState extends State<AgeStep> {
                           color: display != null ? DsColors.ink : DsColors.cream,
                           borderRadius: BorderRadius.circular(DsRadius.xs),
                         ),
-                        child: Icon(LucideIcons.calendarDays, size: 18, color: display != null ? Colors.white : DsColors.ink),
+                        child: Icon(LucideIcons.calendarDays, size: 18, color: display != null ? DsColors.onInk : DsColors.ink),
                       ),
                     ],
                   ),

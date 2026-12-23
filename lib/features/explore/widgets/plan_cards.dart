@@ -130,8 +130,8 @@ class InstantPlanCard extends StatelessWidget {
               const Spacer(),
               Container(
                 padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
-                decoration: const BoxDecoration(
-                  color: Color(0xB3FAF7F2),
+                decoration: BoxDecoration(
+                  color: DsColors.canvas.withValues(alpha: 0.7),
                   border: Border(top: BorderSide(color: DsColors.border)),
                 ),
                 child: Row(

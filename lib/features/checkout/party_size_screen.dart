@@ -400,7 +400,7 @@ class _SquadOption extends StatelessWidget {
             MergeSemantics(
               child: Row(
                 children: [
-                  const Icon(LucideIcons.lockKeyhole, size: 18, color: DsColors.emeraldDeep),
+                  Icon(LucideIcons.lockKeyhole, size: 18, color: DsColors.emeraldDeep),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

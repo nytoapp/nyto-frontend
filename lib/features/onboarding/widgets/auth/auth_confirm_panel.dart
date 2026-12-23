@@ -48,7 +48,7 @@ class AuthConfirmPanel extends StatelessWidget {
                           width: 52,
                           height: 52,
                           alignment: Alignment.center,
-                          decoration: const BoxDecoration(shape: BoxShape.circle, color: DsColors.cream),
+                          decoration: BoxDecoration(shape: BoxShape.circle, color: DsColors.cream),
                           child: Text(initial, style: DsText.title2.copyWith(color: DsColors.ink)),
                         ),
                         Positioned(
@@ -84,7 +84,7 @@ class AuthConfirmPanel extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const Icon(Icons.check_circle_rounded, color: DsColors.ink, size: 22),
+                    Icon(Icons.check_circle_rounded, color: DsColors.ink, size: 22),
                   ],
                 ),
               ),

@@ -10,20 +10,13 @@ import 'package:nyto_app/features/settings/settings_chrome.dart';
 /// [category] pre-selects one of BOOKING, PAYMENT, DOOR, NIGHT, FEEDBACK,
 /// OTHER. API errors are shown verbatim; success is a real confirmation with
 /// the ticket reference.
-Future<void> showOpenTicketSheet(
-  BuildContext context, {
-  String category = 'OTHER',
-  String? subject,
-}) async {
+Future<void> showOpenTicketSheet(BuildContext context, {String category = 'OTHER', String? subject}) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     useSafeArea: true,
-    builder: (ctx) => _OpenTicketSheet(
-      initialCategory: category,
-      initialSubject: subject,
-    ),
+    builder: (ctx) => _OpenTicketSheet(initialCategory: category, initialSubject: subject),
   );
 }
 
@@ -40,9 +33,7 @@ class _OpenTicketSheet extends StatefulWidget {
 class _OpenTicketSheetState extends State<_OpenTicketSheet> {
   late final _subject = TextEditingController(text: widget.initialSubject);
   final _message = TextEditingController();
-  late String _category = _categories.any((c) => c.$1 == widget.initialCategory)
-      ? widget.initialCategory
-      : 'OTHER';
+  late String _category = _categories.any((c) => c.$1 == widget.initialCategory) ? widget.initialCategory : 'OTHER';
   bool _busy = false;
   String? _error;
   bool _subjectMissing = false;
@@ -80,20 +71,14 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
     FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     try {
-      final json = await supportApi.createTicket(
-        subject: subject,
-        category: _category,
-        message: message,
-      );
+      final json = await supportApi.createTicket(subject: subject, category: _category, message: message);
       if (!mounted) return;
       final ticket = json['ticket'];
       final id = ticket is Map ? '${ticket['id'] ?? ''}' : '';
       HapticFeedback.mediumImpact();
       setState(() {
         _busy = false;
-        _reference = id.length >= 6
-            ? id.substring(id.length - 6).toUpperCase()
-            : (id.isEmpty ? '' : id.toUpperCase());
+        _reference = id.length >= 6 ? id.substring(id.length - 6).toUpperCase() : (id.isEmpty ? '' : id.toUpperCase());
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -114,9 +99,7 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
   Widget build(BuildContext context) {
     final mq = MediaQuery.of(context);
     // Keyboard when open, otherwise the system navigation bar.
-    final inset = mq.viewInsets.bottom > mq.viewPadding.bottom
-        ? mq.viewInsets.bottom
-        : mq.viewPadding.bottom;
+    final inset = mq.viewInsets.bottom > mq.viewPadding.bottom ? mq.viewInsets.bottom : mq.viewPadding.bottom;
     return AnimatedPadding(
       duration: settingsMotion(context, const Duration(milliseconds: 180)),
       curve: Curves.easeOutCubic,
@@ -125,11 +108,7 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
         duration: settingsMotion(context, const Duration(milliseconds: 220)),
         switchInCurve: Curves.easeOutCubic,
         child: _reference != null
-            ? _SentView(
-                key: const ValueKey('sent'),
-                reference: _reference!,
-                onDone: () => Navigator.of(context).pop(),
-              )
+            ? _SentView(key: const ValueKey('sent'), reference: _reference!, onDone: () => Navigator.of(context).pop())
             : _buildForm(),
       ),
     );
@@ -138,20 +117,12 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
   Widget _buildForm() {
     return SingleChildScrollView(
       key: const ValueKey('form'),
-      padding: const EdgeInsets.fromLTRB(
-        NytoSpace.xl,
-        0,
-        NytoSpace.xl,
-        NytoSpace.xl,
-      ),
+      padding: const EdgeInsets.fromLTRB(NytoSpace.xl, 0, NytoSpace.xl, NytoSpace.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            header: true,
-            child: Text('Contact NYTO', style: NytoText.title2),
-          ),
+          Semantics(header: true, child: Text('Contact NYTO', style: NytoText.title2)),
           const SizedBox(height: NytoSpace.xs),
           Text(
             'Tell us what’s going on. A person on the NYTO team reads every '
@@ -213,18 +184,10 @@ class _OpenTicketSheetState extends State<_OpenTicketSheet> {
           ),
           if (_error != null) ...[
             const SizedBox(height: NytoSpace.sm),
-            NytoErrorBanner(
-              title: 'Message not sent',
-              message: _error!,
-              onDismiss: () => setState(() => _error = null),
-            ),
+            NytoErrorBanner(title: 'Message not sent', message: _error!, onDismiss: () => setState(() => _error = null)),
           ],
           const SizedBox(height: NytoSpace.lg),
-          NytoButton(
-            label: _busy ? 'Sending' : 'Send message',
-            loading: _busy,
-            onPressed: _submit,
-          ),
+          NytoButton(label: _busy ? 'Sending' : 'Send message', loading: _busy, onPressed: _submit),
         ],
       ),
     );
@@ -240,12 +203,7 @@ class _SentView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        NytoSpace.xl,
-        NytoSpace.xs,
-        NytoSpace.xl,
-        NytoSpace.xl,
-      ),
+      padding: const EdgeInsets.fromLTRB(NytoSpace.xl, NytoSpace.xs, NytoSpace.xl, NytoSpace.xl),
       child: Semantics(
         liveRegion: true,
         child: Column(
@@ -254,39 +212,18 @@ class _SentView extends StatelessWidget {
             Container(
               width: 64,
               height: 64,
-              decoration: const BoxDecoration(
-                color: NytoColors.ctaTint,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.check_rounded,
-                size: 32,
-                color: NytoColors.cta,
-              ),
+              decoration: BoxDecoration(color: NytoColors.ctaTint, shape: BoxShape.circle),
+              child: const Icon(Icons.check_rounded, size: 32, color: NytoColors.cta),
             ),
             const SizedBox(height: NytoSpace.lg),
-            Text(
-              'Message sent',
-              textAlign: TextAlign.center,
-              style: NytoText.title2,
-            ),
+            Text('Message sent', textAlign: TextAlign.center, style: NytoText.title2),
             const SizedBox(height: NytoSpace.xs),
-            Text(
-              'The NYTO team has it and will get back to you.',
-              textAlign: TextAlign.center,
-              style: NytoText.callout,
-            ),
+            Text('The NYTO team has it and will get back to you.', textAlign: TextAlign.center, style: NytoText.callout),
             if (reference.isNotEmpty) ...[
               const SizedBox(height: NytoSpace.lg),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: NytoSpace.md,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: NytoColors.surfaceSoft,
-                  borderRadius: BorderRadius.circular(NytoRadius.sm),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: NytoSpace.md, vertical: 10),
+                decoration: BoxDecoration(color: NytoColors.surfaceSoft, borderRadius: BorderRadius.circular(NytoRadius.sm)),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

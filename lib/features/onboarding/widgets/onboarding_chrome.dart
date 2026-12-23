@@ -42,13 +42,7 @@ class OnboardingScaffold extends StatelessWidget {
     final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: DsColors.canvas,
-        systemNavigationBarIconBrightness: Brightness.dark,
-      ),
+      value: DsSystemUi.onLight,
       // Text fields, pickers and sheets inside every step pick up the app-wide
       // design system, not the legacy theme.
       child: Theme(
@@ -72,9 +66,7 @@ class OnboardingScaffold extends StatelessWidget {
                             LucideIcons.arrowLeft,
                             size: 44,
                             tooltip: 'Back',
-                            onTap:
-                                onBack ??
-                                () => Navigator.of(context).maybePop(),
+                            onTap: onBack ?? () => Navigator.of(context).maybePop(),
                           )
                         else
                           const SizedBox(width: 44, height: 44),
@@ -83,10 +75,7 @@ class OnboardingScaffold extends StatelessWidget {
                           child: showProgress
                               ? Semantics(
                                   label: 'Step $shownStep of $total',
-                                  child: OnboardingProgressBar(
-                                    progress: progress,
-                                    from: previous,
-                                  ),
+                                  child: OnboardingProgressBar(progress: progress, from: previous),
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -98,13 +87,7 @@ class OnboardingScaffold extends StatelessWidget {
                                   child: Text(
                                     '$shownStep/$total',
                                     textAlign: TextAlign.right,
-                                    style: DsText.micro
-                                        .c(DsColors.muted)
-                                        .copyWith(
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
+                                    style: DsText.micro.c(DsColors.muted).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
                                   ),
                                 )
                               : null,
@@ -123,15 +106,13 @@ class OnboardingScaffold extends StatelessWidget {
                 ),
                 if (footer != null)
                   DecoratedBox(
-                    decoration: const BoxDecoration(color: DsColors.canvas),
+                    decoration: BoxDecoration(color: DsColors.canvas),
                     child: Padding(
                       padding: EdgeInsets.fromLTRB(
                         24,
                         NytoSpace.sm,
                         24,
-                        keyboardUp && resizeForKeyboard
-                            ? NytoSpace.sm
-                            : NytoSpace.md + bottomSafe,
+                        keyboardUp && resizeForKeyboard ? NytoSpace.sm : NytoSpace.md + bottomSafe,
                       ),
                       child: footer!,
                     ),
@@ -181,17 +162,12 @@ class OnboardingProgressBar extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            const ColoredBox(color: DsColors.cream),
+            ColoredBox(color: DsColors.cream),
             FractionallySizedBox(
               alignment: Alignment.centerLeft,
               widthFactor: value.clamp(0.0, 1.0),
               child: const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: DsGradients.brand,
-                  borderRadius: BorderRadius.all(
-                    Radius.circular(DsRadius.pill),
-                  ),
-                ),
+                decoration: BoxDecoration(gradient: DsGradients.brand, borderRadius: BorderRadius.all(Radius.circular(DsRadius.pill))),
               ),
             ),
           ],
@@ -218,26 +194,15 @@ class OnboardingTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (eyebrow != null) ...[
-          NytoReveal(
-            child: Text(
-              eyebrow!.toUpperCase(),
-              style: DsText.eyebrow.c(DsColors.terracotta),
-            ),
-          ),
+          NytoReveal(child: Text(eyebrow!.toUpperCase(), style: DsText.eyebrow.c(DsColors.terracotta))),
           const SizedBox(height: NytoSpace.sm),
         ],
         NytoReveal(
-          child: Semantics(
-            header: true,
-            child: Text(text, style: DsText.title1.c(DsColors.ink)),
-          ),
+          child: Semantics(header: true, child: Text(text, style: DsText.title1.c(DsColors.ink))),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: NytoSpace.sm),
-          NytoReveal(
-            index: 1,
-            child: Text(subtitle!, style: DsText.body.c(DsColors.muted)),
-          ),
+          NytoReveal(index: 1, child: Text(subtitle!, style: DsText.body.c(DsColors.muted))),
         ],
       ],
     );
@@ -246,14 +211,7 @@ class OnboardingTitle extends StatelessWidget {
 
 /// The one ink pill per screen.
 class NytoPrimaryButton extends StatelessWidget {
-  const NytoPrimaryButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.enabled = true,
-    this.loading = false,
-    this.icon,
-  });
+  const NytoPrimaryButton({super.key, required this.label, required this.onPressed, this.enabled = true, this.loading = false, this.icon});
 
   final String label;
   final VoidCallback? onPressed;
@@ -266,23 +224,13 @@ class NytoPrimaryButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = enabled && onPressed != null;
-    return DsButton(
-      label,
-      icon: icon,
-      loading: loading,
-      expand: true,
-      onTap: active ? onPressed : null,
-    );
+    return DsButton(label, icon: icon, loading: loading, expand: true, onTap: active ? onPressed : null);
   }
 }
 
 /// Quiet secondary action under the primary pill ("Maybe later").
 class NytoGhostButton extends StatelessWidget {
-  const NytoGhostButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-  });
+  const NytoGhostButton({super.key, required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback onPressed;
@@ -298,9 +246,7 @@ class NytoGhostButton extends StatelessWidget {
         onTap: onPressed,
         child: SizedBox(
           height: 48,
-          child: Center(
-            child: Text(label, style: DsText.button.c(DsColors.muted)),
-          ),
+          child: Center(child: Text(label, style: DsText.button.c(DsColors.muted))),
         ),
       ),
     );
@@ -317,26 +263,13 @@ Route<T> onboardingRoute<T>(Widget page) {
       if (MediaQuery.disableAnimationsOf(context)) {
         return FadeTransition(opacity: animation, child: child);
       }
-      final enter = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      final leave = CurvedAnimation(
-        parent: secondaryAnimation,
-        curve: Curves.easeOutCubic,
-      );
+      final enter = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic, reverseCurve: Curves.easeInCubic);
+      final leave = CurvedAnimation(parent: secondaryAnimation, curve: Curves.easeOutCubic);
       return FadeTransition(
         opacity: enter,
         child: SlideTransition(
-          position: Tween<Offset>(
-            begin: const Offset(0, 0.03),
-            end: Offset.zero,
-          ).animate(enter),
-          child: FadeTransition(
-            opacity: Tween<double>(begin: 1, end: 0.6).animate(leave),
-            child: child,
-          ),
+          position: Tween<Offset>(begin: const Offset(0, 0.03), end: Offset.zero).animate(enter),
+          child: FadeTransition(opacity: Tween<double>(begin: 1, end: 0.6).animate(leave), child: child),
         ),
       );
     },

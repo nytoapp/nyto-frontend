@@ -13,13 +13,7 @@ import 'package:video_player/video_player.dart';
 
 /// Screen 2 — cinematic welcome: 4-clip carousel, synced copy, CTA stack.
 class WelcomeScreen extends StatefulWidget {
-  const WelcomeScreen({
-    super.key,
-    this.preloadedSession,
-    this.preloadedFirst,
-    this.preloadedAssetPath,
-    this.fromSplashHandoff = false,
-  });
+  const WelcomeScreen({super.key, this.preloadedSession, this.preloadedFirst, this.preloadedAssetPath, this.fromSplashHandoff = false});
 
   /// Full carousel warmed on splash (preferred).
   final WelcomeCarouselSession? preloadedSession;
@@ -35,8 +29,7 @@ class WelcomeScreen extends StatefulWidget {
   State<WelcomeScreen> createState() => _WelcomeScreenState();
 }
 
-class _WelcomeScreenState extends State<WelcomeScreen>
-    with TickerProviderStateMixin, WidgetsBindingObserver {
+class _WelcomeScreenState extends State<WelcomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   WelcomeCarouselSession? _session;
   WelcomeCarouselController? _carousel;
   bool _useVideo = false;
@@ -48,10 +41,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _enter = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 520),
-    );
+    _enter = AnimationController(vsync: this, duration: const Duration(milliseconds: 520));
     _setSystemUi();
     _uiReady = true;
     _enter.value = 1;
@@ -65,38 +55,23 @@ class _WelcomeScreenState extends State<WelcomeScreen>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _revealUi();
       });
-    } else if (widget.fromSplashHandoff &&
-        widget.preloadedFirst != null &&
-        widget.preloadedFirst!.value.isInitialized) {
-      _primeHandoffFromSplash(
-        widget.preloadedFirst!,
-        widget.preloadedAssetPath,
-      );
+    } else if (widget.fromSplashHandoff && widget.preloadedFirst != null && widget.preloadedFirst!.value.isInitialized) {
+      _primeHandoffFromSplash(widget.preloadedFirst!, widget.preloadedAssetPath);
       _ownsSession = true;
       _uiReady = true;
       _enter.value = 1.0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        unawaited(_loadFullCarouselInBackground(
-          widget.preloadedFirst!,
-          widget.preloadedAssetPath,
-        ));
+        unawaited(_loadFullCarouselInBackground(widget.preloadedFirst!, widget.preloadedAssetPath));
       });
-    } else if (widget.preloadedFirst != null &&
-        widget.preloadedFirst!.value.isInitialized) {
-      unawaited(_bootstrapWithFirstClip(
-        widget.preloadedFirst!,
-        widget.preloadedAssetPath,
-      ));
+    } else if (widget.preloadedFirst != null && widget.preloadedFirst!.value.isInitialized) {
+      unawaited(_bootstrapWithFirstClip(widget.preloadedFirst!, widget.preloadedAssetPath));
     } else {
       unawaited(_bootMedia());
     }
   }
 
-  void _primeHandoffFromSplash(
-    VideoPlayerController first,
-    String? assetPath,
-  ) {
+  void _primeHandoffFromSplash(VideoPlayerController first, String? assetPath) {
     WelcomeClipConfig clip = WelcomeVideoClip.clips.first;
     if (assetPath != null) {
       for (final c in WelcomeVideoClip.clips) {
@@ -106,31 +81,19 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         }
       }
     }
-    _session = WelcomeCarouselSession(
-      clips: [clip],
-      controllers: [first],
-    );
+    _session = WelcomeCarouselSession(clips: [clip], controllers: [first]);
     _ownsSession = false;
     _useVideo = true;
     _startCarousel();
   }
 
-  Future<void> _bootstrapWithFirstClip(
-    VideoPlayerController first,
-    String? assetPath,
-  ) async {
+  Future<void> _bootstrapWithFirstClip(VideoPlayerController first, String? assetPath) async {
     final available = await WelcomeVideoClip.availableClips();
     if (!mounted || available.isEmpty) return;
 
-    final clip = available.firstWhere(
-      (c) => assetPath == null || c.assetPath == assetPath,
-      orElse: () => available.first,
-    );
+    final clip = available.firstWhere((c) => assetPath == null || c.assetPath == assetPath, orElse: () => available.first);
 
-    _session = WelcomeCarouselSession(
-      clips: [clip],
-      controllers: [first],
-    );
+    _session = WelcomeCarouselSession(clips: [clip], controllers: [first]);
     _ownsSession = false;
     _useVideo = true;
     _startCarousel();
@@ -141,14 +104,8 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     unawaited(_loadFullCarouselInBackground(first, assetPath));
   }
 
-  Future<void> _loadFullCarouselInBackground(
-    VideoPlayerController first,
-    String? assetPath,
-  ) async {
-    final full = await WelcomeVideoClip.createCarousel(
-      preloadedFirst: first,
-      preloadedAssetPath: assetPath,
-    );
+  Future<void> _loadFullCarouselInBackground(VideoPlayerController first, String? assetPath) async {
+    final full = await WelcomeVideoClip.createCarousel(preloadedFirst: first, preloadedAssetPath: assetPath);
     if (!mounted || full == null) return;
 
     final currentCount = _session?.controllers.length ?? 0;
@@ -187,29 +144,20 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     _primeHandoffFromSplash(warmed.controller, warmed.assetPath);
     _ownsSession = true;
     setState(() => _useVideo = true);
-    unawaited(_loadFullCarouselInBackground(
-      warmed.controller,
-      warmed.assetPath,
-    ));
+    unawaited(_loadFullCarouselInBackground(warmed.controller, warmed.assetPath));
   }
 
   void _startCarousel() {
     final session = _session;
     if (session == null) return;
     _carousel?.dispose();
-    _carousel = WelcomeCarouselController(
-      session: session,
-      vsync: this,
-    );
+    _carousel = WelcomeCarouselController(session: session, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _carousel?.resumePlayback();
     });
   }
 
-  Future<void> _disposeSession(
-    WelcomeCarouselSession session, {
-    VideoPlayerController? keep,
-  }) async {
+  Future<void> _disposeSession(WelcomeCarouselSession session, {VideoPlayerController? keep}) async {
     await WelcomeVideoClip.disposeSession(session, keep: keep);
   }
 
@@ -224,9 +172,7 @@ class _WelcomeScreenState extends State<WelcomeScreen>
   }
 
   void _goSignIn() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const SignInScreen()),
-    );
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SignInScreen()));
   }
 
   @override
@@ -267,63 +213,46 @@ class _WelcomeScreenState extends State<WelcomeScreen>
         body: Stack(
           fit: StackFit.expand,
           children: [
-            if (carousel != null && _useVideo)
-              _CarouselBackdrop(carousel: carousel)
-            else
-              const ColoredBox(color: Color(0xFF05070A)),
+            if (carousel != null && _useVideo) _CarouselBackdrop(carousel: carousel) else const ColoredBox(color: Color(0xFF05070A)),
             // The scrim and CTAs always render: if the clips fail to decode,
             // the guest must still be able to get started or sign in.
             const _CinematicScrim(),
             SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _TopBar(carousel: _useVideo ? carousel : null),
-                      const Spacer(),
-                      AnimatedBuilder(
-                        animation: _enter,
-                        builder: (context, child) {
-                          return Opacity(
-                            opacity: _uiReady ? fade.value : 0,
-                            child: Transform.translate(
-                              offset: Offset(0, lift.value),
-                              child: child,
-                            ),
-                          );
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (carousel != null && _useVideo)
-                              _SlideCopy(carousel: carousel)
-                            else
-                              _CopyBlock(
-                                headline:
-                                    WelcomeVideoClip.clips.first.headline,
-                                caption: WelcomeVideoClip.clips.first.caption,
-                              ),
-                            const SizedBox(height: NytoSpace.xxl),
-                            NytoButton(
-                              label: 'Get started',
-                              variant: NytoButtonVariant.onDark,
-                              onPressed: _goSignUp,
-                            ),
-                            const SizedBox(height: 10),
-                            _SecondaryCta(
-                              label: 'I already have an account',
-                              onTap: _goSignIn,
-                            ),
-                            const SizedBox(height: NytoSpace.md),
-                            const _LegalLine(),
-                          ],
-                        ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 10, 24, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _TopBar(carousel: _useVideo ? carousel : null),
+                    const Spacer(),
+                    AnimatedBuilder(
+                      animation: _enter,
+                      builder: (context, child) {
+                        return Opacity(
+                          opacity: _uiReady ? fade.value : 0,
+                          child: Transform.translate(offset: Offset(0, lift.value), child: child),
+                        );
+                      },
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (carousel != null && _useVideo)
+                            _SlideCopy(carousel: carousel)
+                          else
+                            _CopyBlock(headline: WelcomeVideoClip.clips.first.headline, caption: WelcomeVideoClip.clips.first.caption),
+                          const SizedBox(height: NytoSpace.xxl),
+                          NytoButton(label: 'Get started', variant: NytoButtonVariant.onDark, onPressed: _goSignUp),
+                          const SizedBox(height: 10),
+                          _SecondaryCta(label: 'I already have an account', onTap: _goSignIn),
+                          const SizedBox(height: NytoSpace.md),
+                          const _LegalLine(),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
+            ),
           ],
         ),
       ),
@@ -348,15 +277,8 @@ class _CarouselBackdrop extends StatelessWidget {
         return Stack(
           fit: StackFit.expand,
           children: [
-            _VideoFill(
-              controller: carousel.controllers[active],
-              opacity: 1 - t,
-            ),
-            if (carousel.isTransitioning)
-              _VideoFill(
-                controller: carousel.controllers[incoming],
-                opacity: t,
-              ),
+            _VideoFill(controller: carousel.controllers[active], opacity: 1 - t),
+            if (carousel.isTransitioning) _VideoFill(controller: carousel.controllers[incoming], opacity: t),
           ],
         );
       },
@@ -365,10 +287,7 @@ class _CarouselBackdrop extends StatelessWidget {
 }
 
 class _VideoFill extends StatefulWidget {
-  const _VideoFill({
-    required this.controller,
-    required this.opacity,
-  });
+  const _VideoFill({required this.controller, required this.opacity});
 
   final VideoPlayerController controller;
   final double opacity;
@@ -407,13 +326,13 @@ class _VideoFillState extends State<_VideoFill> {
   Widget build(BuildContext context) {
     final controller = widget.controller;
     if (!controller.value.isInitialized) {
-      return const ColoredBox(color: NytoColors.brandInk);
+      return ColoredBox(color: NytoColors.brandInk);
     }
 
     final vw = controller.value.size.width;
     final vh = controller.value.size.height;
     if (vw <= 0 || vh <= 0) {
-      return const ColoredBox(color: NytoColors.brandInk);
+      return ColoredBox(color: NytoColors.brandInk);
     }
 
     return Opacity(
@@ -424,11 +343,7 @@ class _VideoFillState extends State<_VideoFill> {
           child: FittedBox(
             fit: BoxFit.cover,
             clipBehavior: Clip.hardEdge,
-            child: SizedBox(
-              width: vw,
-              height: vh,
-              child: VideoPlayer(controller),
-            ),
+            child: SizedBox(width: vw, height: vh, child: VideoPlayer(controller)),
           ),
         ),
       ),
@@ -449,33 +364,19 @@ class _SlideCopy extends StatelessWidget {
       builder: (context, _) {
         final clip = carousel.clips[carousel.displayClipIndex];
 
-        return _CopyBlock(
-          key: ValueKey(carousel.displayClipIndex),
-          headline: clip.headline,
-          caption: clip.caption,
-        );
+        return _CopyBlock(key: ValueKey(carousel.displayClipIndex), headline: clip.headline, caption: clip.caption);
       },
     );
   }
 }
 
 class _CopyBlock extends StatelessWidget {
-  const _CopyBlock({
-    super.key,
-    required this.headline,
-    required this.caption,
-  });
+  const _CopyBlock({super.key, required this.headline, required this.caption});
 
   final String headline;
   final String caption;
 
-  static final _shadow = [
-    Shadow(
-      color: Colors.black.withValues(alpha: 0.35),
-      blurRadius: 16,
-      offset: const Offset(0, 2),
-    ),
-  ];
+  static final _shadow = [Shadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 2))];
 
   @override
   Widget build(BuildContext context) {
@@ -487,20 +388,12 @@ class _CopyBlock extends StatelessWidget {
           Text(
             headline,
             textAlign: TextAlign.center,
-            style: NytoText.display.copyWith(
-              fontSize: 36,
-              height: 1.1,
-              color: Colors.white,
-              shadows: _shadow,
-            ),
+            style: NytoText.display.copyWith(fontSize: 36, height: 1.1, color: Colors.white, shadows: _shadow),
           ),
           const SizedBox(height: NytoSpace.sm),
           NytoBalancedText(
             caption,
-            style: NytoText.body.copyWith(
-              color: Colors.white.withValues(alpha: 0.86),
-              shadows: _shadow,
-            ),
+            style: NytoText.body.copyWith(color: Colors.white.withValues(alpha: 0.86), shadows: _shadow),
           ),
         ],
       ),
@@ -560,10 +453,7 @@ class _SecondaryCta extends StatelessWidget {
             borderRadius: BorderRadius.circular(NytoRadius.pill),
             border: Border.all(color: Colors.white.withValues(alpha: 0.42)),
           ),
-          child: Text(
-            label,
-            style: NytoText.button.copyWith(color: Colors.white),
-          ),
+          child: Text(label, style: NytoText.button.copyWith(color: Colors.white)),
         ),
       ),
     );
@@ -577,14 +467,8 @@ class _LegalLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final base = NytoText.caption.copyWith(
-      height: 1.5,
-      color: Colors.white.withValues(alpha: 0.7),
-    );
-    final strong = base.copyWith(
-      color: Colors.white.withValues(alpha: 0.92),
-      fontWeight: FontWeight.w600,
-    );
+    final base = NytoText.caption.copyWith(height: 1.5, color: Colors.white.withValues(alpha: 0.7));
+    final strong = base.copyWith(color: Colors.white.withValues(alpha: 0.92), fontWeight: FontWeight.w600);
     return Text.rich(
       TextSpan(
         style: base,
@@ -668,8 +552,7 @@ class _StoryProgress extends StatefulWidget {
   State<_StoryProgress> createState() => _StoryProgressState();
 }
 
-class _StoryProgressState extends State<_StoryProgress>
-    with SingleTickerProviderStateMixin {
+class _StoryProgressState extends State<_StoryProgress> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker((_) {
     if (mounted) setState(() {});
   })..start();

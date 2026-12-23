@@ -11,6 +11,7 @@ import 'package:nyto_app/features/profile/interests_sheet.dart';
 import 'package:nyto_app/core/auth/providers/facebook_auth.dart';
 import 'package:nyto_app/core/auth/providers/google_auth.dart';
 import 'package:nyto_app/core/kyc/kyc_session.dart';
+import 'package:nyto_app/core/theme/ds_mode.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/profile/profile_name.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
@@ -18,8 +19,10 @@ import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
 import 'package:nyto_app/features/host/organizer_panel.dart';
 import 'package:nyto_app/features/splash/live_city_opening.dart';
+import 'package:nyto_app/features/splash/splash_screen.dart';
 import 'package:nyto_app/features/passes/data/passes_models.dart';
 import 'package:nyto_app/features/profile/plan_passport.dart';
+import 'package:nyto_app/features/profile/profile_widgets.dart';
 import 'package:nyto_app/features/settings/area_settings_screen.dart';
 import 'package:nyto_app/features/settings/help_center_screen.dart';
 import 'package:nyto_app/features/settings/help_topic_screen.dart';
@@ -315,14 +318,51 @@ class _ProfileTabState extends State<ProfileTab> {
     }
     // Not gated on `mounted`: signing out turns this tab into a guest
     // placeholder, so route through the app navigator instead.
-    await AppNavigator.resetTo(const LiveCityOpening());
+    await AppNavigator.resetTo(const SessionResume(guest: true));
   }
+
+  // ── Completeness ───────────────────────────────────────────────────────
+
+  /// What's still missing, in the order worth doing it.
+  List<({String label, IconData icon, Future<void> Function() action})> get _missing => [
+    if (_me?.name == null) (label: 'Add your first name', icon: LucideIcons.userRound, action: _editName),
+    if ((_me?.interests ?? const []).isEmpty) (label: 'Pick what you’re into', icon: LucideIcons.heart, action: _editInterests),
+    if (_me?.oneLiner == null) (label: 'Write your one-liner', icon: LucideIcons.quote, action: _editOneLiner),
+    if (!_verified) (label: 'Verify your identity', icon: LucideIcons.shieldCheck, action: _openVerify),
+  ];
+
+  double get _strength => (4 - _missing.length) / 4;
+
+  /// The settings page reads this state; bumping the tick rebuilds it after
+  /// an edit (language, area, verification) while it is open.
+  final _tick = ValueNotifier<int>(0);
+
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    _tick.value++;
+  }
+
+  @override
+  void dispose() {
+    _tick.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openSettings() => openSettingsPage<void>(
+    context,
+    ValueListenableBuilder<int>(
+      valueListenable: _tick,
+      builder: (_, _, _) => _SettingsPage(owner: this),
+    ),
+  );
 
   // ── Build ──────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final me = _me;
+    final missing = _missing;
     return ColoredBox(
       color: DsColors.canvas,
       child: RefreshIndicator(
@@ -330,59 +370,160 @@ class _ProfileTabState extends State<ProfileTab> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+          padding: const EdgeInsets.only(bottom: 120),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Semantics(header: true, child: Text('Profile', style: DsText.title1)),
+            ProfileHero(
+              name: me?.name,
+              verified: _verified,
+              place: LocationPrefs.profileSubtitle(_area),
+              energy: _energyLabel,
+              oneLiner: me?.oneLiner,
+              strength: me == null ? 0 : _strength,
+              mode: _mode,
+              onMode: (i) => setState(() => _mode = i),
+              onSettings: _openSettings,
+              onEditName: _editName,
+              onEditOneLiner: _editOneLiner,
             ),
-            const SizedBox(height: 14),
-            DsSegmented(items: const ['Personal', 'Organizer'], index: _mode, onChanged: (i) => setState(() => _mode = i)),
-            const SizedBox(height: 14),
-            if (_mode == 1)
-              const OrganizerPanel()
-            else ...[
-              if (me == null)
-                const DsCard(child: Column(children: [DsSkeleton(height: 56, radius: 16), SizedBox(height: 14), DsSkeleton(height: 40)]))
-              else
-                _IdentityCard(
-                  name: me.name,
-                  verified: _verified,
-                  place: LocationPrefs.profileSubtitle(_area),
-                  energy: _energyLabel,
-                  stats: _stats,
-                  oneLiner: me.oneLiner,
-                  onEditName: _editName,
-                  onEditOneLiner: _editOneLiner,
-                  onVerify: _openVerify,
-                ),
-              if (_error != null) ...[const SizedBox(height: 10), _ErrorStrip(message: _error!, onRetry: _load)],
-              const SizedBox(height: 12),
-              PlanPassportCard(name: me?.name, passport: _passport, stats: _stats),
-              const SizedBox(height: 12),
-              const _HostCard(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+              child: _mode == 1
+                  ? const OrganizerPanel()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_error != null) ...[_ErrorStrip(message: _error!, onRetry: _load), const SizedBox(height: 14)],
+                        ProfileStatsStrip(stats: _stats, peopleMet: _passport?.peopleMet),
+                        if (me != null && missing.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          ProfileStrengthCard(
+                            strength: _strength,
+                            next: missing.first.label,
+                            icon: missing.first.icon,
+                            onTap: missing.first.action,
+                          ),
+                        ],
+                        const SizedBox(height: 28),
+                        ProfileVibe(interests: me?.interests ?? const [], onEdit: _editInterests),
+                        const SizedBox(height: 28),
+                        ProfileMemories(passport: _passport),
+                        const SizedBox(height: 28),
+                        const ProfileSectionHeader(title: 'Quick actions'),
+                        const SizedBox(height: 12),
+                        ProfileQuickActions(
+                          onHost: () => HostPlanScreen.open(context),
+                          onInvite: _invite,
+                          onHelp: () => openSettingsPage<void>(context, const HelpCenterScreen()),
+                        ),
+                        const SizedBox(height: 32),
+                        const _VersionMark(),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Settings ───────────────────────────────────────────────────────────────
+
+/// Everything that is a setting rather than part of who you are: account,
+/// preferences, help, log out. Opened from the gear on Profile.
+class _SettingsPage extends StatelessWidget {
+  const _SettingsPage({required this.owner});
+
+  final _ProfileTabState owner;
+
+  @override
+  Widget build(BuildContext context) {
+    final o = owner;
+    final me = o._me;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: DsSystemUi.onLight,
+      child: Scaffold(
+        backgroundColor: DsColors.canvas,
+        body: SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            children: [
+              Row(
+                children: [
+                  Semantics(
+                    button: true,
+                    label: 'Back',
+                    excludeSemantics: true,
+                    child: NytoPressable(
+                      onTap: () => Navigator.of(context).maybePop(),
+                      scale: 0.92,
+                      child: Container(
+                        width: 46,
+                        height: 46,
+                        decoration: BoxDecoration(
+                          color: DsColors.card,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: DsColors.border),
+                        ),
+                        child: Icon(LucideIcons.arrowLeft, size: 20, color: DsColors.ink),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Semantics(header: true, child: Text('Settings', style: DsText.title2)),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _AccountCard(
+                name: me?.name,
+                signIn: o._signInLabel,
+                verified: o._verified,
+                onTap: () => openSettingsPage<void>(context, const LoginSecurityScreen()),
+              ),
+              const SizedBox(height: 22),
+              Padding(
+                padding: const EdgeInsets.only(left: 6, bottom: 8),
+                child: Text('APPEARANCE', style: DsText.eyebrow.copyWith(fontSize: 11, color: DsColors.muted)),
+              ),
+              const _AppearancePicker(),
               const SizedBox(height: 22),
               _Section('Account', [
                 _Row(
-                  icon: _verified ? LucideIcons.shieldCheck : LucideIcons.shield,
+                  icon: o._verified ? LucideIcons.shieldCheck : LucideIcons.shield,
+                  tint: DsColors.emerald,
                   label: 'Identity verification',
-                  subtitle: _verifyStatus,
-                  accent: _verified ? DsColors.emeraldDeep : null,
-                  onTap: _openVerify,
+                  subtitle: o._verifyStatus,
+                  accent: o._verified ? DsColors.emeraldDeep : null,
+                  onTap: o._openVerify,
                 ),
                 _Row(
                   icon: LucideIcons.lock,
+                  tint: DsColors.violet,
                   label: 'Login & security',
-                  subtitle: _signInLabel,
+                  subtitle: 'Sign-in method, delete account',
                   onTap: () => openSettingsPage<void>(context, const LoginSecurityScreen()),
                 ),
               ]),
               _Section('Preferences', [
-                _Row(icon: LucideIcons.heart, label: 'Your interests', subtitle: _interestsLabel, onTap: _editInterests),
-                _Row(icon: LucideIcons.mapPin, label: 'Location', subtitle: LocationPrefs.profileSubtitle(_area), onTap: _openLocation),
-                _Row(icon: LucideIcons.languages, label: 'App language', value: _language, onTap: _openLanguage),
+                _Row(
+                  icon: LucideIcons.heart,
+                  tint: DsColors.magenta,
+                  label: 'Your interests',
+                  subtitle: o._interestsLabel,
+                  onTap: o._editInterests,
+                ),
+                _Row(
+                  icon: LucideIcons.mapPin,
+                  tint: DsColors.terracotta,
+                  label: 'Location',
+                  subtitle: LocationPrefs.profileSubtitle(o._area),
+                  onTap: o._openLocation,
+                ),
+                _Row(icon: LucideIcons.languages, tint: DsColors.cobalt, label: 'App language', value: o._language, onTap: o._openLanguage),
                 _Row(
                   icon: LucideIcons.bell,
+                  tint: DsColors.amber,
                   label: 'Notifications',
                   subtitle: 'Choices saved on this device',
                   onTap: () => openSettingsPage<void>(context, const NotificationPreferencesScreen()),
@@ -391,12 +532,14 @@ class _ProfileTabState extends State<ProfileTab> {
               _Section('Help & feedback', [
                 _Row(
                   icon: LucideIcons.lifeBuoy,
+                  tint: DsColors.cobalt,
                   label: 'Help Center',
                   subtitle: 'Answers to common questions',
                   onTap: () => openSettingsPage<void>(context, const HelpCenterScreen()),
                 ),
                 _Row(
                   icon: LucideIcons.bookOpen,
+                  tint: DsColors.violet,
                   label: 'How NYTO works',
                   subtitle: 'Booking, chats and the plan itself',
                   onTap: () => openSettingsPage<void>(
@@ -406,34 +549,227 @@ class _ProfileTabState extends State<ProfileTab> {
                 ),
                 _Row(
                   icon: LucideIcons.messageSquare,
+                  tint: DsColors.emerald,
                   label: 'Contact NYTO',
                   subtitle: 'Send the team a message',
                   onTap: () => showOpenTicketSheet(context),
                 ),
-                _Row(icon: LucideIcons.userPlus, label: 'Invite friends', subtitle: 'Share NYTO with someone', onTap: _invite),
-                _Row(icon: LucideIcons.heart, label: 'Rate the app', onTap: () => showRateAppSheet(context)),
+                _Row(icon: LucideIcons.star, tint: DsColors.amber, label: 'Rate the app', onTap: () => showRateAppSheet(context)),
               ]),
+              const SizedBox(height: 4),
               DsButton(
-                _loggingOut ? 'Logging out' : 'Log out',
+                o._loggingOut ? 'Logging out' : 'Log out',
                 icon: LucideIcons.logOut,
                 style: DsButtonStyle.outline,
                 expand: true,
-                loading: _loggingOut,
-                onTap: _confirmLogOut,
+                loading: o._loggingOut,
+                onTap: o._confirmLogOut,
               ),
-              const SizedBox(height: 24),
-              Semantics(
-                label: 'NYTO version $_appVersion',
-                excludeSemantics: true,
-                child: Column(
+              const SizedBox(height: 28),
+              const _VersionMark(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whose account this is, at the top of Settings.
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({required this.name, required this.signIn, required this.verified, required this.onTap});
+
+  final String? name;
+  final String signIn;
+  final bool verified;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final initial = (name == null || name!.isEmpty) ? '?' : name!.characters.first.toUpperCase();
+    return DsCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: DsGradients.brandWide),
+            child: Text(initial, style: DsText.title3.copyWith(color: Colors.white, height: 1)),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    const Image(image: AssetImage('assets/brand/nyto_icon_ring_only.png'), width: 32, height: 32),
-                    const SizedBox(height: 6),
-                    Text('NYTO $_appVersion · Made in Hyderabad', style: DsText.micro.c(DsColors.faint)),
+                    Flexible(
+                      child: Text(name ?? 'Your account', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline),
+                    ),
+                    if (verified) ...[const SizedBox(width: 6), const Icon(LucideIcons.badgeCheck, size: 16, color: DsColors.emerald)],
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(signIn, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
+              ],
+            ),
+          ),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+        ],
+      ),
+    );
+  }
+}
+
+/// Light · Dark · Match phone, each a tiny preview of the screen it gives.
+class _AppearancePicker extends StatelessWidget {
+  const _AppearancePicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final current = DsMode.appearance;
+    return Row(
+      children: [
+        for (final (i, a) in DsAppearance.values.indexed) ...[
+          if (i > 0) const SizedBox(width: 10),
+          Expanded(
+            child: _AppearanceOption(appearance: a, selected: a == current),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _AppearanceOption extends StatelessWidget {
+  const _AppearanceOption({required this.appearance, required this.selected});
+
+  final DsAppearance appearance;
+  final bool selected;
+
+  String get _label => switch (appearance) {
+    DsAppearance.light => 'Light',
+    DsAppearance.dark => 'Dark',
+    DsAppearance.system => 'Auto',
+  };
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: appearance == DsAppearance.system ? 'Match the phone appearance' : '$_label appearance',
+    excludeSemantics: true,
+    child: NytoPressable(
+      onTap: () {
+        if (selected) return;
+        HapticFeedback.selectionClick();
+        DsMode.choose(appearance);
+      },
+      scale: 0.96,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+        decoration: BoxDecoration(
+          color: DsColors.card,
+          borderRadius: BorderRadius.circular(DsRadius.lg),
+          border: Border.all(color: selected ? DsColors.terracotta : DsColors.border, width: selected ? 2 : 1),
+        ),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 1.25,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: switch (appearance) {
+                  DsAppearance.light => const _MiniScreen(dark: false),
+                  DsAppearance.dark => const _MiniScreen(dark: true),
+                  DsAppearance.system => const Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: _MiniScreen(dark: false)),
+                      Expanded(child: _MiniScreen(dark: true)),
+                    ],
+                  ),
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? DsColors.terracotta : Colors.transparent,
+                    border: Border.all(color: selected ? DsColors.terracotta : DsColors.borderStrong, width: 1.5),
+                  ),
+                  child: selected ? const Icon(LucideIcons.check, size: 10, color: Colors.white) : null,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(_label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.labelSm),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// A tiny drawing of a NYTO screen in one mode.
+class _MiniScreen extends StatelessWidget {
+  const _MiniScreen({required this.dark});
+
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = dark ? const Color(0xFF0B0B10) : const Color(0xFFFAF7F2);
+    final card = dark ? const Color(0xFF1C1C24) : const Color(0xFFFFFFFF);
+    final line = dark ? const Color(0xFF34343F) : const Color(0xFFE5DED1);
+    return ColoredBox(
+      color: bg,
+      child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 26,
+              height: 5,
+              decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3)),
+            ),
+            const SizedBox(height: 5),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(6)),
+                padding: const EdgeInsets.all(5),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Container(
+                        decoration: BoxDecoration(gradient: DsGradients.brand, borderRadius: BorderRadius.circular(4)),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: 30,
+                      height: 4,
+                      decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(2)),
+                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -441,236 +777,24 @@ class _ProfileTabState extends State<ProfileTab> {
   }
 }
 
-// ── Pieces ─────────────────────────────────────────────────────────────────
-
-class _IdentityCard extends StatelessWidget {
-  const _IdentityCard({
-    required this.name,
-    required this.verified,
-    required this.place,
-    required this.energy,
-    required this.stats,
-    required this.oneLiner,
-    required this.onEditName,
-    required this.onEditOneLiner,
-    required this.onVerify,
-  });
-
-  final String? name;
-  final bool verified;
-  final String place;
-  final String? energy;
-  final ProfileStats? stats;
-  final String? oneLiner;
-  final VoidCallback onEditName;
-  final VoidCallback onEditOneLiner;
-  final VoidCallback onVerify;
+class _VersionMark extends StatelessWidget {
+  const _VersionMark();
 
   @override
-  Widget build(BuildContext context) {
-    final display = name ?? 'Add your name';
-    final initial = name == null || name!.isEmpty ? '?' : name!.characters.first.toUpperCase();
-    final reliability = stats?.reliabilityPct;
-
-    return DsCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [DsColors.terracotta, DsColors.magenta],
-                  ),
-                ),
-                child: Text(initial, style: DsText.title2.copyWith(color: Colors.white, height: 1)),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: onEditName,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              display,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: DsText.title3.copyWith(color: name == null ? DsColors.terracotta : DsColors.ink),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          if (verified)
-                            const Icon(LucideIcons.badgeCheck, size: 18, color: DsColors.emerald)
-                          else
-                            const Icon(LucideIcons.pencil, size: 14, color: DsColors.faint),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text('🇮🇳 $place', maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if (energy != null) _Pill('★ $energy', bg: DsColors.terracottaSoft, fg: DsColors.terracotta),
-                        if (reliability != null)
-                          _Pill('$reliability% reliable', bg: DsColors.emeraldSoft, fg: DsColors.emeraldDeep)
-                        else if (stats != null)
-                          _Pill(
-                            stats!.reliabilityNeeds == 1
-                                ? 'Reliability after 1 more plan'
-                                : 'Reliability after ${stats!.reliabilityNeeds} plans',
-                            bg: DsColors.cream,
-                            fg: DsColors.muted,
-                          ),
-                        if (!verified)
-                          GestureDetector(
-                            onTap: onVerify,
-                            child: const _Pill('Get verified ›', bg: DsColors.violetSoft, fg: DsColors.violet),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Divider(height: 1, color: DsColors.border),
-          const SizedBox(height: 12),
-          InkWell(
-            onTap: onEditOneLiner,
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('YOUR VIBE ONE-LINER', style: DsText.eyebrow.copyWith(fontSize: 10, color: DsColors.muted)),
-                        const SizedBox(height: 4),
-                        Text(
-                          oneLiner == null ? 'Add a line your group sees before the plan' : '“$oneLiner”',
-                          style: oneLiner == null ? DsText.caption.c(DsColors.terracotta) : DsText.body.copyWith(color: DsColors.ink),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(color: DsColors.cream, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.pencil, size: 15, color: DsColors.ink2),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill(this.text, {required this.bg, required this.fg});
-  final String text;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
-    child: Text(
-      text,
-      style: DsText.micro.copyWith(color: fg, fontWeight: FontWeight.w800),
-    ),
-  );
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.icon, required this.tone, required this.value, required this.label});
-  final IconData icon;
-  final Color tone;
-  final int? value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => DsCard(
-    padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => Semantics(
+    label: 'NYTO version $_appVersion',
+    excludeSemantics: true,
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: tone),
-        const SizedBox(height: 10),
-        if (value == null)
-          const DsSkeleton(width: 36, height: 26, radius: 8)
-        else
-          Text('$value', style: DsText.figure.copyWith(color: tone)),
-        const SizedBox(height: 4),
-        Text(label, style: DsText.caption),
+        const Image(image: AssetImage('assets/brand/nyto_icon_ring_only.png'), width: 28, height: 28),
+        const SizedBox(height: 6),
+        Text('NYTO $_appVersion · Made in Hyderabad', style: DsText.micro.c(DsColors.faint)),
       ],
     ),
   );
 }
 
-class _HostCard extends StatelessWidget {
-  const _HostCard();
-
-  @override
-  Widget build(BuildContext context) => NytoPressable(
-    onTap: () => HostPlanScreen.open(context),
-    scale: 0.98,
-    child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: DsColors.violetSoft,
-        borderRadius: BorderRadius.circular(DsRadius.lg),
-        border: Border.all(color: const Color(0x336366F1)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(LucideIcons.sparkles, size: 20, color: DsColors.violet),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Host your own plan', style: DsText.label.c(DsColors.violet)),
-                const SizedBox(height: 4),
-                Text(
-                  'Post a dinner, a match or a movie for up to 8 people. Clubs and venues can host up to 150.',
-                  style: DsText.caption.c(DsColors.ink2),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.violet),
-        ],
-      ),
-    ),
-  );
-}
+// ── Pieces ─────────────────────────────────────────────────────────────────
 
 class _ErrorStrip extends StatelessWidget {
   const _ErrorStrip({required this.message, required this.onRetry});
@@ -715,7 +839,7 @@ class _Section extends StatelessWidget {
           clip: true,
           child: Column(
             children: [
-              for (var i = 0; i < rows.length; i++) ...[if (i > 0) const Divider(height: 1, indent: 60, color: DsColors.border), rows[i]],
+              for (var i = 0; i < rows.length; i++) ...[if (i > 0) Divider(height: 1, indent: 60, color: DsColors.border), rows[i]],
             ],
           ),
         ),
@@ -725,8 +849,11 @@ class _Section extends StatelessWidget {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.onTap, this.subtitle, this.value, this.accent});
+  const _Row({required this.icon, required this.label, required this.onTap, this.subtitle, this.value, this.accent, this.tint});
   final IconData icon;
+
+  /// Colour of the icon tile.
+  final Color? tint;
   final String label;
   final String? subtitle;
   final String? value;
@@ -746,8 +873,11 @@ class _Row extends StatelessWidget {
           Container(
             width: 34,
             height: 34,
-            decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 17, color: accent ?? DsColors.ink2),
+            decoration: BoxDecoration(
+              color: tint == null ? DsColors.cream : tint!.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: tint ?? accent ?? DsColors.ink2),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -763,7 +893,7 @@ class _Row extends StatelessWidget {
             ),
           ),
           if (value != null) ...[Text(value!, style: DsText.caption), const SizedBox(width: 4)],
-          const Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
         ],
       ),
     ),

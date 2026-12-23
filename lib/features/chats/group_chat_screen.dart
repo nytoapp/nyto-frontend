@@ -185,7 +185,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.fromLTRB(8, MediaQuery.paddingOf(context).top + 6, 8, 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: DsColors.card,
         border: Border(bottom: BorderSide(color: DsColors.border)),
       ),
@@ -249,7 +249,7 @@ class _PassStrip extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(18),
-          gradient: const LinearGradient(colors: [DsColors.emeraldDeep, Color(0xFF138A64)]),
+          gradient: LinearGradient(colors: [DsColors.emeraldDeep, Color(0xFF138A64)]),
         ),
         child: Row(
           children: [
@@ -330,8 +330,8 @@ Future<void> showPassQr(BuildContext context, {required EntryPass pass, required
               data: pass.code,
               size: 220,
               padding: EdgeInsets.zero,
-              eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: DsColors.ink),
-              dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: DsColors.ink),
+              eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: DsColors.ink),
+              dataModuleStyle: QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: DsColors.ink),
             ),
           ),
         ),

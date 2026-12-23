@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:nyto_app/core/theme/ds_mode.dart';
+import 'package:nyto_app/core/theme/ds_tokens.dart';
 
 /// Legacy NYTO colour names, mapped onto the District design system palette
 /// (lib/core/theme/ds_tokens.dart) so screens not yet rebuilt on DsColors
@@ -7,60 +9,60 @@ import 'package:flutter/material.dart';
 /// New code should use DsColors / DsText directly.
 class NytoColors {
   // ── Surfaces (Crisp Alabaster & Pure White) ─────────────────────────────
-  static const Color ground = Color(0xFFFAF7F2);
-  static const Color surfaceElevated = Color(0xFFFFFFFF);
-  static const Color surfaceSoft = Color(0xFFF5EFE6);
-  static const Color surfaceHighlight = Color(0xFFEFE8DC);
-  static const Color border = Color(0xFFEAE4D8);
-  static const Color borderStrong = Color(0xFFD9D1C2);
+  static Color get ground => DsColors.canvas;
+  static Color get surfaceElevated => DsColors.card;
+  static Color get surfaceSoft => DsColors.cream;
+  static Color get surfaceHighlight => DsMode.isDark ? const Color(0xFF22222B) : const Color(0xFFEFE8DC);
+  static Color get border => DsColors.border;
+  static Color get borderStrong => DsColors.borderStrong;
 
   // ── Primary Interactive & Brand Accents ─────────────────────────────────
   /// Rich Obsidian Ink — primary CTA button fill (paired with [onPrimaryCta]).
-  static const Color primaryCta = Color(0xFF18181B);
-  static const Color onPrimaryCta = Color(0xFFFFFDF9);
+  static Color get primaryCta => DsColors.ink;
+  static Color get onPrimaryCta => DsColors.onInk;
 
   /// Kept alias for primary CTA surfaces.
-  static const Color champagne = primaryCta;
-  static const Color champagnePressed = Color(0xFF2C2C30);
+  static Color get champagne => DsColors.ink;
+  static Color get champagnePressed => DsMode.isDark ? const Color(0xFFD6D2CA) : const Color(0xFF2C2C30);
 
   /// The single accent: NYTO coral (DsColors.terracotta).
   static const Color cta = Color(0xFFE85D3F);
   static const Color ctaDeep = Color(0xFFC94A2F);
   static const Color ctaSoft = Color(0xFFF07A5F);
-  static const Color ctaTint = Color(0xFFFFF0EC);
+  static Color get ctaTint => DsColors.terracottaSoft;
   static const Color ctaDisabled = Color(0x52E85D3F);
 
   /// Kept for streaks / highlights — same accent.
   static const Color gold = Color(0xFFE85D3F);
-  static const Color goldSoft = Color(0xFFFFF0EC);
+  static Color get goldSoft => DsColors.terracottaSoft;
 
   // ── Typography (Obsidian Ink & Cool Slate) ──────────────────────────────
-  static const Color headline = Color(0xFF18181B);
-  static const Color subtext = Color(0xFF57534E);
-  static const Color muted = Color(0xFF6B6860);
+  static Color get headline => DsColors.ink;
+  static Color get subtext => DsMode.isDark ? const Color(0xFFB9B5AC) : const Color(0xFF57534E);
+  static Color get muted => DsColors.muted;
 
   // ── App shell aliases (existing call sites) ─────────────────────────────
-  static const Color bg = ground;
-  static const Color surface = surfaceElevated;
-  static const Color cream = headline;
-  static const Color creamMuted = subtext;
-  static const Color creamFaint = Color(0x1A1C1A16);
+  static Color get bg => DsColors.canvas;
+  static Color get surface => DsColors.card;
+  static Color get cream => DsColors.ink;
+  static Color get creamMuted => subtext;
+  static Color get creamFaint => DsMode.isDark ? const Color(0x1AF5F2EC) : const Color(0x1A1C1A16);
   static const Color pureBlack = Color(0xFF1C1A16);
-  static const Color brandInk = ground;
+  static Color get brandInk => DsColors.canvas;
 
   /// Brand gradient stops (deep rose → coral → blush).
   static const Color brandViolet = ctaDeep;
   static const Color brandMagenta = cta;
   static const Color brandPink = Color(0xFFF07A5F);
 
-  static const Color glass = Color(0xCCFFFDF9);
-  static const Color glassStrong = Color(0xF2FFFDF9);
+  static Color get glass => DsMode.isDark ? const Color(0xCC131319) : const Color(0xCCFFFDF9);
+  static Color get glassStrong => DsMode.isDark ? const Color(0xF2131319) : const Color(0xF2FFFDF9);
 
   // ── Semantic ────────────────────────────────────────────────────────────
   static const Color orange = Color(0xFFEA580C);
   static const Color orangeDisabled = Color(0x59EA580C);
   static const Color moss = Color(0xFF059669);
-  static const Color mossSoft = Color(0xFFE6F7F1);
+  static Color get mossSoft => DsColors.emeraldSoft;
   static const Color danger = Color(0xFFDC2626);
 }
 
@@ -71,7 +73,7 @@ class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: NytoColors.ground,
       canvasColor: NytoColors.ground,
-      colorScheme: const ColorScheme.light(
+      colorScheme: ColorScheme.light(
         primary: NytoColors.cta,
         onPrimary: Colors.white,
         secondary: NytoColors.primaryCta,
@@ -95,17 +97,17 @@ class AppTheme {
         },
       ),
       dividerColor: NytoColors.border,
-      dividerTheme: const DividerThemeData(color: NytoColors.border, thickness: 1, space: 1),
+      dividerTheme: DividerThemeData(color: NytoColors.border, thickness: 1, space: 1),
       splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
       splashColor: NytoColors.headline.withValues(alpha: 0.05),
       highlightColor: NytoColors.headline.withValues(alpha: 0.03),
-      iconTheme: const IconThemeData(color: NytoColors.headline, size: 22),
+      iconTheme: IconThemeData(color: NytoColors.headline, size: 22),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: NytoColors.cta,
         selectionColor: NytoColors.cta.withValues(alpha: 0.22),
         selectionHandleColor: NytoColors.cta,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(
+      progressIndicatorTheme: ProgressIndicatorThemeData(
         color: NytoColors.cta,
         linearTrackColor: NytoColors.surfaceHighlight,
         circularTrackColor: Colors.transparent,
@@ -124,11 +126,11 @@ class AppTheme {
         suffixIconColor: NytoColors.muted,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: NytoColors.border),
+          borderSide: BorderSide(color: NytoColors.border),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: NytoColors.border),
+          borderSide: BorderSide(color: NytoColors.border),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -144,7 +146,7 @@ class AppTheme {
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: NytoColors.border),
+          borderSide: BorderSide(color: NytoColors.border),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -174,7 +176,7 @@ class AppTheme {
         style: OutlinedButton.styleFrom(
           foregroundColor: NytoColors.headline,
           backgroundColor: NytoColors.surfaceElevated,
-          side: const BorderSide(color: NytoColors.borderStrong),
+          side: BorderSide(color: NytoColors.borderStrong),
           minimumSize: const Size(64, 52),
           shape: const StadiumBorder(),
           textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 16, fontWeight: FontWeight.w600),
@@ -200,7 +202,7 @@ class AppTheme {
           if (states.contains(WidgetState.selected)) return NytoColors.cta;
           return Colors.transparent;
         }),
-        side: const BorderSide(color: NytoColors.borderStrong, width: 1.5),
+        side: BorderSide(color: NytoColors.borderStrong, width: 1.5),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
       ),
       radioTheme: RadioThemeData(
@@ -213,7 +215,7 @@ class AppTheme {
         decoration: BoxDecoration(color: NytoColors.primaryCta, borderRadius: BorderRadius.circular(10)),
         textStyle: TextStyle(fontFamily: 'PlusJakartaSans', fontSize: 12, color: Colors.white),
       ),
-      bottomSheetTheme: const BottomSheetThemeData(
+      bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: NytoColors.surfaceElevated,
         surfaceTintColor: Colors.transparent,
         dragHandleColor: NytoColors.borderStrong,
@@ -225,7 +227,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
-          side: const BorderSide(color: NytoColors.border),
+          side: BorderSide(color: NytoColors.border),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

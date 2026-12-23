@@ -14,7 +14,10 @@ import 'package:video_player/video_player.dart';
 /// Signed-in open. Finished profiles go home. An unfinished signup
 /// is cleared so the app opens on the welcome screen.
 class SessionResume extends StatefulWidget {
-  const SessionResume({super.key});
+  const SessionResume({super.key, this.guest = false});
+
+  /// No saved session: play the logo, then open the live city screen.
+  final bool guest;
 
   @override
   State<SessionResume> createState() => _SessionResumeState();
@@ -23,9 +26,7 @@ class SessionResume extends StatefulWidget {
 class _SessionResumeState extends State<SessionResume> {
   bool _routed = false;
   bool _leaving = false;
-  final Future<void> _introDone = Future<void>.delayed(
-    NytoBrandSplash.intro + const Duration(milliseconds: 500),
-  );
+  final Future<void> _introDone = Future<void>.delayed(NytoBrandSplash.intro + const Duration(milliseconds: 500));
 
   @override
   void initState() {
@@ -48,6 +49,11 @@ class _SessionResumeState extends State<SessionResume> {
       await Future<void>.delayed(const Duration(milliseconds: 280));
       if (!mounted) return;
       Navigator.of(context).pushReplacement(_fadeRoute(screen));
+    }
+
+    if (widget.guest) {
+      await go(const LiveCityOpening());
+      return;
     }
 
     try {
@@ -140,9 +146,7 @@ class _NytoOpeningState extends State<NytoOpening> {
     });
   }
 
-  void _showVideo(
-    ({VideoPlayerController controller, String assetPath})? warmed,
-  ) {
+  void _showVideo(({VideoPlayerController controller, String assetPath})? warmed) {
     if (!mounted || _left) return;
     _left = true;
     setState(() => _leaving = true);
@@ -155,11 +159,7 @@ class _NytoOpeningState extends State<NytoOpening> {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(
         _fadeRoute(
-          WelcomeScreen(
-            preloadedFirst: warmed?.controller,
-            preloadedAssetPath: warmed?.assetPath,
-            fromSplashHandoff: warmed != null,
-          ),
+          WelcomeScreen(preloadedFirst: warmed?.controller, preloadedAssetPath: warmed?.assetPath, fromSplashHandoff: warmed != null),
         ),
       );
     });

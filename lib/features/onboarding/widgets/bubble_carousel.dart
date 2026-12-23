@@ -200,7 +200,7 @@ class _BubbleOrb extends StatelessWidget {
   final double iconScale;
 
   Color _fill(int index) {
-    final rest = selected ? [item.soft, item.soft] : const [DsColors.card, DsColors.cream];
+    final rest = selected ? [item.soft, item.soft] : [DsColors.card, DsColors.cream];
     final lit = item.gradient[index.clamp(0, item.gradient.length - 1)];
     return Color.lerp(rest[index], lit, focus) ?? rest[index];
   }
@@ -281,7 +281,7 @@ class BubbleCarouselHint extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(LucideIcons.moveHorizontal, size: 15, color: DsColors.faint),
+          Icon(LucideIcons.moveHorizontal, size: 15, color: DsColors.faint),
           const SizedBox(width: 6),
           Text(label, textAlign: TextAlign.center, style: DsText.caption.c(DsColors.faint)),
         ],

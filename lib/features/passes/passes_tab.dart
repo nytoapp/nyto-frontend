@@ -103,7 +103,7 @@ class _PassesTabState extends State<PassesTab> {
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               border: Border(bottom: BorderSide(color: DsColors.border)),
             ),
             child: Column(
@@ -433,9 +433,9 @@ class _HostedCard extends StatelessWidget {
                         child: Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
                       ),
                       if (plan.phase == HostedPhase.live)
-                        const _PhaseChip('Live now', fg: DsColors.emeraldDeep, bg: DsColors.emeraldSoft, dot: true)
+                        _PhaseChip('Live now', fg: DsColors.emeraldDeep, bg: DsColors.emeraldSoft, dot: true)
                       else if (ended)
-                        const _PhaseChip('Ended', fg: DsColors.muted, bg: DsColors.cream),
+                        _PhaseChip('Ended', fg: DsColors.muted, bg: DsColors.cream),
                     ],
                   ),
                   const SizedBox(height: 2),
@@ -776,7 +776,7 @@ class _SoonRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
+              Icon(LucideIcons.chevronRight, size: 20, color: DsColors.faint),
             ],
           ),
         ),

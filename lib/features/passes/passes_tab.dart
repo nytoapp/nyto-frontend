@@ -19,6 +19,10 @@ import 'package:nyto_app/features/chats/group_chat_screen.dart';
 import 'package:nyto_app/features/chats/widgets/chat_kit.dart';
 import 'package:nyto_app/features/passes/data/passes_models.dart';
 import 'package:nyto_app/features/settings/open_ticket_sheet.dart';
+import 'package:nyto_app/features/spares/data/spare_models.dart';
+import 'package:nyto_app/features/spares/data/spare_repository.dart';
+import 'package:nyto_app/features/spares/spare_screen.dart';
+import 'package:nyto_app/features/spares/widgets/spare_card.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Passes tab: entry codes for what's coming up, history, and plans you host.
@@ -40,6 +44,10 @@ class _PassesTabState extends State<PassesTab> {
   bool _loading = true;
   String? _error;
 
+  /// Spares the member claimed (Upcoming) and posted (Hosted).
+  List<Spare> _claimed = const [];
+  List<Spare> _posted = const [];
+
   @override
   void initState() {
     super.initState();
@@ -60,7 +68,9 @@ class _PassesTabState extends State<PassesTab> {
   Future<void> _load({bool silent = false}) async {
     if (!silent && mounted) setState(() => _loading = true);
     try {
+      final spares = _loadSpares();
       final book = await passesRepository.load();
+      await spares;
       if (!mounted) return;
       setState(() {
         _book = book;
@@ -75,6 +85,24 @@ class _PassesTabState extends State<PassesTab> {
       });
     }
   }
+
+  /// Optional: Passes still work if spares don't load.
+  Future<void> _loadSpares() async {
+    try {
+      final mine = await spareRepository.mine();
+      if (!mounted) return;
+      _claimed = mine.claimed;
+      _posted = mine.posted.where((s) => s.state != SpareState.cancelled).toList(growable: false);
+    } catch (_) {}
+  }
+
+  Future<void> _openSpare(Spare s) async {
+    final changed = await SpareScreen.open(context, s);
+    if (changed == true && mounted) await _load(silent: true);
+  }
+
+  List<Widget> get _claimedRows => [for (final s in _claimed) SparePassRow(spare: s, onOpen: () => _openSpare(s))];
+  List<Widget> get _postedRows => [for (final s in _posted) SparePassRow(spare: s, onOpen: () => _openSpare(s))];
 
   static String _describe(Object e) => switch (e) {
     ApiException(:final message) => message,
@@ -116,7 +144,7 @@ class _PassesTabState extends State<PassesTab> {
                 DsSegmented(
                   items: const ['Upcoming', 'Past', 'Hosted'],
                   index: _lane.index,
-                  badges: {if ((_book?.upcoming.length ?? 0) > 0) 0: _book!.upcoming.length},
+                  badges: {if ((_book?.upcoming.length ?? 0) + _claimed.length > 0) 0: (_book?.upcoming.length ?? 0) + _claimed.length},
                   onChanged: (i) => setState(() => _lane = _Lane.values[i]),
                 ),
               ],
@@ -161,20 +189,23 @@ class _PassesTabState extends State<PassesTab> {
     );
     return switch (_lane) {
       _Lane.upcoming =>
-        b.upcoming.isEmpty
+        b.upcoming.isEmpty && _claimed.isEmpty
             ? _list([
                 b.past.isEmpty
                     ? empty('Nothing booked yet', 'Pick a plan on Explore. Your entry code lands here the moment you book.')
                     : empty('Nothing coming up', 'Your next plan is one tap away. Entry codes land here the moment you book.'),
                 const _SoonPicks(),
               ])
-            : _list([for (final p in b.upcoming) _PassCard(pass: p, onManage: () => _manage(p), onChat: () => _openChat(p))]),
+            : _list([
+                ..._claimedRows,
+                for (final p in b.upcoming) _PassCard(pass: p, onManage: () => _manage(p), onChat: () => _openChat(p)),
+              ]),
       _Lane.past =>
         b.past.isEmpty
             ? _list([empty('No past plans yet', 'Plans you’ve been to, missed or cancelled show up here.')])
             : _list([for (final p in b.past) _PassCard(pass: p)]),
       _Lane.hosted =>
-        b.hosted.isEmpty
+        b.hosted.isEmpty && _posted.isEmpty
             ? _list([
                 ChatsEmpty(
                   icon: LucideIcons.sparkles,
@@ -183,7 +214,7 @@ class _PassesTabState extends State<PassesTab> {
                   action: DsButton('Host a plan', style: DsButtonStyle.ink, size: DsButtonSize.md, onTap: _host),
                 ),
               ])
-            : _list([for (final h in b.hosted) _HostedCard(plan: h)]),
+            : _list([..._postedRows, for (final h in b.hosted) _HostedCard(plan: h)]),
     };
   }
 

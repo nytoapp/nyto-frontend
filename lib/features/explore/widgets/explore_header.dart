@@ -6,7 +6,7 @@ import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/widgets/explore_filters.dart';
 
-/// Location pill · Clubs · Notifications.
+/// Location pill · Notifications · Clubs (rightmost).
 class ExploreTopBar extends StatelessWidget {
   const ExploreTopBar({
     super.key,
@@ -64,28 +64,33 @@ class ExploreTopBar extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Semantics(
-            button: true,
-            label: 'Clubs',
-            child: NytoPressable(
-              onTap: onClubs,
-              scale: 0.95,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(color: DsColors.violetSoft, borderRadius: BorderRadius.circular(DsRadius.pill)),
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.sparkles, size: 14, color: DsColors.violet),
-                    const SizedBox(width: 5),
-                    Text('Clubs', style: DsText.labelSm.c(DsColors.violet)),
-                  ],
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DsIconButton(LucideIcons.bell, tooltip: 'Notifications', onTap: onNotifications),
+              const SizedBox(width: 8),
+              Semantics(
+                button: true,
+                label: 'Clubs',
+                child: NytoPressable(
+                  onTap: onClubs,
+                  scale: 0.95,
+                  child: Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(color: DsColors.violetSoft, borderRadius: BorderRadius.circular(DsRadius.pill)),
+                    child: Row(
+                      children: [
+                        const Icon(LucideIcons.sparkles, size: 14, color: DsColors.violet),
+                        const SizedBox(width: 5),
+                        Text('Clubs', style: DsText.labelSm.c(DsColors.violet)),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          const SizedBox(width: 8),
-          DsIconButton(LucideIcons.bell, tooltip: 'Notifications', onTap: onNotifications),
         ],
       ),
     );

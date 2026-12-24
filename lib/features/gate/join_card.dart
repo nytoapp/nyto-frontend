@@ -37,6 +37,12 @@ class JoinFace {
     title: 'Bring people together',
     line: 'Pick a place and a time. NYTO fills the seats.',
   );
+  static const spare = JoinFace(
+    icon: LucideIcons.ticket,
+    eyebrow: 'Post a spare',
+    title: 'Pass on a ticket or a spot',
+    line: 'Free to post. Someone nearby takes it.',
+  );
   static const chats = JoinFace(
     icon: LucideIcons.messageCircle,
     eyebrow: 'Chats',

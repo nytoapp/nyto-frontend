@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:nyto_app/app/session.dart';
+import 'package:nyto_app/core/auth/auth_repository.dart';
 import 'package:nyto_app/core/media/welcome_video_clip.dart';
 import 'package:nyto_app/features/auth/welcome_screen.dart';
 import 'package:nyto_app/features/home/home_screen.dart';
@@ -57,7 +58,9 @@ class _SessionResumeState extends State<SessionResume> {
     }
 
     try {
-      final user = await NytoSession.currentUser();
+      // Strict check: null only when the server says the session is gone.
+      // No signal or a slow server throws instead, and keeps the session.
+      final user = await authRepository.currentUser();
       if (!mounted || _routed) return;
 
       // Dead/expired session must never open Home.
@@ -78,10 +81,10 @@ class _SessionResumeState extends State<SessionResume> {
 
       await go(const HomeScreen());
     } catch (_) {
-      try {
-        await NytoSession.signOut();
-      } catch (_) {}
-      await go(const LiveCityOpening());
+      // Couldn't reach NYTO (no signal, server restarting). The session is
+      // still valid: open the app and let each screen offer "Try again",
+      // never sign the member out for a bad connection.
+      if (mounted && !_routed) await go(const HomeScreen());
     }
   }
 

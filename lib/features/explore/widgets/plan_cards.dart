@@ -9,6 +9,25 @@ import 'package:nyto_app/features/explore/explore_format.dart';
 /// Hero tag shared by a card photo and the detail screen's header photo.
 String planHeroTag(PlanCard p) => 'plan-photo-${p.source.name}-${p.id}';
 
+/// The same plan can sit in several Explore rows at once, so every card gets
+/// its own photo tag, and only the card that was tapped flies into the plan
+/// page. Two heroes with one tag would break the transition.
+abstract final class PlanHero {
+  static String? _next;
+
+  /// Called by a card as it opens its plan.
+  static void launch(String tag) => _next = tag;
+
+  /// The tag of the card that just opened a plan, once.
+  static String? take() {
+    final t = _next;
+    _next = null;
+    return t;
+  }
+
+  static String tagFor(PlanCard p, Object card) => '${planHeroTag(p)}#${identityHashCode(card)}';
+}
+
 /// "~19 min" travel pill when we know where you are, otherwise the area.
 class PlanDistancePill extends StatelessWidget {
   const PlanDistancePill({super.key, required this.plan, required this.position});
@@ -29,10 +48,12 @@ class PlanDistancePill extends StatelessWidget {
 
 /// Photo with the standard dark scrim.
 class _PlanPhoto extends StatelessWidget {
-  const _PlanPhoto({required this.plan, this.hero = true});
+  const _PlanPhoto({required this.plan, this.tag});
 
   final PlanCard plan;
-  final bool hero;
+
+  /// Hero tag; null for cards that don't open the plan page.
+  final String? tag;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +61,7 @@ class _PlanPhoto extends StatelessWidget {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (hero) Hero(tag: planHeroTag(plan), child: photo) else photo,
+        if (tag != null) Hero(tag: tag!, child: photo) else photo,
         const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photo)),
       ],
     );
@@ -67,7 +88,10 @@ class InstantPlanCard extends StatelessWidget {
       button: true,
       label: '${plan.title}, ${ExploreFormat.when(plan.startsAt)}, ${ExploreFormat.spotsLeft(plan)}',
       child: DsCard(
-        onTap: onOpen,
+        onTap: () {
+          PlanHero.launch(PlanHero.tagFor(plan, this));
+          onOpen();
+        },
         padding: EdgeInsets.zero,
         clip: true,
         shadow: DsShadow.card,
@@ -81,7 +105,7 @@ class InstantPlanCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _PlanPhoto(plan: plan),
+                    _PlanPhoto(plan: plan, tag: PlanHero.tagFor(plan, this)),
                     Positioned(top: 12, left: 12, child: DsBadge(c.label, color: c.color)),
                     Positioned(
                       top: 12,
@@ -196,7 +220,10 @@ class EditorialPlanCard extends StatelessWidget {
       button: true,
       label: '${plan.title}, ${ExploreFormat.when(plan.startsAt)}',
       child: DsCard(
-        onTap: onOpen,
+        onTap: () {
+          PlanHero.launch(PlanHero.tagFor(plan, this));
+          onOpen();
+        },
         padding: EdgeInsets.zero,
         clip: true,
         shadow: DsShadow.card,
@@ -208,7 +235,7 @@ class EditorialPlanCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _PlanPhoto(plan: plan),
+                  _PlanPhoto(plan: plan, tag: PlanHero.tagFor(plan, this)),
                   Positioned(
                     top: 12,
                     left: 12,
@@ -334,7 +361,7 @@ class ComingSoonTile extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              _PlanPhoto(plan: plan, hero: false),
+              _PlanPhoto(plan: plan),
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(

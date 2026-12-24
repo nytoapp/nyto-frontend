@@ -13,7 +13,7 @@ enum DsAppearance { light, dark, system }
 abstract final class DsMode {
   static const _key = 'nyto.theme.dark';
 
-  static final ValueNotifier<bool> dark = ValueNotifier<bool>(_system());
+  static final DsModeNotifier dark = DsModeNotifier(_system());
 
   static DsAppearance _appearance = DsAppearance.system;
 
@@ -52,7 +52,7 @@ abstract final class DsMode {
     final changed = dark.value != value;
     dark.value = value;
     // Rebuild listeners even when only the choice (not the colours) moved.
-    if (!changed) dark.notifyListeners();
+    if (!changed) dark.ping();
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('nyto.opening.dark');
@@ -70,4 +70,11 @@ abstract final class DsMode {
   static void syncSystem() {
     if (_appearance == DsAppearance.system) dark.value = _system();
   }
+}
+
+/// A bool notifier that can also announce a change of choice with the same value.
+class DsModeNotifier extends ValueNotifier<bool> {
+  DsModeNotifier(super.value);
+
+  void ping() => notifyListeners();
 }

@@ -19,6 +19,12 @@ import 'package:nyto_app/features/clubs/data/clubs_models.dart';
 import 'package:nyto_app/features/explore/widgets/explore_discovery.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
+import 'package:nyto_app/features/explore/explore_format.dart';
+import 'package:nyto_app/features/spares/data/spare_models.dart';
+import 'package:nyto_app/features/spares/data/spare_repository.dart';
+import 'package:nyto_app/features/spares/post_spare_screen.dart';
+import 'package:nyto_app/features/spares/spare_screen.dart';
+import 'package:nyto_app/features/spares/widgets/spare_card.dart';
 
 /// The Explore tab: "What's alive near you".
 class ExploreScreen extends StatefulWidget {
@@ -49,6 +55,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// Clubs for the discovery row. Loaded once; a failure just hides the row.
   List<ClubSummary> _clubs = const [];
 
+  /// Spare tickets and spots nearby, nearest first. A failure hides the row.
+  List<Spare> _spares = const [];
+
   @override
   void initState() {
     super.initState();
@@ -61,6 +70,43 @@ class _ExploreScreenState extends State<ExploreScreen> {
     });
     _search.text = _c.filters.query;
     _loadClubs();
+    _loadSpares();
+  }
+
+  Future<void> _loadSpares() async {
+    try {
+      final pos = _c.position ?? await UserPosition.lastKnown();
+      final spares = await spareRepository.nearby(lat: pos?.latitude, lng: pos?.longitude);
+      if (mounted) setState(() => _spares = spares);
+    } catch (_) {
+      // Optional row: Explore works without it.
+    }
+  }
+
+  Future<void> _refreshAll() async {
+    await Future.wait([_c.refresh(), _loadSpares()]);
+  }
+
+  Future<void> _openSpare(Spare s) async {
+    _dropFocus();
+    final changed = await SpareScreen.open(context, s);
+    if (changed == true && mounted) await _loadSpares();
+  }
+
+  Future<void> _postSpare() async {
+    _dropFocus();
+    if (!await requireMember(context, face: JoinFace.spare) || !mounted) return;
+    final posted = await PostSpareScreen.open(context);
+    if (posted == true && mounted) await _loadSpares();
+  }
+
+  /// The + button: host a plan, or post a spare ticket or spot.
+  Future<void> _create() async {
+    _dropFocus();
+    final pick = await showDsSheet<int>(context, title: 'What are you up to?', builder: (ctx) => const _CreateChooser());
+    if (!mounted) return;
+    if (pick == 0) await _hostPlan();
+    if (pick == 1) await _postSpare();
   }
 
   Future<void> _loadClubs() async {
@@ -165,7 +211,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: RefreshIndicator(
                     color: DsColors.terracotta,
                     backgroundColor: DsColors.card,
-                    onRefresh: _c.refresh,
+                    onRefresh: _refreshAll,
                     child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -184,7 +230,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             right: 16,
             bottom: widget.bottomInset + 16,
             // Out of the way while typing a search.
-            child: _searchFocus.hasFocus ? const SizedBox.shrink() : _HostPlanButton(extended: _fabExtended, onTap: _hostPlan),
+            child: _searchFocus.hasFocus ? const SizedBox.shrink() : _HostPlanButton(extended: _fabExtended, onTap: _create),
           ),
         ],
       ),
@@ -270,6 +316,36 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 padding: const EdgeInsets.only(top: 6, bottom: 12),
                 child: DayTimeline(plans: everything, onOpen: _openPlan),
               ),
+            ),
+          ),
+        ),
+      if (browsing)
+        SliverToBoxAdapter(
+          child: reveal(
+            _Section(
+              header: DsSectionHeader(
+                eyebrow: 'Spare spots • Free',
+                eyebrowIcon: LucideIcons.ticket,
+                eyebrowColor: DsColors.violet,
+                title: _spares.isEmpty ? 'Got a spare ticket?' : 'Spare spots near you',
+                trailing: _spares.isEmpty ? null : DsTextButton(label: 'Post one', icon: LucideIcons.plus, onPressed: _postSpare),
+              ),
+              child: _spares.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                      child: _SpareInvite(onTap: _postSpare),
+                    )
+                  : SizedBox(
+                      height: SpareCard.height + 18,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 4, DsSpace.gutter, 14),
+                        clipBehavior: Clip.none,
+                        itemCount: _spares.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 12),
+                        itemBuilder: (_, k) => SpareCard(spare: _spares[k], onOpen: () => _openSpare(_spares[k])),
+                      ),
+                    ),
             ),
           ),
         ),
@@ -594,7 +670,7 @@ class _HostPlanButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Host a plan',
+      label: 'Create: host a plan or post a spare spot',
       child: NytoPressable(
         onTap: onTap,
         scale: 0.94,
@@ -615,12 +691,110 @@ class _HostPlanButton extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(LucideIcons.plus, size: 20, color: Colors.white),
-                if (extended) ...[const SizedBox(width: 8), Text('Host a plan', maxLines: 1, style: DsText.button.c(Colors.white))],
+                if (extended) ...[const SizedBox(width: 8), Text('Create', maxLines: 1, style: DsText.button.c(Colors.white))],
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Invites the first post when no one nearby has a spare yet.
+class _SpareInvite extends StatelessWidget {
+  const _SpareInvite({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return DsCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 84,
+            height: 44,
+            child: Stack(
+              children: [
+                for (final (i, k) in SpareKind.values.indexed)
+                  Positioned(
+                    left: i * 20.0,
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: k.category.soft,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: DsColors.card, width: 2),
+                      ),
+                      child: Icon(k.icon, size: 18, color: k.category.color),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('A ticket, a game spot, a seat', style: DsText.label),
+                const SizedBox(height: 2),
+                Text('Post it free. Someone nearby takes it.', style: DsText.caption),
+              ],
+            ),
+          ),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+        ],
+      ),
+    );
+  }
+}
+
+/// Two clear doors behind the + button.
+class _CreateChooser extends StatelessWidget {
+  const _CreateChooser();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget door(int value, IconData icon, Color tone, String title, String line) => Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: DsCard(
+        onTap: () => Navigator.of(context).pop(value),
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(color: tone.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(DsRadius.md)),
+              child: Icon(icon, color: tone),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: DsText.headline),
+                  const SizedBox(height: 2),
+                  Text(line, style: DsText.caption),
+                ],
+              ),
+            ),
+            Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        door(0, LucideIcons.sparkles, DsColors.terracotta, 'Host a plan', 'Pick a place and a time. NYTO fills the seats.'),
+        door(1, LucideIcons.ticket, DsColors.violet, 'Post a spare', 'A spare movie ticket, a spot in a game or a seat at a table.'),
+      ],
     );
   }
 }

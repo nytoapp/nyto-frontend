@@ -67,5 +67,10 @@
         <package android:name="com.google.android.gms" />
         <!-- Lets the Facebook SDK hand off to the installed app when present. -->
         <package android:name="com.facebook.katana" />
+        <!-- Directions to a spare spot open in the maps app. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
     </queries>
 </manifest>

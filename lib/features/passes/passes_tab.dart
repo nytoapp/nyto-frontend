@@ -740,7 +740,7 @@ class _SoonPicksState extends State<_SoonPicks> {
     final seen = <String>{};
     return [
       for (final p in [if (feed.featured != null) feed.featured!, ...feed.forYou, ...feed.instant, ...feed.open])
-        if (p.startsAt.isAfter(now) && p.spotsLeft > 0 && seen.add(p.id)) p,
+        if (!p.hostedByMe && p.startsAt.isAfter(now) && p.spotsLeft > 0 && seen.add(p.id)) p,
     ]..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   }
 

@@ -282,7 +282,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             title: 'Explore didn’t load',
             message: _c.error!,
             action: 'Try again',
-            onAction: _c.refresh,
+            onAction: _refreshAll,
           ),
         ),
       ];

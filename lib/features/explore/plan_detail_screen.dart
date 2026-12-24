@@ -24,20 +24,26 @@ import 'package:share_plus/share_plus.dart';
 /// Plan detail. Renders immediately from the card, then fills in the
 /// detail fields (gallery, readiness notes) when they arrive.
 class PlanDetailScreen extends StatefulWidget {
-  const PlanDetailScreen({super.key, required this.plan, this.position});
+  const PlanDetailScreen({super.key, required this.plan, this.position, this.heroTag});
 
   final PlanCard plan;
   final Position? position;
 
-  static Route<void> route(PlanCard plan, {Position? position}) => PageRouteBuilder<void>(
-    transitionDuration: const Duration(milliseconds: 420),
-    reverseTransitionDuration: const Duration(milliseconds: 320),
-    pageBuilder: (_, __, ___) => PlanDetailScreen(plan: plan, position: position),
-    transitionsBuilder: (_, anim, __, child) => FadeTransition(
-      opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
-      child: child,
-    ),
-  );
+  /// The photo tag of the card that opened this page, so only it flies here.
+  final String? heroTag;
+
+  static Route<void> route(PlanCard plan, {Position? position}) {
+    final heroTag = PlanHero.take() ?? planHeroTag(plan);
+    return PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 420),
+      reverseTransitionDuration: const Duration(milliseconds: 320),
+      pageBuilder: (_, __, ___) => PlanDetailScreen(plan: plan, position: position, heroTag: heroTag),
+      transitionsBuilder: (_, anim, __, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+        child: child,
+      ),
+    );
+  }
 
   @override
   State<PlanDetailScreen> createState() => _PlanDetailScreenState();
@@ -135,7 +141,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                     child: CustomScrollView(
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
                       slivers: [
-                        _HeroHeader(plan: p, onShare: _share, onCommunity: _openCommunity),
+                        _HeroHeader(plan: p, heroTag: widget.heroTag, onShare: _share, onCommunity: _openCommunity),
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 20, DsSpace.gutter, 24),
                           sliver: SliverList.list(
@@ -208,9 +214,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroHeader extends StatelessWidget {
-  const _HeroHeader({required this.plan, required this.onShare, required this.onCommunity});
+  const _HeroHeader({required this.plan, required this.heroTag, required this.onShare, required this.onCommunity});
 
   final PlanCard plan;
+  final String? heroTag;
   final VoidCallback onShare;
   final VoidCallback onCommunity;
 
@@ -245,7 +252,7 @@ class _HeroHeader extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             Hero(
-              tag: planHeroTag(plan),
+              tag: heroTag ?? planHeroTag(plan),
               child: DsPhoto(plan.photo, category: c),
             ),
             const DecoratedBox(decoration: BoxDecoration(gradient: DsGradients.photoHeader)),

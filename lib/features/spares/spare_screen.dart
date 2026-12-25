@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
@@ -147,7 +148,7 @@ class _SpareScreenState extends State<SpareScreen> {
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black87,
-      builder: (ctx) => _TicketViewer(bytes: bytes, title: s.title, seats: s.seats),
+      builder: (ctx) => TicketViewer(bytes: bytes, title: s.title, seats: s.seats),
     );
   }
 
@@ -684,9 +685,9 @@ class _HowItWorks extends StatelessWidget {
           _ => 'Pay ${s.posterName} directly when you meet.',
         }}',
       ),
-      if (s.kind == SpareKind.movie) (LucideIcons.shieldCheck, 'Never above the printed price. NYTO doesn’t allow resale for profit.'),
+      if (s.kind == SpareKind.movie) (LucideIcons.shieldCheck, 'Free or exactly the printed price. NYTO never allows more.'),
       if (s.kind == SpareKind.movie) (LucideIcons.lockKeyhole, 'The ticket unlocks for you an hour before the show.'),
-      (LucideIcons.clock, 'Claims close 15 minutes before it starts.'),
+      (LucideIcons.clock, 'You can take it right up to the start time.'),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -710,8 +711,10 @@ class _HowItWorks extends StatelessWidget {
   }
 }
 
-class _TicketViewer extends StatelessWidget {
-  const _TicketViewer({required this.bytes, required this.title, required this.seats});
+/// Full-screen view of a ticket image, pinch to zoom. Shared by spare
+/// spots and plan tickets a host sends.
+class TicketViewer extends StatelessWidget {
+  const TicketViewer({super.key, required this.bytes, required this.title, this.seats});
 
   final Future<Uint8List> bytes;
   final String title;
@@ -738,7 +741,11 @@ class _TicketViewer extends StatelessWidget {
                     return Container(
                       padding: const EdgeInsets.all(24),
                       color: DsColors.card,
-                      child: Text(snap.error.toString(), textAlign: TextAlign.center, style: DsText.callout),
+                      child: Text(
+                        snap.error is ApiException ? (snap.error! as ApiException).message : 'Couldn’t open the ticket. Try again.',
+                        textAlign: TextAlign.center,
+                        style: DsText.callout,
+                      ),
                     );
                   }
                   if (!snap.hasData) {

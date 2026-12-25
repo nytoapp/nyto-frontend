@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/media/photo_upload.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/chats/data/chats_models.dart';
 import 'package:nyto_app/features/chats/group_chat_screen.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/host/data/host_models.dart';
+import 'package:nyto_app/features/spares/spare_screen.dart' show TicketViewer;
 import 'package:share_plus/share_plus.dart';
 
 /// A plan you host: who is coming, the door (scan, type or tap to check
@@ -72,6 +75,71 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
       if (mounted) showDsToast(context, '${g.firstName} checked in', icon: LucideIcons.circleCheck);
     } catch (e) {
       if (mounted) showDsToast(context, _message(e, 'Couldn’t check in. Try again.'), icon: LucideIcons.circleAlert);
+    } finally {
+      if (mounted) setState(() => _busy.remove(g.registrationId));
+    }
+  }
+
+  /// Sends one guest their ticket: photograph it or pick the screenshot, and
+  /// it lands in that guest's pass only.
+  Future<void> _sendTicket(HostGuest g) async {
+    if (_busy.contains(g.registrationId)) return;
+    final pick = await showDsSheet<String>(
+      context,
+      title: g.ticketSent ? '${g.firstName}’s ticket' : 'Send ${g.firstName} their ticket',
+      subtitle: g.ticketSent
+          ? 'Sent. It’s in ${g.firstName}’s pass. Send a new one to replace it.'
+          : 'Only ${g.firstName} sees it, in their pass. The group chat just gets a note that it’s arrived.',
+      builder: (ctx) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (g.ticketSent) ...[
+            DsButton(
+              'View what you sent',
+              icon: LucideIcons.eye,
+              style: DsButtonStyle.soft,
+              expand: true,
+              onTap: () => Navigator.pop(ctx, 'view'),
+            ),
+            const SizedBox(height: 10),
+          ],
+          DsButton(
+            g.ticketSent ? 'Choose a new screenshot' : 'Choose a screenshot',
+            icon: LucideIcons.image,
+            expand: true,
+            onTap: () => Navigator.pop(ctx, 'gallery'),
+          ),
+          const SizedBox(height: 10),
+          DsButton(
+            'Take a photo',
+            icon: LucideIcons.camera,
+            style: DsButtonStyle.outline,
+            expand: true,
+            onTap: () => Navigator.pop(ctx, 'camera'),
+          ),
+        ],
+      ),
+    );
+    if (pick == null || !mounted) return;
+    if (pick == 'view') {
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black87,
+        builder: (_) => TicketViewer(bytes: _repo.sentTicket(widget.planId, g.registrationId), title: '${g.firstName}’s ticket'),
+      );
+      return;
+    }
+    setState(() => _busy.add(g.registrationId));
+    try {
+      final media = await PhotoUpload.pick(source: pick == 'camera' ? ImageSource.camera : ImageSource.gallery, maxSide: 2000);
+      if (media == null) return;
+      await _repo.sendTicket(widget.planId, registrationId: g.registrationId, media: media);
+      HapticFeedback.mediumImpact();
+      final p = _plan;
+      if (mounted && p != null) setState(() => _plan = p.withTicketSent(g.registrationId));
+      if (mounted) showDsToast(context, 'Ticket sent to ${g.firstName}', icon: LucideIcons.circleCheck);
+    } catch (e) {
+      if (mounted) showDsToast(context, _message(e, 'Couldn’t send the ticket. Try again.'), icon: LucideIcons.circleAlert);
     } finally {
       if (mounted) setState(() => _busy.remove(g.registrationId));
     }
@@ -241,8 +309,10 @@ class _HostedPlanScreenState extends State<HostedPlanScreen> {
             child: _GuestRow(
               guest: g,
               canCheckIn: !p.cancelled && row.door == DoorState.open,
+              canSendTicket: !p.cancelled && row.door != DoorState.closed,
               busy: _busy.contains(g.registrationId),
               onCheckIn: () => _checkInGuest(g),
+              onTicket: () => _sendTicket(g),
             ),
           ),
       const SizedBox(height: 20),
@@ -407,12 +477,21 @@ class _Banner extends StatelessWidget {
 }
 
 class _GuestRow extends StatelessWidget {
-  const _GuestRow({required this.guest, required this.canCheckIn, required this.busy, required this.onCheckIn});
+  const _GuestRow({
+    required this.guest,
+    required this.canCheckIn,
+    required this.canSendTicket,
+    required this.busy,
+    required this.onCheckIn,
+    required this.onTicket,
+  });
 
   final HostGuest guest;
   final bool canCheckIn;
+  final bool canSendTicket;
   final bool busy;
   final VoidCallback onCheckIn;
+  final VoidCallback onTicket;
 
   @override
   Widget build(BuildContext context) {
@@ -439,10 +518,36 @@ class _GuestRow extends StatelessWidget {
                     if (g.verified) ...[const SizedBox(width: 4), const Icon(LucideIcons.badgeCheck, size: 15, color: DsColors.cobalt)],
                   ],
                 ),
-                Text(g.seats == 1 ? '1 spot' : '${g.seats} spots', style: DsText.caption),
+                Row(
+                  children: [
+                    Text(g.seats == 1 ? '1 spot' : '${g.seats} spots', style: DsText.caption),
+                    if (g.ticketSent) ...[
+                      Text('  ·  ', style: DsText.caption),
+                      Icon(LucideIcons.ticketCheck, size: 13, color: DsColors.emeraldDeep),
+                      const SizedBox(width: 3),
+                      Text('Ticket sent', style: DsText.caption.c(DsColors.emeraldDeep)),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
+          if (canSendTicket && g.ticketSent)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: DsIconButton(LucideIcons.ticketCheck, tooltip: '${g.firstName}’s ticket', onTap: busy ? null : onTicket),
+            )
+          else if (canSendTicket)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: DsButton(
+                'Send ticket',
+                icon: LucideIcons.ticket,
+                style: DsButtonStyle.outline,
+                size: DsButtonSize.sm,
+                onTap: busy ? null : onTicket,
+              ),
+            ),
           if (g.checkedIn)
             DsBadge.soft('Checked in', color: DsColors.emeraldSoft, fg: DsColors.emeraldDeep, icon: LucideIcons.check)
           else if (canCheckIn)

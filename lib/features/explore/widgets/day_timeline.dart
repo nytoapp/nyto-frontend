@@ -292,7 +292,7 @@ class _Stop extends StatelessWidget {
                                   color: Colors.white.withValues(alpha: 0.94),
                                   borderRadius: BorderRadius.circular(DsRadius.pill),
                                 ),
-                                child: Text(ExploreFormat.price(plan), style: DsText.micro.c(DsColors.ink)),
+                                child: Text(ExploreFormat.price(plan), style: DsText.micro.c(const Color(0xFF15151A))),
                               ),
                             ),
                           ],

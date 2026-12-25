@@ -24,8 +24,8 @@ class ProfileHero extends StatelessWidget {
     required this.energy,
     required this.oneLiner,
     required this.strength,
-    required this.mode,
-    required this.onMode,
+    required this.avatarUrl,
+    required this.onAvatar,
     required this.onSettings,
     required this.onEditName,
     required this.onEditOneLiner,
@@ -40,9 +40,9 @@ class ProfileHero extends StatelessWidget {
   /// 0..1, drawn as the avatar ring.
   final double strength;
 
-  /// 0 = Personal, 1 = Organizer.
-  final int mode;
-  final ValueChanged<int> onMode;
+  /// A media:// photo, or null for the initial.
+  final String? avatarUrl;
+  final VoidCallback onAvatar;
   final VoidCallback onSettings;
   final VoidCallback onEditName;
   final VoidCallback onEditOneLiner;
@@ -59,14 +59,14 @@ class ProfileHero extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  _ModeSwitch(mode: mode, onChanged: onMode),
+                  Semantics(header: true, child: Text('Profile', style: DsText.title2)),
                   const Spacer(),
                   _RoundButton(icon: LucideIcons.settings, label: 'Settings', onTap: onSettings),
                 ],
               ),
-              if (mode == 0) ...[
-                const SizedBox(height: 22),
-                _Avatar(initial: initial, strength: strength, verified: verified, onTap: onEditName),
+              ...[
+                const SizedBox(height: 18),
+                _Avatar(initial: initial, photo: avatarUrl, strength: strength, onTap: onAvatar),
                 const SizedBox(height: 16),
                 Semantics(
                   button: true,
@@ -75,12 +75,23 @@ class ProfileHero extends StatelessWidget {
                   child: GestureDetector(
                     onTap: onEditName,
                     behavior: HitTestBehavior.opaque,
-                    child: Text(
-                      name ?? 'Add your name',
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: DsText.title1.copyWith(fontSize: 32, color: name == null ? DsColors.muted : DsColors.ink),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            name ?? 'Add your name',
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DsText.title1.copyWith(fontSize: 32, color: name == null ? DsColors.muted : DsColors.ink),
+                          ),
+                        ),
+                        if (verified) ...[
+                          const SizedBox(width: 8),
+                          const Icon(LucideIcons.badgeCheck, size: 22, color: DsColors.emerald, semanticLabel: 'Verified'),
+                        ],
+                      ],
                     ),
                   ),
                 ),
@@ -164,60 +175,6 @@ class _Glow extends StatelessWidget {
   );
 }
 
-class _ModeSwitch extends StatelessWidget {
-  const _ModeSwitch({required this.mode, required this.onChanged});
-
-  final int mode;
-  final ValueChanged<int> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget seg(int i, String label, IconData icon) {
-      final on = mode == i;
-      return Semantics(
-        button: true,
-        selected: on,
-        label: label,
-        excludeSemantics: true,
-        child: GestureDetector(
-          onTap: () {
-            if (on) return;
-            HapticFeedback.selectionClick();
-            onChanged(i);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            decoration: BoxDecoration(color: on ? DsColors.ink : Colors.transparent, borderRadius: BorderRadius.circular(DsRadius.pill)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 15, color: on ? DsColors.onInk : DsColors.muted),
-                const SizedBox(width: 6),
-                Text(label, style: DsText.labelSm.c(on ? DsColors.onInk : DsColors.muted)),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: DsColors.card.withValues(alpha: 0.8),
-        borderRadius: BorderRadius.circular(DsRadius.pill),
-        border: Border.all(color: DsColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [seg(0, 'You', LucideIcons.userRound), seg(1, 'Organizer', LucideIcons.layoutDashboard)],
-      ),
-    );
-  }
-}
-
 class _RoundButton extends StatelessWidget {
   const _RoundButton({required this.icon, required this.label, required this.onTap});
 
@@ -252,16 +209,17 @@ class _RoundButton extends StatelessWidget {
 
 /// Large avatar with a ring that fills as the profile gets complete.
 class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initial, required this.strength, required this.verified, required this.onTap});
+  const _Avatar({required this.initial, required this.photo, required this.strength, required this.onTap});
 
   final String initial;
+  final String? photo;
   final double strength;
-  final bool verified;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Profile ${(strength * 100).round()} percent complete${verified ? ', verified' : ''}',
+    button: true,
+    label: '${photo == null ? 'Add a profile photo' : 'Change profile photo'}. Profile ${(strength * 100).round()} percent complete',
     child: GestureDetector(
       onTap: onTap,
       child: SizedBox(
@@ -285,23 +243,26 @@ class _Avatar extends StatelessWidget {
                 gradient: DsGradients.brandWide,
                 boxShadow: DsShadow.glow(DsColors.magenta),
               ),
-              child: Text(initial, style: DsText.title1.copyWith(fontSize: 46, color: Colors.white, height: 1)),
+              clipBehavior: Clip.antiAlias,
+              child: photo == null
+                  ? Text(initial, style: DsText.title1.copyWith(fontSize: 46, color: Colors.white, height: 1))
+                  : SizedBox.expand(child: DsPhoto(photo)),
             ),
-            if (verified)
-              Positioned(
-                right: 8,
-                bottom: 8,
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: DsColors.emerald,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: DsColors.canvas, width: 3),
-                  ),
-                  child: const Icon(LucideIcons.check, size: 15, color: Colors.white),
+            // Camera chip: the photo is the thing to tap.
+            Positioned(
+              right: 6,
+              bottom: 6,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: DsColors.ink,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: DsColors.canvas, width: 3),
                 ),
+                child: Icon(photo == null ? LucideIcons.camera : LucideIcons.pencil, size: 15, color: DsColors.canvas),
               ),
+            ),
           ],
         ),
       ),
@@ -358,7 +319,7 @@ class _OneLiner extends StatelessWidget {
     final has = text != null;
     return Semantics(
       button: true,
-      label: has ? 'Your one-liner: $text. Edit' : 'Add a one-liner your group sees',
+      label: has ? 'Your status: $text. Edit' : 'Set a status. Everyone on NYTO sees it',
       excludeSemantics: true,
       child: NytoPressable(
         onTap: onTap,
@@ -373,14 +334,14 @@ class _OneLiner extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(has ? LucideIcons.quote : LucideIcons.plus, size: 16, color: DsColors.terracotta),
+              if (has) const _LiveDot() else Icon(LucideIcons.plus, size: 16, color: DsColors.terracotta),
               const SizedBox(width: 10),
               Flexible(
                 child: Text(
-                  has ? text! : 'Add a line your group sees before the plan',
+                  has ? text! : 'Set a status · what are you up for?',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: has ? DsText.quote.copyWith(fontSize: 16) : DsText.callout,
+                  style: has ? DsText.label.c(DsColors.ink).copyWith(fontSize: 15) : DsText.callout,
                 ),
               ),
               const SizedBox(width: 10),
@@ -414,7 +375,12 @@ class ProfileStatsStrip extends StatelessWidget {
         child: Row(
           children: [
             Expanded(
-              child: _Stat(value: s == null ? '–' : '${s.outingsAttended}', label: 'Plans', icon: LucideIcons.ticket),
+              child: _Stat(
+                value: s == null ? '–' : '${s.outingsAttended}',
+                label: 'Plans joined',
+                icon: LucideIcons.ticket,
+                explain: 'Plans you checked in at. Booked but missed ones don’t count.',
+              ),
             ),
             divider,
             Expanded(
@@ -423,15 +389,28 @@ class ProfileStatsStrip extends StatelessWidget {
                 label: 'People met',
                 icon: LucideIcons.users,
                 accent: DsColors.magenta,
+                explain: 'Different people you’ve been at a plan with. Only you see who they are.',
               ),
             ),
             divider,
             Expanded(
-              child: _Stat(value: s == null ? '–' : '${s.streak}', label: 'Streak', icon: LucideIcons.flame, accent: DsColors.terracotta),
+              child: _Stat(
+                value: s == null ? '–' : '${s.streak}',
+                label: 'Week streak',
+                icon: LucideIcons.flame,
+                accent: DsColors.terracotta,
+                explain: 'Weeks in a row you’ve made it to at least one plan. Miss a week and it starts again.',
+              ),
             ),
             divider,
             Expanded(
-              child: _Stat(value: pct == null ? '–' : '$pct%', label: 'Reliable', icon: LucideIcons.shieldCheck, accent: DsColors.emerald),
+              child: _Stat(
+                value: pct == null ? '–' : '$pct%',
+                label: 'Show-up rate',
+                icon: LucideIcons.shieldCheck,
+                accent: DsColors.emerald,
+                explain: 'Of the plans you booked, how many you turned up to. Hosts see it, so it helps you get in.',
+              ),
             ),
           ],
         ),
@@ -441,30 +420,47 @@ class ProfileStatsStrip extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label, required this.icon, this.accent});
+  const _Stat({required this.value, required this.label, required this.icon, required this.explain, this.accent});
 
   final String value;
   final String label;
   final IconData icon;
   final Color? accent;
 
+  /// One plain sentence, shown when the number is tapped.
+  final String explain;
+
+  void _show(BuildContext context) => showDsSheet<void>(
+    context,
+    title: label,
+    builder: (_) => Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Text(explain, style: DsText.body.c(DsColors.ink2)),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => Semantics(
-    label: '$value $label',
+    button: true,
+    label: '$value $label. $explain',
     excludeSemantics: true,
-    child: Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 14, color: accent ?? DsColors.violet),
-            const SizedBox(width: 5),
-            Text(value, style: DsText.figure.copyWith(fontSize: 22)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.copyWith(fontSize: 12)),
-      ],
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _show(context),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14, color: accent ?? DsColors.violet),
+              const SizedBox(width: 5),
+              Text(value, style: DsText.figure.copyWith(fontSize: 22)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.copyWith(fontSize: 12)),
+        ],
+      ),
     ),
   );
 }
@@ -557,6 +553,9 @@ class ProfileVibe extends StatelessWidget {
       for (final i in g.items) i.id: (label: i.label, emoji: i.emoji),
   };
 
+  /// A rotating accent per chip, so a row of interests feels alive.
+  static Color _tint(int n) => const [DsColors.terracotta, DsColors.violet, DsColors.emerald, DsColors.cobalt][n % 4];
+
   @override
   Widget build(BuildContext context) {
     final known = [
@@ -595,23 +594,36 @@ class ProfileVibe extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final i in known.take(shown))
+              for (final (n, i) in known.take(shown).indexed)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.fromLTRB(6, 6, 16, 6),
                   decoration: BoxDecoration(
                     color: DsColors.card,
                     borderRadius: BorderRadius.circular(DsRadius.pill),
-                    border: Border.all(color: DsColors.border),
+                    border: Border.all(color: _tint(n).withValues(alpha: 0.35)),
                   ),
-                  child: Text('${i.emoji}  ${i.label}', style: DsText.labelSm),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: _tint(n).withValues(alpha: 0.16), shape: BoxShape.circle),
+                        child: Text(i.emoji, style: const TextStyle(fontSize: 18)),
+                      ),
+                      const SizedBox(width: 10),
+                      Text(i.label, style: DsText.label.c(DsColors.ink).copyWith(fontSize: 15)),
+                    ],
+                  ),
                 ),
               if (known.length > shown)
                 GestureDetector(
                   onTap: onEdit,
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                     decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(DsRadius.pill)),
-                    child: Text('+${known.length - shown} more', style: DsText.labelSm.c(DsColors.muted)),
+                    child: Text('+${known.length - shown} more', style: DsText.label.c(DsColors.muted)),
                   ),
                 ),
             ],
@@ -916,4 +928,52 @@ class _MemoryEmpty extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// A soft green dot that breathes: the status is live and public.
+class _LiveDot extends StatefulWidget {
+  const _LiveDot();
+
+  @override
+  State<_LiveDot> createState() => _LiveDotState();
+}
+
+class _LiveDotState extends State<_LiveDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF22C55E);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Container(
+        width: 9,
+        height: 9,
+        decoration: const BoxDecoration(color: green, shape: BoxShape.circle),
+      );
+    }
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(
+          color: green,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: green.withValues(alpha: 0.55 * _c.value),
+              blurRadius: 8,
+              spreadRadius: 2 * _c.value,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

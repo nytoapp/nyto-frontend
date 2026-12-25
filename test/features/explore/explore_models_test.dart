@@ -40,7 +40,7 @@ void main() {
       expect(p.crowdConfirmed, isTrue);
       expect(p.location?.lat, 17.44);
       expect(p.place, 'Gachibowli, Hyderabad');
-      expect(p.badge, 'Venue · SkyDeck Sports Collective');
+      expect(p.badge, 'SkyDeck Sports Collective');
       expect(p.photo, 'asset://explore/sports_stadium.jpg');
     });
 

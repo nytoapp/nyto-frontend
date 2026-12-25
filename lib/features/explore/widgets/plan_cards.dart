@@ -5,6 +5,7 @@ import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
+import 'package:nyto_app/features/explore/widgets/plan_food.dart';
 
 /// Hero tag shared by a card photo and the detail screen's header photo.
 String planHeroTag(PlanCard p) => 'plan-photo-${p.source.name}-${p.id}';
@@ -131,7 +132,14 @@ class InstantPlanCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline),
+                    Row(
+                      children: [
+                        if (plan.dietary case final d?) ...[DietaryMark(d, size: 13), const SizedBox(width: 6)],
+                        Expanded(
+                          child: Text(plan.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.headline),
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 2),
                     Text(plan.place, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
                     const SizedBox(height: 8),
@@ -176,8 +184,8 @@ class InstantPlanCard extends StatelessWidget {
   }
 
   static String _vibe(PlanCard p) {
-    if (p.isFree) return 'No ticket risk · match first';
-    if (p.taken == 0) return 'Be the first to join';
+    if (p.taken == 0) return p.isFree ? 'Free · be the first to join' : 'Be the first to join';
+    if (p.isFree) return '${p.taken} going · free to join';
     return p.crowdConfirmed ? 'Happening · ${p.taken} going' : '${p.taken} going so far';
   }
 }
@@ -189,7 +197,7 @@ class _PriceText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (plan.isFree) return Text('Free to match', style: DsText.labelSm.c(DsColors.violet));
+    if (plan.isFree) return Text('Free', style: DsText.price.c(DsColors.emerald));
     return Text.rich(
       TextSpan(
         children: [
@@ -263,12 +271,17 @@ class EditorialPlanCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold)),
+                        Row(
+                          children: [
+                            Text(ExploreFormat.when(plan.startsAt), style: DsText.micro.c(DsColors.dateGold)),
+                            if (plan.dietary case final d?) ...[const SizedBox(width: 8), DietaryMark(d, size: 13, onDark: true)],
+                          ],
+                        ),
                         const SizedBox(height: 4),
                         Text(plan.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.title2.c(Colors.white)),
                         const SizedBox(height: 4),
                         Text(
-                          plan.whereLine(),
+                          plan.venueName.trim().isNotEmpty ? plan.venueName : plan.place,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: DsText.caption.c(Colors.white.withValues(alpha: 0.85)),
@@ -316,7 +329,7 @@ class EditorialPlanCard extends StatelessWidget {
                                 onTap: () {},
                               )
                             : DsButton(
-                                plan.isFree ? 'Free to match' : '${ExploreFormat.price(plan)} / ${ExploreFormat.unit(plan)}',
+                                plan.isFree ? 'Free to join' : '${ExploreFormat.price(plan)} / ${ExploreFormat.unit(plan)}',
                                 size: DsButtonSize.md,
                                 trailingIcon: LucideIcons.arrowRight,
                                 onTap: () {},

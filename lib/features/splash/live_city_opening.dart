@@ -233,10 +233,7 @@ class _LiveCityOpeningState extends State<LiveCityOpening> with TickerProviderSt
                             _Reveal(
                               animation: _enter,
                               start: 0.32,
-                              child: Text(
-                                'Real plans, real people, all over Hyderabad.',
-                                style: DsText.body.copyWith(color: t.soft, fontSize: 15.5, height: 1.5),
-                              ),
+                              child: Text('The social standard.', style: DsText.body.copyWith(color: t.soft, fontSize: 15.5, height: 1.5)),
                             ),
                             const SizedBox(height: 26),
                             _Reveal(

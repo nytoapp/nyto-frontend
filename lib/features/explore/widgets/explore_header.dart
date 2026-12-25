@@ -25,7 +25,11 @@ class ExploreTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = area == LocationPrefs.allAreas ? city : '$city · $area';
+    final all = area == LocationPrefs.allAreas;
+    // Neighbourhood first, city under it: where you are reads at a glance.
+    final primary = all ? city : area;
+    final secondary = all ? 'All neighbourhoods' : city;
+    final label = all ? city : '$area, $city';
     return Padding(
       padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 8),
       child: Row(
@@ -38,27 +42,46 @@ class ExploreTopBar extends StatelessWidget {
               child: NytoPressable(
                 onTap: onLocation,
                 scale: 0.96,
-                child: Container(
-                  height: 40,
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: DsColors.card,
-                    borderRadius: BorderRadius.circular(DsRadius.pill),
-                    border: Border.all(color: DsColors.border),
-                    boxShadow: DsShadow.xs,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('🇮🇳', style: TextStyle(fontSize: 15)),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.labelSm),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(color: DsColors.terracotta.withValues(alpha: 0.14), shape: BoxShape.circle),
+                      child: const Icon(LucideIcons.mapPin, size: 19, color: DsColors.terracotta),
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 220),
+                                  child: Text(
+                                    primary,
+                                    key: ValueKey(primary),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: DsText.label.c(DsColors.ink).copyWith(fontSize: 16),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const Icon(LucideIcons.chevronDown, size: 17, color: DsColors.terracotta),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(secondary, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption.copyWith(fontSize: 12)),
+                        ],
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(LucideIcons.chevronDown, size: 16, color: DsColors.terracotta),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -71,7 +94,7 @@ class ExploreTopBar extends StatelessWidget {
               const SizedBox(width: 8),
               Semantics(
                 button: true,
-                label: 'Clubs',
+                label: 'Clubs and venues',
                 child: NytoPressable(
                   onTap: onClubs,
                   scale: 0.95,

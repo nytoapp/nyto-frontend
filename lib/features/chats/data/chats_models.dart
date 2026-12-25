@@ -175,6 +175,9 @@ class RosterMember {
     required this.guests,
     required this.hi,
     required this.threadId,
+    this.interests = const [],
+    this.from,
+    this.kmAway,
   });
 
   final String id;
@@ -189,6 +192,24 @@ class RosterMember {
   final int guests;
   final HiState hi;
   final String? threadId;
+
+  /// Interest catalogue ids, so guests can spot what they share.
+  final List<String> interests;
+
+  /// The area they call home, never an exact location.
+  final String? from;
+
+  /// Rough km from their area to the plan's area.
+  final int? kmAway;
+
+  /// "From Madhapur · 3 km away", "From Madhapur · same area", or null.
+  String? get fromLine {
+    final f = from;
+    if (f == null) return null;
+    final km = kmAway;
+    if (km == null) return 'From $f';
+    return km == 0 ? 'From $f · same area' : 'From $f · $km km away';
+  }
 
   /// "late 20s · Extrovert", or whichever half is known.
   String? get chip {
@@ -211,6 +232,9 @@ class RosterMember {
       guests: _int(j['guests']),
       hi: HiState.parse(j['hi']),
       threadId: j['threadId'] as String?,
+      interests: j['interests'] is List ? (j['interests'] as List).whereType<String>().toList() : const [],
+      from: j['from'] as String?,
+      kmAway: j['kmAway'] is num ? (j['kmAway'] as num).toInt() : null,
     );
   }
 
@@ -227,6 +251,9 @@ class RosterMember {
     guests: guests,
     hi: hi,
     threadId: threadId ?? this.threadId,
+    interests: interests,
+    from: from,
+    kmAway: kmAway,
   );
 }
 

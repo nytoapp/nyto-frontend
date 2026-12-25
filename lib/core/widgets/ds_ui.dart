@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/core/media/photo_upload.dart';
 import 'package:nyto_app/core/theme/ds_mode.dart';
 import 'package:nyto_app/core/theme/ds_tokens.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
@@ -695,6 +696,8 @@ class DsPhoto extends StatelessWidget {
     if (s == null || s.isEmpty) return placeholder;
     // Server-side keys for bundled photos: asset://explore/x.jpg → assets/explore/x.jpg
     if (s.startsWith('asset://')) s = 'assets/${s.substring(8)}';
+    // Photos members uploaded: media://id → the API's /media/id.
+    if (s.startsWith(PhotoUpload.scheme)) s = PhotoUpload.urlOf(s);
     Widget frame(BuildContext _, Widget child, int? frame, bool sync) {
       if (sync) return child;
       return Stack(
@@ -879,6 +882,9 @@ class DsActionBar extends StatelessWidget {
 
 /// Bottom sheet with handle, serif title, close button and safe-area padding.
 Future<T?> showDsSheet<T>(BuildContext context, {String? title, String? subtitle, required WidgetBuilder builder, bool scrollable = true}) {
+  // Read the phone's button bar here: inside the sheet the safe area has
+  // already been removed, so content would sit under the buttons.
+  final systemBottom = MediaQuery.viewPaddingOf(context).bottom;
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: true,
@@ -888,7 +894,7 @@ Future<T?> showDsSheet<T>(BuildContext context, {String? title, String? subtitle
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(DsRadius.sheet))),
     builder: (ctx) {
       final body = Padding(
-        padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + MediaQuery.paddingOf(ctx).bottom + MediaQuery.viewInsetsOf(ctx).bottom),
+        padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + systemBottom + MediaQuery.viewInsetsOf(ctx).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

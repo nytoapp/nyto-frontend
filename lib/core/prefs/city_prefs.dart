@@ -49,7 +49,7 @@ class LocationPrefs {
 
   static String profileSubtitle(String area) {
     if (area == allAreas || area.isEmpty) {
-      return '$launchCity · All areas';
+      return launchCity;
     }
     return '$launchCity · $area';
   }

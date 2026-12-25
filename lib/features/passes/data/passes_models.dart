@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/theme/ds_tokens.dart';
@@ -89,6 +91,7 @@ class Pass {
     required this.refundDone,
     required this.checkedIn,
     required this.cancel,
+    this.ticketSent = false,
   });
 
   final String id;
@@ -108,6 +111,9 @@ class Pass {
   final bool refundDone;
   final bool checkedIn;
   final CancelTerms? cancel;
+
+  /// The host has sent a ticket for this plan (a movie seat, say).
+  final bool ticketSent;
 
   /// The plan's group chat, for "Open chat".
   GroupRef get chat => GroupRef(source == PassSource.table ? GroupKind.table : GroupKind.meetup, planId);
@@ -135,6 +141,7 @@ class Pass {
       refundDone: refund['done'] == true,
       checkedIn: j['checkedIn'] == true,
       cancel: CancelTerms.fromJson(j['cancel']),
+      ticketSent: j['ticketSent'] == true,
     );
   }
 
@@ -289,6 +296,12 @@ class PassesRepository {
   static const _timeout = Duration(seconds: 12);
 
   Future<PassBook> load() async => PassBook.fromJson(await _api.get('/passes', auth: true).timeout(_timeout));
+
+  /// The ticket the host sent me for a plan.
+  Future<Uint8List> ticket(String planId) async {
+    final json = await _api.get('/meetups/${Uri.encodeComponent(planId)}/ticket', auth: true).timeout(const Duration(seconds: 20));
+    return base64Decode(json['data'] as String);
+  }
 
   Future<PlanPassport> passport() async {
     final json = await _api.get('/passes/passport', auth: true).timeout(_timeout);

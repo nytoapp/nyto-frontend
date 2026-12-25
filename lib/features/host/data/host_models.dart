@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 
@@ -84,6 +86,7 @@ class HostPlanDraft {
     required this.spots,
     required this.price,
     required this.coverImageUrl,
+    this.dietary,
   });
 
   final String category;
@@ -97,6 +100,9 @@ class HostPlanDraft {
   final int price;
   final String? coverImageUrl;
 
+  /// Wire value of what's served (dining only), e.g. VEGETARIAN.
+  final String? dietary;
+
   Map<String, dynamic> toJson() => {
     'category': category,
     'mode': mode.wire,
@@ -108,6 +114,7 @@ class HostPlanDraft {
     'spots': spots,
     'price': mode == PlanMode.findCompany ? 0 : price,
     if (coverImageUrl != null) 'coverImageUrl': coverImageUrl,
+    if (dietary != null && category == 'dining') 'dietary': dietary,
   };
 }
 
@@ -209,6 +216,7 @@ class HostGuest {
     required this.verified,
     required this.seats,
     required this.checkedIn,
+    this.ticketSent = false,
   });
 
   factory HostGuest.fromJson(Map<String, dynamic> j) => HostGuest(
@@ -217,6 +225,7 @@ class HostGuest {
     verified: j['verified'] == true,
     seats: _int(j['seats'], 1),
     checkedIn: j['checkedIn'] == true,
+    ticketSent: j['ticketSent'] == true,
   );
 
   final String registrationId;
@@ -225,8 +234,19 @@ class HostGuest {
   final int seats;
   final bool checkedIn;
 
-  HostGuest checkedInCopy() =>
-      HostGuest(registrationId: registrationId, firstName: firstName, verified: verified, seats: seats, checkedIn: true);
+  /// The host has sent this guest their ticket.
+  final bool ticketSent;
+
+  HostGuest copyWith({bool? checkedIn, bool? ticketSent}) => HostGuest(
+    registrationId: registrationId,
+    firstName: firstName,
+    verified: verified,
+    seats: seats,
+    checkedIn: checkedIn ?? this.checkedIn,
+    ticketSent: ticketSent ?? this.ticketSent,
+  );
+
+  HostGuest checkedInCopy() => copyWith(checkedIn: true);
 }
 
 /// A hosted plan's manage page: who is coming and the door.
@@ -261,9 +281,15 @@ class HostedPlanDetail {
     );
   }
 
+  /// This plan with one guest's ticket marked as sent.
+  HostedPlanDetail withTicketSent(String registrationId) =>
+      _withGuests([for (final g in guests) g.registrationId == registrationId ? g.copyWith(ticketSent: true) : g]);
+
   /// This plan with one more guest checked in, totals included.
-  HostedPlanDetail withCheckedIn(String registrationId) {
-    final next = [for (final g in guests) g.registrationId == registrationId ? g.checkedInCopy() : g];
+  HostedPlanDetail withCheckedIn(String registrationId) =>
+      _withGuests([for (final g in guests) g.registrationId == registrationId ? g.checkedInCopy() : g]);
+
+  HostedPlanDetail _withGuests(List<HostGuest> next) {
     final r = row;
     return HostedPlanDetail(
       row: HostedPlanRow(
@@ -343,6 +369,19 @@ class HostRepository {
         )
         .timeout(_timeout);
     return CheckInResult.fromJson(json);
+  }
+
+  /// Sends one guest their ticket: [media] is a `media://` upload of the host's.
+  Future<void> sendTicket(String planId, {required String registrationId, required String media}) => _api
+      .post('/host/plans/${Uri.encodeComponent(planId)}/tickets', body: {'registrationId': registrationId, 'media': media}, auth: true)
+      .timeout(_timeout);
+
+  /// The ticket the host sent a guest, to check it again.
+  Future<Uint8List> sentTicket(String planId, String registrationId) async {
+    final json = await _api
+        .get('/host/plans/${Uri.encodeComponent(planId)}/tickets/${Uri.encodeComponent(registrationId)}', auth: true)
+        .timeout(const Duration(seconds: 20));
+    return base64Decode(json['data'] as String);
   }
 
   Future<void> cancel(String planId) => _api.delete('/host/plans/${Uri.encodeComponent(planId)}', auth: true).timeout(_timeout);

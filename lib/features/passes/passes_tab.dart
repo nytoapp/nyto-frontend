@@ -296,6 +296,7 @@ class _PassCard extends StatelessWidget {
                 children: [
                   if (_upcoming && p.code != null) _CodeBox(pass: p, onManage: onManage!),
                   if (_upcoming && p.code == null) Text('Your entry code appears here shortly.', style: DsText.caption),
+                  if (_upcoming && p.ticketSent) ...[const SizedBox(height: 10), _TicketStrip(pass: p)],
                   if (_upcoming) const SizedBox(height: 12),
                   Row(
                     children: [
@@ -414,6 +415,34 @@ class _CodeBox extends StatelessWidget {
         const SizedBox(width: 6),
         DsButton('Manage', style: DsButtonStyle.outline, size: DsButtonSize.sm, onTap: onManage),
       ],
+    ),
+  );
+}
+
+/// The ticket the host sent, one tap from full screen.
+class _TicketStrip extends StatelessWidget {
+  const _TicketStrip({required this.pass});
+  final Pass pass;
+
+  @override
+  Widget build(BuildContext context) => NytoPressable(
+    onTap: () => showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (_) => TicketViewer(bytes: passesRepository.ticket(pass.planId), title: pass.title),
+    ),
+    child: Container(
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      decoration: BoxDecoration(color: DsColors.emeraldSoft, borderRadius: BorderRadius.circular(14)),
+      child: Row(
+        children: [
+          Icon(LucideIcons.ticketCheck, size: 18, color: DsColors.emeraldDeep),
+          const SizedBox(width: 10),
+          Expanded(child: Text('Your ticket is here', style: DsText.label.c(DsColors.emeraldDeep))),
+          Text('View', style: DsText.labelSm.c(DsColors.emeraldDeep)),
+          Icon(LucideIcons.chevronRight, size: 16, color: DsColors.emeraldDeep),
+        ],
+      ),
     ),
   );
 }

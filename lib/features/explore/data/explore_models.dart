@@ -34,6 +34,60 @@ enum PlanAudience {
   static PlanAudience parse(Object? v) => values.firstWhere((e) => e.wire == v, orElse: () => PlanAudience.open);
 }
 
+/// What a plan serves. Indian convention: green square for veg, red for non-veg.
+enum PlanDietary {
+  veg('VEGETARIAN', 'Pure veg'),
+  nonVeg('NON_VEGETARIAN', 'Non-veg'),
+  vegan('VEGAN', 'Vegan');
+
+  const PlanDietary(this.wire, this.label);
+  final String wire;
+  final String label;
+
+  static PlanDietary? parse(Object? v) {
+    for (final d in values) {
+      if (d.wire == v) return d;
+    }
+    return null;
+  }
+}
+
+/// The place a plan happens at, when it has its own page.
+@immutable
+class PlanVenue {
+  const PlanVenue({required this.id, required this.name, this.area});
+  final String id;
+  final String name;
+  final String? area;
+
+  static PlanVenue? fromJson(Object? raw) {
+    if (raw is! Map || raw['id'] is! String) return null;
+    return PlanVenue(id: raw['id'] as String, name: _str(raw['name']) ?? '', area: _str(raw['area']));
+  }
+}
+
+/// What is served at a plan or a venue.
+@immutable
+class PlanMenu {
+  const PlanMenu({required this.name, required this.courses, this.costPerHead, this.dietary});
+  final String? name;
+  final List<String> courses;
+  final int? costPerHead;
+  final PlanDietary? dietary;
+
+  static PlanMenu? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final courses = _strings(raw['courses']);
+    if (courses.isEmpty) return null;
+    return PlanMenu(
+      name: _str(raw['name']),
+      courses: courses,
+      costPerHead: _int(raw['costPerHead']),
+      dietary: PlanDietary.parse(raw['dietary']),
+    );
+  }
+}
+
 /// API identifiers for categories ("All" has none).
 extension DsCategoryApi on DsCategory {
   String? get apiId => switch (this) {
@@ -41,6 +95,7 @@ extension DsCategoryApi on DsCategory {
     DsCategory.dining => 'dining',
     DsCategory.sports => 'sports',
     DsCategory.movies => 'movies',
+    DsCategory.art => 'art',
     DsCategory.games => 'games',
     DsCategory.music => 'music',
     DsCategory.work => 'work',
@@ -51,6 +106,7 @@ extension DsCategoryApi on DsCategory {
     DsCategory.all || DsCategory.dining => 'asset://explore/dining_supper.jpg',
     DsCategory.sports => 'asset://explore/sports_stadium.jpg',
     DsCategory.movies => 'asset://explore/movies_cinema.jpg',
+    DsCategory.art => 'asset://explore/art_studio.jpg',
     DsCategory.games => 'asset://explore/board_games.jpg',
     DsCategory.music => 'asset://explore/music_live.jpg',
     DsCategory.work => 'asset://explore/work_cafe.jpg',
@@ -176,6 +232,8 @@ class PlanCard {
     this.findCompany = false,
     this.hostName,
     this.hostedByMe = false,
+    this.venue,
+    this.dietary,
   });
 
   final String id;
@@ -213,6 +271,12 @@ class PlanCard {
   /// First name of the member hosting it; null for NYTO, venue and club plans.
   final String? hostName;
 
+  /// The venue, when it has a page of its own.
+  final PlanVenue? venue;
+
+  /// Food served; null when not stated.
+  final PlanDietary? dietary;
+
   int get spotsLeft => (capacity - taken).clamp(0, capacity);
   bool get isFree => price == 0;
   bool get crowdConfirmed => taken >= minGuests;
@@ -224,13 +288,13 @@ class PlanCard {
   /// "Venue · Area, City", skipping whatever is missing.
   String whereLine([String separator = ' · ']) => [venueName, place].where((s) => s.trim().isNotEmpty).join(separator);
 
-  /// Badge text, e.g. "★ NYTO Original" or "Venue · SkyDeck Sports Collective".
+  /// Badge text, e.g. "★ NYTO Original" or "SkyDeck Sports Collective".
   String get badge {
     final c = community;
     return switch (hostType) {
       PlanHostType.nytoOriginal => audience == PlanAudience.womenLed ? '★ NYTO Original · Women-led' : '★ NYTO Original',
       PlanHostType.member => hostName == null ? 'Member plan' : 'Hosted by ${hostName!}',
-      PlanHostType.venue => c == null ? 'Venue host' : 'Venue · ${c.name}',
+      PlanHostType.venue => c == null ? 'Venue host' : c.name,
       PlanHostType.community => c == null ? 'Community' : c.name,
     };
   }
@@ -269,6 +333,8 @@ class PlanCard {
       findCompany: j['mode'] == 'FIND_COMPANY',
       hostName: _capitalised(_str(j['hostName'])),
       hostedByMe: j['hostedByMe'] == true,
+      venue: PlanVenue.fromJson(j['venue']),
+      dietary: PlanDietary.parse(j['dietary']),
     );
   }
 }
@@ -284,6 +350,7 @@ class PlanDetail {
     required this.dressCode,
     required this.inclusions,
     required this.address,
+    this.menu,
     this.myPass,
     this.hostedByMe = false,
   });
@@ -302,6 +369,9 @@ class PlanDetail {
   final List<String> inclusions;
   final String? address;
 
+  /// What is served, when the plan has a menu.
+  final PlanMenu? menu;
+
   /// Gallery photos, never empty.
   List<String> get gallery => photoUrls.isEmpty ? [card.photo] : photoUrls;
 
@@ -313,6 +383,7 @@ class PlanDetail {
     dressCode: _str(j['dressCode']),
     inclusions: _strings(j['inclusions']),
     address: _str(j['address']),
+    menu: PlanMenu.fromJson(j['menu']),
     myPass: MyPass.fromJson(j['myPass']),
     hostedByMe: j['hostedByMe'] == true,
   );
@@ -383,7 +454,7 @@ enum DayFilter {
 }
 
 enum PriceFilter {
-  free('free', 'Free / match first'),
+  free('free', 'Free'),
   under500('under500', 'Under ₹500'),
   mid('500to1000', '₹500 – ₹1,000'),
   over1000('over1000', 'Over ₹1,000');
@@ -456,3 +527,64 @@ DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : nu
 String? _str(Object? v) => v is String && v.isNotEmpty ? v : null;
 int? _int(Object? v) => v is num ? v.round() : null;
 List<String> _strings(Object? v) => v is List ? v.whereType<String>().toList(growable: false) : const [];
+
+/// A venue's public page (`GET /explore/venues/:id`).
+@immutable
+class VenuePage {
+  const VenuePage({
+    required this.id,
+    required this.name,
+    required this.area,
+    required this.city,
+    required this.address,
+    required this.location,
+    required this.about,
+    required this.cuisine,
+    required this.photoUrls,
+    required this.menus,
+    required this.upcoming,
+    required this.pastCount,
+    required this.curated,
+  });
+
+  final String id;
+  final String name;
+  final String? area;
+  final String city;
+  final String address;
+  final PlanLocation? location;
+  final String? about;
+  final String? cuisine;
+  final List<String> photoUrls;
+  final List<PlanMenu> menus;
+  final List<PlanCard> upcoming;
+  final int pastCount;
+
+  /// NYTO curates the plans here (vs the venue running its own).
+  final bool curated;
+
+  String get place => area == null ? city : '$area, $city';
+
+  factory VenuePage.fromJson(Map<String, dynamic> j) {
+    final loc = j['location'];
+    final menus = j['menus'];
+    final upcoming = j['upcoming'];
+    return VenuePage(
+      id: _str(j['id']) ?? '',
+      name: _str(j['name']) ?? 'Venue',
+      area: _str(j['area']),
+      city: _str(j['city']) ?? 'Hyderabad',
+      address: _str(j['address']) ?? '',
+      location: loc is Map && loc['lat'] is num && loc['lng'] is num
+          ? PlanLocation((loc['lat'] as num).toDouble(), (loc['lng'] as num).toDouble())
+          : null,
+      about: _str(j['about']),
+      cuisine: _str(j['cuisine']),
+      photoUrls: _strings(j['photoUrls']),
+      menus: menus is List ? menus.map(PlanMenu.fromJson).whereType<PlanMenu>().toList() : const [],
+      upcoming: upcoming is List ? upcoming.whereType<Map<String, dynamic>>().map(PlanCard.fromJson).toList() : const [],
+      pastCount: _int(j['pastCount']) ?? 0,
+      curated: j['hostedBy'] == 'NYTO',
+    );
+  }
+}

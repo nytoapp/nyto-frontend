@@ -8,11 +8,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
+import 'package:nyto_app/features/host/movie_pickers.dart';
 import 'package:nyto_app/features/spares/data/spare_models.dart';
 import 'package:nyto_app/features/spares/data/spare_repository.dart';
 import 'package:nyto_app/features/spares/spare_screen.dart';
 
-/// Post a spare: a movie ticket, a spot in a game, seats at a table. Each kind
+/// Post a spare: a movie ticket or a spot in a game. Each kind
 /// asks only what it needs.
 class PostSpareScreen extends StatefulWidget {
   const PostSpareScreen({super.key});
@@ -41,12 +42,19 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
   _Pricing _pricing = _Pricing.fixed;
   ({double lat, double lng})? _point;
   String? _pointSource;
+
+  /// Movie: the poster's cinema isn't on our list, so they type it.
+  bool _ownCinema = false;
   bool _locating = false;
   Uint8List? _ticket;
   String _ticketMime = 'image/jpeg';
   bool _posting = false;
 
-  static const _minLead = Duration(minutes: 30);
+  /// Spares are often last-minute: anything that hasn't started yet.
+  static const _minLead = Duration(minutes: 1);
+
+  /// What can be posted. Seats at a table are hosted as a Dining plan.
+  static const _kinds = [SpareKind.movie, SpareKind.sports];
   static const _maxLead = Duration(days: 30);
 
   @override
@@ -82,6 +90,8 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
         SpareKind.sports => _Pricing.free,
         SpareKind.dining => _Pricing.split,
       };
+      // A movie ticket is free or its printed price: there is no price to type.
+      if (k == SpareKind.movie) _price.clear();
     });
   }
 
@@ -99,11 +109,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
       if (_seats.text.trim().isEmpty) return 'Add the seat numbers';
       if (_faceValue == null) return 'Add the printed ticket price';
     }
-    if (_pricing == _Pricing.fixed) {
-      final p = _priceValue;
-      if (p == null) return 'Add the price per $_unitWord';
-      if (_kind == SpareKind.movie && _faceValue != null && p > _faceValue!) return 'Ask ₹$_faceValue or less';
-    }
+    if (_pricing == _Pricing.fixed && _kind != SpareKind.movie && _priceValue == null) return 'Add the cost per $_unitWord';
     return null;
   }
 
@@ -122,7 +128,8 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
   int? get _pricePerSpot => switch (_pricing) {
     _Pricing.free => 0,
     _Pricing.split => null,
-    _Pricing.fixed => _priceValue,
+    // Movies: exactly the printed price. Games: the share of the court.
+    _Pricing.fixed => _kind == SpareKind.movie ? _faceValue : _priceValue,
   };
 
   Future<void> _useHere() async {
@@ -132,7 +139,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
       var perm = await Geolocator.checkPermission();
       if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
       if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        if (mounted) showDsToast(context, 'Location is off. Paste a Google Maps link instead.', icon: LucideIcons.mapPinOff);
+        if (mounted) showDsToast(context, 'Location is off. Turn it on to pin the place.', icon: LucideIcons.mapPinOff);
         return;
       }
       final pos = await Geolocator.getCurrentPosition(
@@ -145,36 +152,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
         _pointSource = 'Where you are now';
       });
     } catch (_) {
-      if (mounted) showDsToast(context, 'Couldn’t get your location. Try a Maps link.', icon: LucideIcons.mapPinOff);
-    } finally {
-      if (mounted) setState(() => _locating = false);
-    }
-  }
-
-  Future<void> _pasteLink() async {
-    _dropFocus();
-    final clip = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim() ?? '';
-    if (!mounted) return;
-    final looksLikeMaps =
-        clip.contains('maps.app.goo.gl') || clip.contains('google.') && clip.contains('maps') || clip.contains('goo.gl/maps');
-    final link = await showDsSheet<String>(
-      context,
-      title: 'Paste a Google Maps link',
-      subtitle: 'In Google Maps, open the place, tap Share, then Copy link.',
-      builder: (ctx) => _LinkSheet(initial: looksLikeMaps ? clip : ''),
-    );
-    if (link == null || link.isEmpty || !mounted) return;
-    setState(() => _locating = true);
-    try {
-      final p = await spareRepository.resolveLink(link);
-      if (!mounted) return;
-      HapticFeedback.lightImpact();
-      setState(() {
-        _point = p;
-        _pointSource = 'From your Maps link';
-      });
-    } catch (e) {
-      if (mounted) showDsToast(context, e.toString(), icon: LucideIcons.circleAlert);
+      if (mounted) showDsToast(context, 'Couldn’t get your location. Try again outside.', icon: LucideIcons.mapPinOff);
     } finally {
       if (mounted) setState(() => _locating = false);
     }
@@ -219,12 +197,12 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
     final time = await showTimePicker(
       context: context,
       builder: _themed,
-      initialTime: _when == null ? TimeOfDay.fromDateTime(earliest.add(const Duration(minutes: 30))) : TimeOfDay.fromDateTime(_when!),
+      initialTime: _when == null ? TimeOfDay.fromDateTime(earliest.add(const Duration(minutes: 60))) : TimeOfDay.fromDateTime(_when!),
     );
     if (time == null || !mounted) return;
     final picked = DateTime(day.year, day.month, day.day, time.hour, time.minute);
     if (picked.isBefore(earliest)) {
-      showDsToast(context, 'Pick a time at least 30 minutes from now.', icon: LucideIcons.clock);
+      showDsToast(context, 'That time has passed. Pick a later one.', icon: LucideIcons.clock);
       return;
     }
     setState(() => _when = picked);
@@ -290,6 +268,38 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
     }
   }
 
+  /// Picks one of Hyderabad's cinemas: name, area and map point in one tap.
+  Future<void> _pickCinema() async {
+    FocusScope.of(context).unfocus();
+    await showDsSheet<void>(
+      context,
+      title: 'Which cinema?',
+      subtitle: 'Nearest first. Picking one also pins it on the map.',
+      builder: (ctx) => CinemaPicker(
+        selected: _venue.text.trim(),
+        other: false,
+        onPick: (c) {
+          setState(() {
+            _venue.text = c.name;
+            _area.text = c.area;
+            if (c.lat != null && c.lng != null) {
+              _point = (lat: c.lat!, lng: c.lng!);
+              _pointSource = c.name;
+            }
+          });
+          Navigator.pop(ctx);
+        },
+        onOther: () {
+          setState(() {
+            _ownCinema = true;
+            _venue.clear();
+          });
+          Navigator.pop(ctx);
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final missing = _missing;
@@ -308,8 +318,8 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                   _Label('What’s spare?'),
                   Row(
                     children: [
-                      for (final k in SpareKind.values) ...[
-                        if (k != SpareKind.values.first) const SizedBox(width: 10),
+                      for (final k in _kinds) ...[
+                        if (k != _kinds.first) const SizedBox(width: 10),
                         Expanded(
                           child: _KindTile(kind: k, selected: k == _kind, onTap: () => _pickKind(k)),
                         ),
@@ -337,25 +347,28 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                     max: 80,
                   ),
                   const SizedBox(height: 12),
-                  _Field(
-                    controller: _venue,
-                    label: _venueWord,
-                    hint: switch (_kind) {
-                      SpareKind.movie => 'e.g. PVR Inorbit, Screen 4',
-                      SpareKind.sports => 'e.g. Gachibowli Box Arena',
-                      SpareKind.dining => 'e.g. Paradise, Secunderabad',
-                    },
-                    max: 100,
-                  ),
-                  const SizedBox(height: 12),
-                  _Field(controller: _area, label: 'Area (optional)', hint: 'e.g. Madhapur', max: 60),
+                  if (_kind == SpareKind.movie && !_ownCinema) ...[
+                    _CinemaField(name: _venue.text.trim(), area: _area.text.trim(), onTap: _pickCinema),
+                  ] else ...[
+                    _Field(
+                      controller: _venue,
+                      label: _venueWord,
+                      hint: switch (_kind) {
+                        SpareKind.movie => 'e.g. PVR Inorbit, Screen 4',
+                        SpareKind.sports => 'e.g. Gachibowli Box Arena',
+                        SpareKind.dining => 'e.g. Paradise, Secunderabad',
+                      },
+                      max: 100,
+                    ),
+                    const SizedBox(height: 12),
+                    _Field(controller: _area, label: 'Area (optional)', hint: 'e.g. Madhapur', max: 60),
+                  ],
                   const SizedBox(height: 12),
                   _LocationCard(
                     point: _point,
                     source: _pointSource,
                     busy: _locating,
                     onHere: _useHere,
-                    onLink: _pasteLink,
                     onClear: () => setState(() => _point = null),
                   ),
                   const SizedBox(height: 24),
@@ -404,27 +417,33 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                   ],
                   const SizedBox(height: 24),
                   _Label('Price'),
-                  _PricingPicker(kind: _kind, value: _pricing, onChanged: (p) => setState(() => _pricing = p)),
-                  if (_pricing == _Pricing.fixed) ...[
+                  _PricingPicker(kind: _kind, face: _faceValue, value: _pricing, onChanged: (p) => setState(() => _pricing = p)),
+                  if (_kind == SpareKind.movie)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, left: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(LucideIcons.shieldCheck, size: 14, color: DsColors.emeraldDeep),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Free, or exactly what’s printed on the ticket. NYTO never allows selling above it.',
+                              style: DsText.caption,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (_pricing == _Pricing.fixed && _kind != SpareKind.movie) ...[
                     const SizedBox(height: 12),
                     _Field(
                       controller: _price,
-                      label: 'Price per $_unitWord',
-                      hint: _kind == SpareKind.movie && _faceValue != null ? 'Up to ₹$_faceValue' : 'e.g. 150',
+                      label: 'Your share of the cost, per $_unitWord',
+                      hint: 'e.g. 150 for the court',
                       max: 5,
                       money: true,
                     ),
-                    if (_kind == SpareKind.movie)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8, left: 4),
-                        child: Row(
-                          children: [
-                            Icon(LucideIcons.shieldCheck, size: 14, color: DsColors.emeraldDeep),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text('Never more than the printed price. No resale for profit.', style: DsText.caption)),
-                          ],
-                        ),
-                      ),
                   ],
                   const SizedBox(height: 24),
                   _Label('Anything else? (optional)'),
@@ -437,7 +456,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Posting is free. Whoever claims pays you directly. It comes down by itself once it starts.',
+                          'Posting is free. Whoever takes it pays you directly. It comes down by itself once it starts.',
                           style: DsText.caption,
                         ),
                       ),
@@ -594,20 +613,12 @@ class _Field extends StatelessWidget {
 }
 
 class _LocationCard extends StatelessWidget {
-  const _LocationCard({
-    required this.point,
-    required this.source,
-    required this.busy,
-    required this.onHere,
-    required this.onLink,
-    required this.onClear,
-  });
+  const _LocationCard({required this.point, required this.source, required this.busy, required this.onHere, required this.onClear});
 
   final ({double lat, double lng})? point;
   final String? source;
   final bool busy;
   final VoidCallback onHere;
-  final VoidCallback onLink;
   final VoidCallback onClear;
 
   @override
@@ -642,72 +653,15 @@ class _LocationCard extends StatelessWidget {
           ),
           if (!set) ...[
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(
-                  child: DsButton(
-                    'I’m there now',
-                    style: DsButtonStyle.soft,
-                    size: DsButtonSize.sm,
-                    icon: LucideIcons.locateFixed,
-                    onTap: busy ? null : onHere,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: DsButton(
-                    'Maps link',
-                    style: DsButtonStyle.soft,
-                    size: DsButtonSize.sm,
-                    icon: LucideIcons.link,
-                    onTap: busy ? null : onLink,
-                  ),
-                ),
-              ],
+            DsButton(
+              'Use where I am now',
+              style: DsButtonStyle.soft,
+              size: DsButtonSize.sm,
+              icon: LucideIcons.locateFixed,
+              expand: true,
+              onTap: busy ? null : onHere,
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _LinkSheet extends StatefulWidget {
-  const _LinkSheet({required this.initial});
-
-  final String initial;
-
-  @override
-  State<_LinkSheet> createState() => _LinkSheetState();
-}
-
-class _LinkSheetState extends State<_LinkSheet> {
-  late final _c = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _Field(controller: _c, label: 'Google Maps link', hint: 'https://maps.app.goo.gl/…', max: 2000, caps: TextCapitalization.none),
-          const SizedBox(height: 12),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: _c,
-            builder: (context, v, _) => DsButton(
-              'Use this place',
-              style: DsButtonStyle.brand,
-              expand: true,
-              onTap: v.text.trim().startsWith('http') ? () => Navigator.of(context).pop(v.text.trim()) : null,
-            ),
-          ),
         ],
       ),
     );
@@ -757,9 +711,12 @@ class _TicketPicker extends StatelessWidget {
 }
 
 class _PricingPicker extends StatelessWidget {
-  const _PricingPicker({required this.kind, required this.value, required this.onChanged});
+  const _PricingPicker({required this.kind, required this.face, required this.value, required this.onChanged});
 
   final SpareKind kind;
+
+  /// The printed ticket price, once typed.
+  final int? face;
   final _Pricing value;
   final ValueChanged<_Pricing> onChanged;
 
@@ -767,7 +724,11 @@ class _PricingPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final options = <(_Pricing, String, IconData)>[
       (_Pricing.free, 'Free', LucideIcons.gift),
-      (_Pricing.fixed, kind == SpareKind.movie ? 'Set a price' : 'Share the cost', LucideIcons.indianRupee),
+      (
+        _Pricing.fixed,
+        kind == SpareKind.movie ? (face == null ? 'Printed price' : 'Printed price · ₹$face') : 'Share the cost',
+        LucideIcons.indianRupee,
+      ),
       if (kind == SpareKind.dining) (_Pricing.split, 'Split the bill', LucideIcons.receipt),
     ];
     return Row(
@@ -809,6 +770,48 @@ class _PricingPicker extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// The cinema a movie spare is at, picked from the list.
+class _CinemaField extends StatelessWidget {
+  const _CinemaField({required this.name, required this.area, required this.onTap});
+
+  final String name;
+  final String area;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final picked = name.isNotEmpty;
+    return DsCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(color: DsColors.violet.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(DsRadius.sm)),
+            child: const Icon(LucideIcons.clapperboard, size: 20, color: DsColors.violet),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(picked ? name : 'Pick a cinema', style: DsText.label),
+                Text(
+                  picked ? (area.isEmpty ? 'Tap to change' : '$area · tap to change') : 'From the Hyderabad list, nearest first',
+                  style: DsText.caption,
+                ),
+              ],
+            ),
+          ),
+          Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+        ],
+      ),
     );
   }
 }

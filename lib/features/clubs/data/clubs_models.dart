@@ -130,6 +130,28 @@ class ClubProfile {
   final ClubNextPlan? nextPlan;
 }
 
+/// A venue in the Clubs & venues directory.
+@immutable
+class VenueSummary {
+  const VenueSummary({required this.id, required this.name, this.area, this.cuisine, this.coverImageUrl, this.upcoming = 0});
+
+  factory VenueSummary.fromJson(Map<String, dynamic> j) => VenueSummary(
+    id: _str(j['id']),
+    name: _str(j['name'], 'Venue'),
+    area: _strOrNull(j['area']),
+    cuisine: _strOrNull(j['cuisine']),
+    coverImageUrl: _strOrNull(j['coverImageUrl']),
+    upcoming: _int(j['upcoming']),
+  );
+
+  final String id;
+  final String name;
+  final String? area;
+  final String? cuisine;
+  final String? coverImageUrl;
+  final int upcoming;
+}
+
 class ClubsRepository {
   const ClubsRepository(this._api);
   final ApiClient _api;
@@ -139,6 +161,12 @@ class ClubsRepository {
     final json = await _api.get('/clubs', auth: true).timeout(_timeout);
     final rows = json['clubs'];
     return rows is List ? rows.whereType<Map>().map((m) => ClubSummary.fromJson(m.cast())).toList() : const [];
+  }
+
+  Future<List<VenueSummary>> venues() async {
+    final json = await _api.get('/explore/venues', auth: false).timeout(_timeout);
+    final rows = json['venues'];
+    return rows is List ? rows.whereType<Map>().map((m) => VenueSummary.fromJson(m.cast())).toList() : const [];
   }
 
   Future<ClubProfile> profile(String idOrSlug) async {

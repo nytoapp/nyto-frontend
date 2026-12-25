@@ -3,13 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/format.dart';
+import 'package:nyto_app/core/media/photo_upload.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/explore/data/explore_repository.dart';
 import 'package:nyto_app/features/explore/explore_format.dart';
 import 'package:nyto_app/features/explore/plan_detail_screen.dart';
+import 'package:nyto_app/features/explore/widgets/plan_food.dart';
+import 'package:nyto_app/core/theme/ds_mode.dart';
 import 'package:nyto_app/features/host/data/host_models.dart';
+import 'package:nyto_app/features/host/movie_pickers.dart';
 import 'package:nyto_app/features/host/hosted_plan_screen.dart';
 import 'package:nyto_app/features/passes/data/passes_models.dart';
 
@@ -17,13 +21,16 @@ import 'package:nyto_app/features/passes/data/passes_models.dart';
 /// live preview of the plan card, which builds itself as the host answers. Every limit comes from the server's [HostProfile], so the
 /// app never offers something the server would refuse.
 class HostPlanScreen extends StatefulWidget {
-  const HostPlanScreen({super.key, this.repository});
+  const HostPlanScreen({super.key, this.repository, this.category});
 
   final HostRepository? repository;
 
-  /// Opens the wizard. Completes with true when a plan was published.
-  static Future<bool?> open(BuildContext context) =>
-      Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const HostPlanScreen()));
+  /// The kind picked on the Host sheet, so the form starts on it.
+  final DsCategory? category;
+
+  /// Opens the composer. Completes with true when a plan was published.
+  static Future<bool?> open(BuildContext context, {DsCategory? category}) =>
+      Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => HostPlanScreen(category: category)));
 
   @override
   State<HostPlanScreen> createState() => _HostPlanScreenState();
@@ -39,20 +46,69 @@ const _posterChoices = [
   'asset://explore/sports_badminton.jpg',
   'asset://explore/movies_cinema.jpg',
   'asset://explore/movies_indie.jpg',
+  'asset://explore/art_studio.jpg',
   'asset://explore/board_games.jpg',
   'asset://explore/music_live.jpg',
   'asset://explore/work_cafe.jpg',
 ];
 
-const _hostable = [DsCategory.movies, DsCategory.sports, DsCategory.dining, DsCategory.games, DsCategory.music, DsCategory.work];
+const _hostable = [
+  DsCategory.sports,
+  DsCategory.movies,
+  DsCategory.dining,
+  DsCategory.art,
+  DsCategory.games,
+  DsCategory.music,
+  DsCategory.work,
+];
+
+/// What the host had filled in when they left without publishing. Kept for
+/// the session so stepping out (to check a venue name, say) loses nothing.
+class _HostDraft {
+  _HostDraft(this.s)
+    : step = s._step,
+      mode = s._mode,
+      category = s._category,
+      dietary = s._dietary,
+      title = s._title.text,
+      about = s._about.text,
+      venue = s._venue.text,
+      area = s._area,
+      startsAt = s._startsAt,
+      spots = s._spots,
+      price = s._price,
+      poster = s._poster;
+
+  final _HostPlanScreenState s;
+  final _Step step;
+  final PlanMode? mode;
+  final DsCategory? category;
+  final PlanDietary? dietary;
+  final String title, about, venue;
+  final String? area, poster;
+  final DateTime? startsAt;
+  final int? spots;
+  final int price;
+}
 
 class _HostPlanScreenState extends State<HostPlanScreen> {
+  static _HostDraft? _saved;
+
+  /// True when this screen opened on a saved draft.
+  bool _restored = false;
   late final HostRepository _repo = widget.repository ?? hostRepository;
   late Future<HostProfile> _profile = _repo.profile();
 
   _Step _step = _Step.what;
-  PlanMode? _mode;
-  DsCategory? _category;
+  PlanMode? _modePick;
+
+  /// A member's table is always split at the end, so Dining needs no pick.
+  PlanMode? get _mode => _category == DsCategory.dining ? PlanMode.findCompany : _modePick;
+  set _mode(PlanMode? m) => _modePick = m;
+  late DsCategory? _category = widget.category;
+
+  /// What a dining plan serves; null = not said.
+  PlanDietary? _dietary;
   final _title = TextEditingController();
   final _about = TextEditingController();
   final _venue = TextEditingController();
@@ -62,6 +118,28 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
   int _price = 0;
   String? _poster;
   bool _publishing = false;
+  bool _uploading = false;
+
+  /// Movies: typing a cinema that isn't in the list.
+  bool _otherCinema = false;
+
+  /// The kind came from the Host sheet: show it as one line, not all seven.
+  late bool _kindLocked = widget.category != null;
+
+  Future<void> _uploadPhoto() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _uploading = true);
+    try {
+      final ref = await PhotoUpload.pick();
+      if (ref != null && mounted) setState(() => _poster = ref);
+    } catch (e) {
+      if (mounted) {
+        showDsToast(context, e is ApiException ? e.message : 'Couldn’t upload that photo. Try again.', icon: LucideIcons.circleAlert);
+      }
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
 
   @override
   void initState() {
@@ -69,6 +147,43 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     for (final c in [_title, _venue]) {
       c.addListener(() => setState(() {}));
     }
+    final d = _saved;
+    // A draft comes back unless the member picked a different kind of plan.
+    if (d != null && (widget.category == null || widget.category == d.category)) {
+      _restored = true;
+      _step = d.step;
+      _mode = d.mode;
+      _category = d.category;
+      _dietary = d.dietary;
+      _title.text = d.title;
+      _about.text = d.about;
+      _venue.text = d.venue;
+      _area = d.area;
+      _startsAt = d.startsAt;
+      _spots = d.spots;
+      _price = d.price;
+      _poster = d.poster;
+    }
+  }
+
+  void _startOver() {
+    HapticFeedback.selectionClick();
+    _saved = null;
+    setState(() {
+      _restored = false;
+      _step = _Step.what;
+      _mode = null;
+      _category = widget.category;
+      _dietary = null;
+      _title.clear();
+      _about.clear();
+      _venue.clear();
+      _area = null;
+      _startsAt = null;
+      _spots = null;
+      _price = 0;
+      _poster = null;
+    });
   }
 
   @override
@@ -100,23 +215,9 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
       _area != null ||
       _startsAt != null;
 
-  Future<void> _close() async {
-    if (_hasDraft) {
-      final discard = await showDsSheet<bool>(
-        context,
-        title: 'Discard this plan?',
-        subtitle: 'What you’ve filled in so far won’t be saved.',
-        builder: (ctx) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            DsButton('Keep editing', expand: true, onTap: () => Navigator.of(ctx).pop(false)),
-            const SizedBox(height: 10),
-            DsButton('Discard', style: DsButtonStyle.outline, expand: true, onTap: () => Navigator.of(ctx).pop(true)),
-          ],
-        ),
-      );
-      if (discard != true || !mounted) return;
-    }
+  /// Leaving keeps the draft; it comes back next time Host is opened.
+  void _close() {
+    _saved = _hasDraft ? _HostDraft(this) : null;
     Navigator.of(context).pop();
   }
 
@@ -161,9 +262,11 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
           spots: _spots!,
           price: _price,
           coverImageUrl: p.poster ? _poster : null,
+          dietary: _category == DsCategory.dining ? _dietary?.wire : null,
         ),
       );
       HapticFeedback.mediumImpact();
+      _saved = null;
       if (!mounted) return;
       await _showPublished(id);
     } catch (e) {
@@ -295,26 +398,72 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
     );
   }
 
+  _KindCopy get _copy => _KindCopy.of(_category ?? DsCategory.all);
+
   Widget _stepBody(HostProfile p) => switch (_step) {
     _Step.what => _scroll([
-      _Title('What are you doing?', 'Pick a kind of plan and give it a name people will want to tap.'),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final c in _hostable) DsCategoryPill(category: c, active: _category == c, onTap: () => setState(() => _category = c)),
-        ],
+      if (_restored)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: _Note(LucideIcons.history, 'Picked up where you left off.', action: 'Start over', onAction: _startOver),
+        ),
+      _Title(
+        _category == null ? 'What are you hosting?' : _copy.question,
+        _category == null ? 'Pick one to start.' : 'Give it a name people will want to tap.',
       ),
-      const SizedBox(height: 20),
-      _Field(controller: _title, label: 'Title', hint: 'e.g. Sunday padel doubles', maxLength: 80, minLength: 4),
-      const SizedBox(height: 12),
-      _Field(
-        controller: _about,
-        label: 'Details (optional)',
-        hint: 'What to expect, what to bring, who it’s for',
-        maxLength: 1000,
-        lines: 3,
-      ),
+      if (_kindLocked && _category != null)
+        Row(
+          children: [
+            DsCategoryPill(category: _category!, active: true, onTap: () {}),
+            const SizedBox(width: 12),
+            DsTextButton(label: 'Change', onPressed: () => setState(() => _kindLocked = false)),
+          ],
+        )
+      else
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in _hostable)
+              DsCategoryPill(
+                category: c,
+                active: _category == c,
+                onTap: () => setState(() {
+                  _category = c;
+                  // Member tables are split at the end; a held-seats price no longer applies.
+                  if (c == DsCategory.dining && _mode == PlanMode.seats) _mode = null;
+                }),
+              ),
+          ],
+        ),
+      if (_category == DsCategory.dining) ...[
+        const SizedBox(height: 20),
+        Text('WHAT’S SERVED', style: DsText.eyebrow.c(DsColors.muted)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final d in PlanDietary.values)
+              _DietChoice(dietary: d, active: _dietary == d, onTap: () => setState(() => _dietary = _dietary == d ? null : d)),
+          ],
+        ),
+      ],
+      // Fields appear once there's a kind of plan, so every hint fits it.
+      if (_category != null) ...[
+        const SizedBox(height: 20),
+        if (_category == DsCategory.movies)
+          NowShowingStrip(
+            selected: _title.text,
+            onPick: (film) => setState(() {
+              _title.text = film.title;
+              _title.selection = TextSelection.collapsed(offset: film.title.length);
+            }),
+          ),
+        _Field(controller: _title, label: _copy.titleLabel, hint: _copy.titleHint, maxLength: 80, minLength: 4),
+        const SizedBox(height: 12),
+        _Field(controller: _about, label: 'Details (optional)', hint: _copy.aboutHint, maxLength: 1000, lines: 3),
+      ],
     ]),
     _Step.when => _scroll([
       _Title('When and where?', 'At least ${p.minLeadMinutes ~/ 60} hours from now, up to ${p.maxLeadDays} days ahead.'),
@@ -324,41 +473,88 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
         maxLead: Duration(days: p.maxLeadDays),
         onChanged: (d) => setState(() => _startsAt = d),
       ),
+      if (p.poster) ...[
+        const SizedBox(height: 20),
+        Text('PHOTO', style: DsText.eyebrow.c(DsColors.muted)),
+        const SizedBox(height: 4),
+        Text('Your own photo gets more people to tap. Or pick one of ours.', style: DsText.caption),
+        const SizedBox(height: 10),
+        _PosterPicker(
+          category: _category,
+          selected: _poster,
+          uploading: _uploading,
+          onUpload: _uploadPhoto,
+          onChanged: (v) => setState(() => _poster = v),
+        ),
+      ],
       const SizedBox(height: 20),
-      Text('NEIGHBOURHOOD', style: DsText.eyebrow.c(DsColors.muted)),
-      const SizedBox(height: 10),
-      Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final a in p.areas) DsFilterPill(label: a, dropdown: false, active: _area == a, onTap: () => setState(() => _area = a)),
-        ],
-      ),
-      const SizedBox(height: 20),
-      _Field(controller: _venue, label: 'Venue', hint: 'e.g. Smash Court Arena', maxLength: 120),
+      if (_category == DsCategory.movies) ...[
+        Text('CINEMA', style: DsText.eyebrow.c(DsColors.muted)),
+        const SizedBox(height: 10),
+        CinemaPicker(
+          selected: _venue.text,
+          other: _otherCinema,
+          onPick: (cinema) => setState(() {
+            _otherCinema = false;
+            _venue.text = cinema.name;
+            if (p.areas.contains(cinema.area)) _area = cinema.area;
+          }),
+          onOther: () => setState(() {
+            _otherCinema = true;
+            _venue.clear();
+          }),
+        ),
+      ],
+      if (_category != DsCategory.movies || _otherCinema) ...[
+        if (_otherCinema) const SizedBox(height: 16),
+        Text('NEIGHBOURHOOD', style: DsText.eyebrow.c(DsColors.muted)),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final a in p.areas) DsFilterPill(label: a, dropdown: false, active: _area == a, onTap: () => setState(() => _area = a)),
+          ],
+        ),
+        const SizedBox(height: 20),
+        _Field(controller: _venue, label: _category == DsCategory.movies ? 'Cinema' : 'Venue', hint: _copy.venueHint, maxLength: 120),
+      ],
     ]),
     _Step.who => _scroll([
       _Title(
         'Who’s coming?',
         p.tier == HostTier.member ? 'Small groups work best. You’re not counted.' : 'Your guest list, not counting you.',
       ),
-      _ChoiceCard(
-        icon: LucideIcons.usersRound,
-        color: DsColors.violet,
-        title: 'Free to join',
-        body: 'People match in the group chat first, then book together.',
-        selected: _mode == PlanMode.findCompany,
-        onTap: () => setState(() => _mode = PlanMode.findCompany),
-      ),
-      const SizedBox(height: 10),
-      _ChoiceCard(
-        icon: LucideIcons.ticket,
-        color: DsColors.terracotta,
-        title: 'Seats already held',
-        body: 'You’ve booked the table or tickets. Guests pay their share through NYTO.',
-        selected: _mode == PlanMode.seats,
-        onTap: () => setState(() => _mode = PlanMode.seats),
-      ),
+      // A member can't know a restaurant's price per seat, so a member's table
+      // is always split at the end. A fixed price is for restaurants hosting.
+      if (_category == DsCategory.dining)
+        _ChoiceCard(
+          icon: LucideIcons.receiptIndianRupee,
+          color: DsColors.terracotta,
+          title: 'Split the bill',
+          body: 'Free to join on NYTO. Everyone pays for what they order at the table.',
+          selected: _mode == PlanMode.findCompany,
+          onTap: () => setState(() => _mode = PlanMode.findCompany),
+        )
+      else ...[
+        _ChoiceCard(
+          icon: LucideIcons.usersRound,
+          color: DsColors.violet,
+          title: 'Free to join',
+          body: 'People match in the group chat first, then book together.',
+          selected: _mode == PlanMode.findCompany,
+          onTap: () => setState(() => _mode = PlanMode.findCompany),
+        ),
+        const SizedBox(height: 10),
+        _ChoiceCard(
+          icon: LucideIcons.ticket,
+          color: DsColors.terracotta,
+          title: 'Seats already held',
+          body: 'You’ve booked the table or tickets. Guests pay their share through NYTO.',
+          selected: _mode == PlanMode.seats,
+          onTap: () => setState(() => _mode = PlanMode.seats),
+        ),
+      ],
       const SizedBox(height: 22),
       Text('SPOTS', style: DsText.eyebrow.c(DsColors.muted)),
       const SizedBox(height: 10),
@@ -370,12 +566,6 @@ class _HostPlanScreenState extends State<HostPlanScreen> {
         Text('PRICE PER SPOT', style: DsText.eyebrow.c(DsColors.muted)),
         const SizedBox(height: 10),
         _PriceField(value: _price, max: p.maxPrice, onChanged: (v) => setState(() => _price = v)),
-      ],
-      if (p.poster) ...[
-        const SizedBox(height: 22),
-        Text('POSTER', style: DsText.eyebrow.c(DsColors.muted)),
-        const SizedBox(height: 10),
-        _PosterPicker(selected: _poster, onChanged: (v) => setState(() => _poster = v)),
       ],
       if (p.tier == HostTier.member) ...[
         const SizedBox(height: 20),
@@ -783,22 +973,57 @@ class _PriceFieldState extends State<_PriceField> {
 }
 
 class _PosterPicker extends StatelessWidget {
-  const _PosterPicker({required this.selected, required this.onChanged});
+  const _PosterPicker({
+    required this.category,
+    required this.selected,
+    required this.onChanged,
+    required this.onUpload,
+    required this.uploading,
+  });
+
+  /// Photos of this kind of plan come first.
+  final DsCategory? category;
 
   final String? selected;
   final ValueChanged<String?> onChanged;
+  final VoidCallback onUpload;
+  final bool uploading;
+
+  List<String> get _ordered {
+    final key = switch (category) {
+      DsCategory.dining => 'dining',
+      DsCategory.sports => 'sports',
+      DsCategory.movies => 'movies',
+      DsCategory.art => 'art',
+      DsCategory.games => 'board',
+      DsCategory.music => 'music',
+      DsCategory.work => 'work',
+      _ => null,
+    };
+    if (key == null) return _posterChoices;
+    return [..._posterChoices.where((u) => u.contains('/$key')), ..._posterChoices.where((u) => !u.contains('/$key'))];
+  }
 
   @override
   Widget build(BuildContext context) {
+    final choices = _ordered;
     return SizedBox(
       height: 96,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         clipBehavior: Clip.none,
-        itemCount: _posterChoices.length,
+        itemCount: choices.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final url = _posterChoices[i];
+        itemBuilder: (context, k) {
+          if (k == 0) {
+            return _UploadTile(
+              photo: selected != null && selected!.startsWith(PhotoUpload.scheme) ? selected : null,
+              busy: uploading,
+              onTap: onUpload,
+              onClear: () => onChanged(null),
+            );
+          }
+          final url = choices[k - 1];
           final on = url == selected;
           return NytoPressable(
             scale: 0.95,
@@ -827,6 +1052,77 @@ class _PosterPicker extends StatelessWidget {
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+/// First tile of the photo row: upload your own, or show the one uploaded.
+class _UploadTile extends StatelessWidget {
+  const _UploadTile({required this.photo, required this.busy, required this.onTap, required this.onClear});
+
+  final String? photo;
+  final bool busy;
+  final VoidCallback onTap;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: photo == null ? 'Upload your own photo' : 'Your photo. Tap to change',
+      child: NytoPressable(
+        scale: 0.95,
+        onTap: busy ? null : onTap,
+        child: Container(
+          width: 76,
+          decoration: BoxDecoration(
+            color: DsColors.terracottaSoft,
+            borderRadius: BorderRadius.circular(DsRadius.md),
+            border: Border.all(
+              color: photo != null ? DsColors.terracotta : DsColors.terracotta.withValues(alpha: 0.4),
+              width: photo != null ? 3 : 1.2,
+            ),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(DsRadius.md - 3),
+            child: busy
+                ? const Center(
+                    child: SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2, color: DsColors.terracotta)),
+                  )
+                : photo != null
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DsPhoto(photo),
+                      Align(
+                        alignment: Alignment.topRight,
+                        child: GestureDetector(
+                          onTap: onClear,
+                          child: Container(
+                            margin: const EdgeInsets.all(4),
+                            width: 22,
+                            height: 22,
+                            decoration: const BoxDecoration(color: Color(0x99000000), shape: BoxShape.circle),
+                            child: const Icon(LucideIcons.x, size: 13, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(LucideIcons.imagePlus, size: 22, color: DsColors.terracotta),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Upload',
+                        style: DsText.micro.copyWith(color: DsColors.terracotta, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
       ),
     );
   }
@@ -863,17 +1159,6 @@ class _LivePreview extends StatelessWidget {
 
   static const _ease = Curves.easeOutCubic;
   static const _dur = Duration(milliseconds: 280);
-
-  /// How much of the card is filled in, 0 → 1.
-  double get _filled {
-    var n = 0;
-    if (category != null) n++;
-    if (title.length >= 4) n++;
-    if (startsAt != null) n++;
-    if (area != null && venue.length >= 2) n++;
-    if (mode != null) n++;
-    return n / 5;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -915,8 +1200,6 @@ class _LivePreview extends StatelessWidget {
                     children: [
                       _swap(c == null ? const DsGlassPill('Live preview') : DsBadge(c.label, color: c.color, icon: c.icon)),
                       if (mode == PlanMode.findCompany) ...[const SizedBox(width: 8), const DsGlassPill('Find company')],
-                      const Spacer(),
-                      _Ring(value: _filled),
                     ],
                   ),
                 ),
@@ -1006,43 +1289,13 @@ class _LivePreview extends StatelessWidget {
   );
 }
 
-/// How complete the card is: a small ring that fills as answers land.
-class _Ring extends StatelessWidget {
-  const _Ring({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      tween: Tween(end: value),
-      duration: const Duration(milliseconds: 360),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, __) => SizedBox(
-        width: 30,
-        height: 30,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            CircularProgressIndicator(
-              value: v,
-              strokeWidth: 3,
-              backgroundColor: Colors.white.withValues(alpha: 0.25),
-              valueColor: const AlwaysStoppedAnimation(Colors.white),
-            ),
-            if (v >= 0.999) const Icon(LucideIcons.check, size: 14, color: Colors.white),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _Note extends StatelessWidget {
-  const _Note(this.icon, this.text);
+  const _Note(this.icon, this.text, {this.action, this.onAction});
 
   final IconData icon;
   final String text;
+  final String? action;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -1054,6 +1307,11 @@ class _Note extends StatelessWidget {
         Icon(icon, size: 18, color: DsColors.ink2),
         const SizedBox(width: 10),
         Expanded(child: Text(text, style: DsText.caption.c(DsColors.ink2))),
+        if (action != null)
+          GestureDetector(
+            onTap: onAction,
+            child: Text(action!, style: DsText.labelSm.c(DsColors.terracotta)),
+          ),
       ],
     ),
   );
@@ -1227,4 +1485,111 @@ class _LivePlanRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Veg / Non-veg / Vegan, with the mark diners recognise.
+class _DietChoice extends StatelessWidget {
+  const _DietChoice({required this.dietary, required this.active, required this.onTap});
+
+  final PlanDietary dietary;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = dietary.color;
+    return Semantics(
+      button: true,
+      selected: active,
+      label: dietary.label,
+      child: NytoPressable(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        scale: 0.95,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+          decoration: BoxDecoration(
+            color: active ? c.withValues(alpha: DsMode.isDark ? 0.22 : 0.10) : DsColors.card,
+            borderRadius: BorderRadius.circular(DsRadius.pill),
+            border: Border.all(color: active ? c : DsColors.border, width: active ? 1.5 : 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DietaryMark(dietary, size: 14),
+              const SizedBox(width: 8),
+              Text(dietary.label, style: DsText.labelSm.c(DsColors.ink)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Words for the form that fit the kind of plan being hosted.
+class _KindCopy {
+  const _KindCopy(this.question, this.titleLabel, this.titleHint, this.aboutHint, [this.venueHint = 'e.g. the place’s name']);
+
+  final String question;
+  final String titleLabel;
+  final String titleHint;
+  final String aboutHint;
+  final String venueHint;
+
+  static _KindCopy of(DsCategory c) => switch (c) {
+    DsCategory.sports => const _KindCopy(
+      'What are you playing?',
+      'The game',
+      'e.g. Sunday padel doubles',
+      'Skill level, what to bring, how long',
+      'e.g. Smash Court Arena',
+    ),
+    DsCategory.movies => const _KindCopy(
+      'Which movie?',
+      'Movie and format',
+      'e.g. Dune Part Three, IMAX',
+      'Language, why you’re excited, plans after',
+      'e.g. Asian Cinemas, Uppal',
+    ),
+    DsCategory.dining => const _KindCopy(
+      'What’s the table?',
+      'The meal',
+      'e.g. Biryani lunch at Paradise',
+      'The kind of food, roughly what it costs, who it’s for',
+      'e.g. Paradise, Secunderabad',
+    ),
+    DsCategory.art => const _KindCopy(
+      'What are you making?',
+      'The session',
+      'e.g. Watercolours at KBR Park',
+      'Materials, beginners welcome?, what to bring',
+      'e.g. KBR Park entrance',
+    ),
+    DsCategory.games => const _KindCopy(
+      'What are you playing?',
+      'The game',
+      'e.g. Catan and chai',
+      'Which games, new players welcome?',
+      'e.g. Meeple & Mug, Kondapur',
+    ),
+    DsCategory.music => const _KindCopy(
+      'What’s the gig?',
+      'The show',
+      'e.g. Indie night at Moonshine',
+      'The artist, the vibe, plans after',
+      'e.g. The Moonshine Project',
+    ),
+    DsCategory.work => const _KindCopy(
+      'What’s it about?',
+      'The meetup',
+      'e.g. Founders’ coffee in Hitech City',
+      'Who should come, what you’ll talk about',
+      'e.g. T-Hub cafe',
+    ),
+    DsCategory.all => const _KindCopy('What are you hosting?', 'Title', 'Name your plan', 'What to expect, what to bring'),
+  };
 }

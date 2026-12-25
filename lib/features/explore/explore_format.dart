@@ -98,6 +98,14 @@ class UserPosition {
   }
 
   /// Distance in km to [p], or null when either position is unknown.
-  static double? kmTo(PlanLocation? p, Position? me) =>
-      p == null || me == null ? null : TravelEstimate.distanceKm(me.latitude, me.longitude, p.lat, p.lng);
+  /// Beyond this, the user is out of town and travel times only confuse.
+  static const nearbyKm = 60.0;
+
+  /// Distance in km to [p] when the user is in the same city; null when
+  /// either position is unknown or the user is out of town.
+  static double? kmTo(PlanLocation? p, Position? me) {
+    if (p == null || me == null) return null;
+    final km = TravelEstimate.distanceKm(me.latitude, me.longitude, p.lat, p.lng);
+    return km <= nearbyKm ? km : null;
+  }
 }

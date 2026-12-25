@@ -20,6 +20,11 @@ class ExploreRepository {
     final json = await _api.get('/explore/plans/${source.name}/${Uri.encodeComponent(id)}', auth: true).timeout(_timeout);
     return PlanDetail.fromJson(json);
   }
+
+  Future<VenuePage> venue(String id) async {
+    final json = await _api.get('/explore/venues/${Uri.encodeComponent(id)}', auth: true).timeout(_timeout);
+    return VenuePage.fromJson(json);
+  }
 }
 
 final exploreRepository = ExploreRepository(apiClient);

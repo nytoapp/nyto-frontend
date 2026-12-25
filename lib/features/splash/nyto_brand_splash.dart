@@ -93,7 +93,13 @@ class _NytoBrandSplashState extends State<NytoBrandSplash> with TickerProviderSt
                         child: ImageFiltered(
                           enabled: out > 0,
                           imageFilter: ui.ImageFilter.blur(sigmaX: out * 12, sigmaY: out * 12, tileMode: TileMode.decal),
-                          child: _Logo(t: t, breath: _drift.value),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _Logo(t: t, breath: _drift.value),
+                              _Tagline(t: t),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -101,6 +107,38 @@ class _NytoBrandSplashState extends State<NytoBrandSplash> with TickerProviderSt
                 ],
               );
             },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "The social standard": settles in under the mark once the dot has landed.
+class _Tagline extends StatelessWidget {
+  const _Tagline({required this.t});
+
+  final double t;
+
+  static const String text = 'The social standard';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _seg(t, 0.60, 0.92, Curves.easeOutCubic);
+    return Opacity(
+      opacity: p,
+      child: Transform.translate(
+        offset: Offset(0, (1 - p) * 10),
+        child: Text(
+          text.toUpperCase(),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: Colors.white.withValues(alpha: 0.78),
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            // Tracking opens up as it arrives, then rests.
+            letterSpacing: 4.2 + (1 - p) * 3,
+            height: 1.2,
           ),
         ),
       ),

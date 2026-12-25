@@ -13,13 +13,14 @@ import 'package:nyto_app/features/explore/explore_controller.dart';
 import 'package:nyto_app/features/explore/explore_screen.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/home/tab_motion.dart';
+import 'package:nyto_app/features/host/host_launcher.dart';
 import 'package:nyto_app/features/passes/passes_tab.dart';
 import 'package:nyto_app/features/profile/profile_tab.dart';
 
 /// Space the bottom navigation covers at the end of every tab's scroll view.
 const double kNytoNavClearance = 112;
 
-/// The signed-in app shell: Explore · Chats · Passes · Profile.
+/// The app shell: Explore · Chats · Host · Passes · Profile.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, this.initialTab = 0});
 
@@ -51,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> {
     GuestSession.listenable.removeListener(_onSessionChanged);
     _explore.dispose();
     _requestsPing.dispose();
+    _hosted.dispose();
     super.dispose();
   }
 
@@ -126,6 +128,14 @@ class _HomeScreenState extends State<HomeScreen> {
     _requestsPing.value++;
   }
 
+  /// Ticks after something is hosted or posted, so Explore reloads.
+  final _hosted = ValueNotifier<int>(0);
+
+  Future<void> _host() async {
+    final outcome = await HostLauncher.open(context);
+    if (outcome != null && mounted) _hosted.value++;
+  }
+
   static const _memberFaces = [JoinFace.chats, JoinFace.passes, JoinFace.profile];
 
   Future<void> _select(int i) async {
@@ -153,7 +163,7 @@ class _HomeScreenState extends State<HomeScreen> {
             builder: (context, signedIn, _) => FadeThroughTabs(
               index: signedIn ? _tab : 0,
               children: [
-                ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests),
+                ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests, refreshSignal: _hosted),
                 // Member tabs are only built once there is an account to load them for.
                 if (!signedIn) ...const [SizedBox.shrink(), SizedBox.shrink(), SizedBox.shrink()] else ...[
                   SafeArea(
@@ -174,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           bottomNavigationBar: ValueListenableBuilder<bool>(
             valueListenable: GuestSession.listenable,
-            builder: (context, signedIn, _) => _NavBar(index: signedIn ? _tab : 0, onChanged: _select),
+            builder: (context, signedIn, _) => _NavBar(index: signedIn ? _tab : 0, onChanged: _select, onHost: _host),
           ),
         ),
       ),
@@ -186,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
 /// tabs, stretching as it travels, while a thin coral sweep runs along the
 /// bar's top edge. Motion says "moving", so a tab change never reads as waiting.
 class _NavBar extends StatelessWidget {
-  const _NavBar({required this.index, required this.onChanged});
+  const _NavBar({required this.index, required this.onChanged, required this.onHost});
 
   static const height = 68.0;
   static const _pillWidth = 60.0;
@@ -197,6 +207,13 @@ class _NavBar extends StatelessWidget {
 
   final int index;
   final ValueChanged<int> onChanged;
+  final VoidCallback onHost;
+
+  /// Bar slots: the four tabs with Host in the middle.
+  static const _slots = 5;
+
+  /// Tab position (0–3, fractional while gliding) → slot, skipping Host.
+  static double _slotOf(double p) => p <= 1 ? p : (p >= 2 ? p + 1 : 2 * p - 1);
 
   static const _items = <(IconData, String)>[
     (LucideIcons.compass, 'Explore'),
@@ -220,11 +237,11 @@ class _NavBar extends StatelessWidget {
             height: height,
             child: LayoutBuilder(
               builder: (context, box) {
-                final slot = box.maxWidth / _items.length;
+                final slot = box.maxWidth / _slots;
                 return TabGlideBuilder(
                   index: index,
                   builder: (context, glide) {
-                    final centre = slot * (glide.position + 0.5);
+                    final centre = slot * (_slotOf(glide.position) + 0.5);
                     final pillWidth = _pillWidth + 26 * glide.energy;
                     final sweepWidth = 28 + slot * 0.9 * glide.energy;
                     return Stack(
@@ -269,7 +286,8 @@ class _NavBar extends StatelessWidget {
                         ),
                         Row(
                           children: [
-                            for (var i = 0; i < _items.length; i++)
+                            for (var i = 0; i < _items.length; i++) ...[
+                              if (i == 2) Expanded(child: _HostItem(onTap: onHost)),
                               Expanded(
                                 child: _NavItem(
                                   icon: _items[i].$1,
@@ -280,6 +298,7 @@ class _NavBar extends StatelessWidget {
                                   onTap: () => onChanged(i),
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ],
@@ -341,6 +360,53 @@ class _NavItem extends StatelessWidget {
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                   color: Color.lerp(DsColors.muted, DsColors.ink, lit),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The Host button in the middle of the bar: not a tab, a way to start
+/// something. A raised brand circle so it reads as the main action.
+class _HostItem extends StatelessWidget {
+  const _HostItem({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Host a plan or post a spare',
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 44,
+              height: _NavBar._pillHeight,
+              decoration: BoxDecoration(
+                color: DsColors.terracottaSoft,
+                borderRadius: BorderRadius.circular(DsRadius.pill),
+                border: Border.all(color: DsColors.terracotta.withValues(alpha: 0.35)),
+              ),
+              child: const Icon(LucideIcons.plus, size: 20, color: DsColors.terracotta),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              height: 15,
+              child: Text(
+                'Host',
+                style: DsText.micro.copyWith(fontWeight: FontWeight.w700, color: DsColors.ink),
               ),
             ),
           ],

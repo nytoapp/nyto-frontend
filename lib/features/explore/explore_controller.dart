@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:nyto_app/core/api/api_client.dart';
+import 'package:nyto_app/core/api/nyto_api.dart';
+import 'package:nyto_app/core/auth/guest_session.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/theme/ds_tokens.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
@@ -45,6 +47,7 @@ class ExploreController extends ChangeNotifier {
   Future<void> init() async {
     _city = await LocationPrefs.loadCity();
     _area = await LocationPrefs.loadArea();
+    _syncHomeArea(_area, onceThisLaunch: true);
     await refresh();
     _position = await UserPosition.lastKnown();
     notifyListeners();
@@ -111,8 +114,25 @@ class ExploreController extends ChangeNotifier {
     if (area == _area) return;
     _area = area;
     await LocationPrefs.saveArea(area);
+    _syncHomeArea(area);
     await refresh();
   }
+
+  static bool _syncedThisLaunch = false;
+
+  /// Tells the server the area a member picked, so their group sees
+  /// "From Madhapur". Best effort: a failure never blocks Explore.
+  void _syncHomeArea(String area, {bool onceThisLaunch = false}) {
+    // Browsing "All neighbourhoods" says nothing about home, so only a real
+    // pick is sent and an earlier one is never wiped.
+    if (GuestSession.isGuest || area == LocationPrefs.allAreas) return;
+    if (onceThisLaunch) {
+      if (_syncedThisLaunch) return;
+      _syncedThisLaunch = true;
+    }
+    unawaited(authApi.updateMe({'homeArea': area}).then<void>((_) {}, onError: (Object _) {}));
+  }
+
 
   /// Call after location permission is granted, to show travel times.
   Future<void> refreshPosition() async {

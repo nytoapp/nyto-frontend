@@ -188,6 +188,7 @@ enum DsCategory {
   dining('Dining', LucideIcons.utensils, Color(0xFFF97316)),
   sports('Sports', LucideIcons.trophy, Color(0xFF059669)),
   movies('Movies', LucideIcons.clapperboard, Color(0xFF8B5CF6)),
+  art('Art', LucideIcons.palette, Color(0xFF0891B2)),
   games('Board Games', LucideIcons.dices, Color(0xFFEA580C)),
   music('Music & Live', LucideIcons.music, Color(0xFFF43F5E)),
   work('Work & Tech', LucideIcons.sparkles, Color(0xFF2563EB));
@@ -204,6 +205,7 @@ enum DsCategory {
     dining => DsColors.terracotta,
     sports => DsColors.emerald,
     movies => DsColors.violet,
+    art => const Color(0xFF0891B2),
     games => DsColors.amber,
     music => DsColors.magenta,
     work => DsColors.cobalt,
@@ -215,6 +217,7 @@ enum DsCategory {
     dining => DsColors.terracottaSoft,
     sports => DsColors.emeraldSoft,
     movies => DsColors.violetSoft,
+    art => DsMode.isDark ? const Color(0xFF0B2A33) : const Color(0xFFE6F6FA),
     games => DsColors.amberSoft,
     music => DsColors.magentaSoft,
     work => DsColors.cobaltSoft,
@@ -246,6 +249,7 @@ enum DsCategory {
       return DsCategory.sports;
     }
     if (s.contains('movie') || s.contains('film') || s.contains('cinema')) return DsCategory.movies;
+    if (s == 'art' || s.contains('paint') || s.contains('pottery') || s.contains('gallery')) return DsCategory.art;
     if (s.contains('game') || s.contains('board')) return DsCategory.games;
     if (s.contains('music') || s.contains('live') || s.contains('gig')) return DsCategory.music;
     if (s.contains('work') || s.contains('tech') || s.contains('founder')) return DsCategory.work;

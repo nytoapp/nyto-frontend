@@ -18,6 +18,8 @@ import 'package:nyto_app/features/explore/plan_booking.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/explore/widgets/plan_cards.dart';
 import 'package:nyto_app/features/clubs/club_screen.dart';
+import 'package:nyto_app/features/explore/widgets/plan_food.dart';
+import 'package:nyto_app/features/venues/venue_screen.dart';
 import 'package:nyto_app/features/host/hosted_plan_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -147,8 +149,13 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                           sliver: SliverList.list(
                             children: [
                               reveal(_Facts(plan: p)),
-                              const SizedBox(height: 18),
-                              if (p.location != null && widget.position != null) ...[
+                              const SizedBox(height: 14),
+                              if (p.venue case final v?) ...[
+                                reveal(_HostedAtCard(plan: p, venue: v, onOpen: _openVenue)),
+                                const SizedBox(height: 18),
+                              ] else
+                                const SizedBox(height: 4),
+                              if (UserPosition.kmTo(p.location, widget.position) != null) ...[
                                 reveal(
                                   _TravelCard(
                                     plan: p,
@@ -204,10 +211,21 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     );
   }
 
+  /// The badge opens whoever is behind the plan: the club, else the venue.
   void _openCommunity() {
     final c = _plan.community;
-    if (c == null) return;
-    ClubScreen.open(context, c.id);
+    if (c != null) {
+      ClubScreen.open(context, c.id);
+    } else {
+      _openVenue();
+    }
+  }
+
+  void _openVenue() {
+    final v = _plan.venue;
+    if (v == null) return;
+    HapticFeedback.selectionClick();
+    VenueScreen.open(context, v, photo: _plan.photo);
   }
 }
 
@@ -224,7 +242,8 @@ class _HeroHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = plan.category;
-    final badge = DsBadge(plan.badge, color: c.color, trailing: plan.community != null ? LucideIcons.chevronRight : null);
+    final tappable = plan.community != null || plan.venue != null;
+    final badge = DsBadge(plan.badge, color: c.color, trailing: tappable ? LucideIcons.chevronRight : null);
     return SliverAppBar(
       pinned: true,
       stretch: true,
@@ -266,9 +285,10 @@ class _HeroHeader extends StatelessWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: plan.community != null ? NytoPressable(onTap: onCommunity, scale: 0.95, child: badge) : badge,
+                        child: tappable ? NytoPressable(onTap: onCommunity, scale: 0.95, child: badge) : badge,
                       ),
-                      if (plan.paymentNote case final note?) ...[const SizedBox(width: 8), DsGlassPill(note)],
+                      if (plan.dietary case final d?) ...[const SizedBox(width: 8), DietaryPill(d, onPhoto: true)],
+                      if (plan.paymentNote case final note? when plan.dietary == null) ...[const SizedBox(width: 8), DsGlassPill(note)],
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -425,6 +445,20 @@ class _ReadinessCard extends StatelessWidget {
       ),
       if (detail.dressCode case final dress?) _Row(icon: LucideIcons.shirt, color: DsColors.violet, title: 'Dress code', body: dress),
       if (detail.address case final address?) _Row(icon: LucideIcons.mapPin, color: DsColors.cobalt, title: 'Where', body: address),
+      if (detail.menu case final menu?)
+        _Row(
+          icon: LucideIcons.utensilsCrossed,
+          color: DsColors.terracotta,
+          title: menu.name == null ? 'On the menu' : 'On the menu · ${menu.name}',
+          bodyWidget: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (plan.dietary ?? menu.dietary case final d?) ...[const SizedBox(height: 6), DietaryPill(d), const SizedBox(height: 4)],
+              const SizedBox(height: 6),
+              MenuCourses(menu: menu, accent: c.text),
+            ],
+          ),
+        ),
       if (detail.inclusions.isNotEmpty)
         _Row(
           icon: LucideIcons.sparkles,
@@ -912,7 +946,7 @@ class _ReserveBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (plan.isFree)
-            Text('Free to match', style: DsText.price.c(DsColors.violet))
+            Text('Free', style: DsText.price.c(DsColors.emerald))
           else
             Text.rich(
               TextSpan(
@@ -930,6 +964,58 @@ class _ReserveBar extends StatelessWidget {
         ],
       ),
       action: DsButton(label, style: DsButtonStyle.brand, size: DsButtonSize.md, loading: busy, onTap: action),
+    );
+  }
+}
+
+/// "Hosted at The Glasshouse Kitchen": opens the venue's own page.
+class _HostedAtCard extends StatelessWidget {
+  const _HostedAtCard({required this.plan, required this.venue, required this.onOpen});
+
+  final PlanCard plan;
+  final PlanVenue venue;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Hosted at ${venue.name}. Open the venue',
+      child: DsCard(
+        onTap: onOpen,
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(DsRadius.sm),
+              child: SizedBox(width: 52, height: 52, child: DsPhoto(plan.photo, category: plan.category)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('HOSTED AT', style: DsText.eyebrow.c(DsColors.muted).copyWith(fontSize: 10.5)),
+                  const SizedBox(height: 2),
+                  Text(venue.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label.c(DsColors.ink)),
+                  Text(
+                    [venue.area, 'Menu & more plans'].whereType<String>().join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsText.caption,
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: plan.category.soft, shape: BoxShape.circle),
+              child: Icon(LucideIcons.chevronRight, size: 18, color: plan.category.text),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

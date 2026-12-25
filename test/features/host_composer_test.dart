@@ -30,8 +30,14 @@ void main() {
     // Preview starts as placeholders; nothing can be published yet.
     expect(find.text('Your plan’s name'), findsOneWidget);
     expect(find.text('Pick a time'), findsOneWidget);
-    expect(find.text('What are you doing?'), findsOneWidget);
+    expect(find.text('What are you hosting?'), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
+    // No title field until a kind of plan is picked, so hints always fit.
+    expect(find.byType(TextField), findsNothing);
+
+    await tester.tap(find.text('Sports'));
+    await tester.pumpAndSettle();
+    expect(find.text('What are you playing?'), findsOneWidget);
 
     // Typing the title updates the card live.
     await tester.enterText(find.byType(TextField).first, 'Sunday padel doubles');

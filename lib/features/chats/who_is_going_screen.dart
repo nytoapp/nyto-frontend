@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:nyto_app/features/onboarding/interest_bubbles.dart' show interestById;
 import 'package:nyto_app/core/api/api_client.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
 import 'package:nyto_app/features/chat/chat_ui.dart' show reportChatUser;
@@ -147,6 +148,7 @@ class _WhoIsGoingScreenState extends State<WhoIsGoingScreen> {
                     for (final m in d.roster) ...[
                       _MemberRow(
                         member: m,
+                        mine: d.roster.where((r) => r.isYou).firstOrNull?.interests ?? const [],
                         busy: _busy.contains(m.id),
                         canSayHi: true,
                         onSayHi: () => _sayHi(m),
@@ -205,6 +207,7 @@ class _ConsentNote extends StatelessWidget {
 class _MemberRow extends StatelessWidget {
   const _MemberRow({
     required this.member,
+    required this.mine,
     required this.busy,
     required this.canSayHi,
     required this.onSayHi,
@@ -214,12 +217,27 @@ class _MemberRow extends StatelessWidget {
   });
 
   final RosterMember member;
+
+  /// The viewer's own interests: shared ones lead and glow.
+  final List<String> mine;
   final bool busy;
   final bool canSayHi;
   final VoidCallback onSayHi;
   final VoidCallback onSayHiBack;
   final VoidCallback onMessage;
   final VoidCallback? onMore;
+
+  /// Up to four interests, the ones you share first ("In common").
+  List<Widget> _vibe(RosterMember m) {
+    if (m.isYou) return const [];
+    final shared = m.interests.where(mine.contains).toList();
+    final rest = m.interests.where((i) => !mine.contains(i));
+    final ordered = [...shared, ...rest].take(4);
+    return [
+      for (final id in ordered)
+        if (interestById(id) case final info?) _VibeChip(emoji: info.emoji, label: info.label, shared: shared.contains(id)),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -249,6 +267,18 @@ class _MemberRow extends StatelessWidget {
                     if (m.isHost) ...[const SizedBox(width: 6), DsBadge('Host', color: DsColors.ink)],
                   ],
                 ),
+                if (m.fromLine case final line?) ...[
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(LucideIcons.mapPin, size: 13, color: DsColors.muted),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
+                      ),
+                    ],
+                  ),
+                ],
                 if (m.chip != null || m.guests > 0) ...[
                   const SizedBox(height: 6),
                   Wrap(
@@ -263,6 +293,10 @@ class _MemberRow extends StatelessWidget {
                 if (m.oneLiner != null) ...[
                   const SizedBox(height: 6),
                   Text(m.oneLiner!, maxLines: 2, overflow: TextOverflow.ellipsis, style: DsText.caption.c(DsColors.ink2)),
+                ],
+                if (_vibe(m) case final vibe when vibe.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: vibe),
                 ],
                 if (!m.isYou) ...[
                   const SizedBox(height: 10),
@@ -492,6 +526,36 @@ class _SayHiSheetState extends State<SayHiSheet> {
           onTap: () => Navigator.of(context).pop(_text.text.trim()),
         ),
       ],
+    );
+  }
+}
+
+/// One interest on a guest's card; shared ones are tinted coral with a tick.
+class _VibeChip extends StatelessWidget {
+  const _VibeChip({required this.emoji, required this.label, required this.shared});
+
+  final String emoji;
+  final String label;
+  final bool shared;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+      decoration: BoxDecoration(
+        color: shared ? DsColors.terracotta.withValues(alpha: 0.12) : DsColors.cream,
+        borderRadius: BorderRadius.circular(DsRadius.pill),
+        border: Border.all(color: shared ? DsColors.terracotta.withValues(alpha: 0.45) : Colors.transparent),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 5),
+          Text(label, style: DsText.micro.c(shared ? DsColors.terracotta : DsColors.ink2)),
+          if (shared) ...[const SizedBox(width: 4), const Icon(LucideIcons.check, size: 12, color: DsColors.terracotta)],
+        ],
+      ),
     );
   }
 }

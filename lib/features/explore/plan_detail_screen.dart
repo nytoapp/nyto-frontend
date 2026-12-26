@@ -21,6 +21,7 @@ import 'package:nyto_app/features/clubs/club_screen.dart';
 import 'package:nyto_app/features/explore/widgets/plan_food.dart';
 import 'package:nyto_app/features/venues/venue_screen.dart';
 import 'package:nyto_app/features/host/hosted_plan_screen.dart';
+import 'package:nyto_app/app/session.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// Plan detail. Renders immediately from the card, then fills in the
@@ -58,10 +59,23 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
   bool _booking = false;
   bool _byCab = true;
 
+  /// Set when this plan is closed to the viewer before they even try, such as
+  /// a women-led table for a member whose profile says man.
+  String? _blocked;
+
   @override
   void initState() {
     super.initState();
     _load();
+    _checkAudience();
+  }
+
+  Future<void> _checkAudience() async {
+    if (_plan.audience != PlanAudience.womenLed) return;
+    final user = await NytoSession.currentUser();
+    final g = (user?.gender ?? '').trim().toLowerCase();
+    if (!mounted) return;
+    if (const ['man', 'men', 'male', 'm', 'boy'].contains(g)) setState(() => _blocked = 'For women only');
   }
 
   Future<void> _load() async {
@@ -201,6 +215,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 plan: p,
                 busy: _booking,
                 onReserve: _reserve,
+                blocked: _blocked,
                 myPass: _detail?.myPass,
                 onManageHosting: _detail?.hostedByMe == true ? _manageHosting : null,
               ),
@@ -444,7 +459,9 @@ class _ReadinessCard extends StatelessWidget {
         body: detail.arrivalNote ?? 'Arrive 10–15 minutes early so everyone starts together.',
       ),
       if (detail.dressCode case final dress?) _Row(icon: LucideIcons.shirt, color: DsColors.violet, title: 'Dress code', body: dress),
-      if (detail.address case final address?) _Row(icon: LucideIcons.mapPin, color: DsColors.cobalt, title: 'Where', body: address),
+      // Only a real address earns a row: the area alone is already in the header.
+      if (detail.address case final address? when address.trim().toLowerCase() != (plan.area ?? '').trim().toLowerCase())
+        _Row(icon: LucideIcons.mapPin, color: DsColors.cobalt, title: 'Where', body: address),
       if (detail.menu case final menu?)
         _Row(
           icon: LucideIcons.utensilsCrossed,
@@ -855,7 +872,7 @@ class _Bullet extends StatelessWidget {
 }
 
 class _ReserveBar extends StatelessWidget {
-  const _ReserveBar({required this.plan, required this.busy, required this.onReserve, this.myPass, this.onManageHosting});
+  const _ReserveBar({required this.plan, required this.busy, required this.onReserve, this.myPass, this.onManageHosting, this.blocked});
 
   /// Set when the viewer hosts this plan.
   final VoidCallback? onManageHosting;
@@ -864,6 +881,9 @@ class _ReserveBar extends StatelessWidget {
   final MyPass? myPass;
   final bool busy;
   final VoidCallback onReserve;
+
+  /// Why the viewer can't book, shown in the bar itself so it's never below the fold.
+  final String? blocked;
 
   @override
   Widget build(BuildContext context) {
@@ -924,6 +944,40 @@ class _ReserveBar extends StatelessWidget {
                   title: plan.title,
                   when: plan.startsAt,
                 ),
+        ),
+      );
+    }
+
+    if (blocked case final why?) {
+      return DsActionBar(
+        leading: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: DsColors.violetSoft, shape: BoxShape.circle),
+              child: const Icon(LucideIcons.lock, size: 16, color: DsColors.violet),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(why, style: DsText.label),
+                  const SizedBox(height: 2),
+                  Text('A women-led table, hosted by women for women.', maxLines: 2, style: DsText.micro.c(DsColors.muted)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: DsButton(
+          'Share',
+          icon: LucideIcons.share2,
+          style: DsButtonStyle.outline,
+          size: DsButtonSize.md,
+          onTap: () => SharePlus.instance.share(ShareParams(text: '${plan.title} on NYTO')),
         ),
       );
     }

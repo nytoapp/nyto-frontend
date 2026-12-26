@@ -420,7 +420,7 @@ class _GroupRow extends StatelessWidget {
                           closed
                               ? '$closedLabel · ${ChatClock.plan(g.startsAt)}'
                               : ended
-                              ? 'Ended · ${ChatClock.plan(g.startsAt)} · chat open a little longer'
+                              ? 'Ended · chat still open'
                               : '${ChatClock.plan(g.startsAt)} · ${g.memberCount} going',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

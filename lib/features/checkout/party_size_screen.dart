@@ -117,7 +117,7 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
       backgroundColor: DsColors.canvas,
       body: Column(
         children: [
-          DsTopBar(title: _plan.category.label, subtitle: ExploreFormat.when(_plan.startsAt)),
+          DsTopBar(title: 'Book your spot', subtitle: ExploreFormat.when(_plan.startsAt)),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 22, DsSpace.gutter, 28),
@@ -156,19 +156,27 @@ class _PartySizeScreenState extends State<PartySizeScreen> {
                       ),
                     const SizedBox(height: 10),
                   ],
-                if (_error case final error?) ...[
-                  const SizedBox(height: 6),
-                  _Banner(
-                    icon: LucideIcons.circleAlert,
-                    color: DsColors.danger,
-                    background: DsColors.dangerSoft,
-                    title: (s?.seats ?? 1) == 1 ? 'We couldn’t hold your spot' : 'We couldn’t hold your spots',
-                    body: error,
-                    onClose: () => setState(() => _error = null),
-                  ),
-                ],
               ],
             ),
+          ),
+          // Pinned above the button, so a refusal is seen where the tap happened.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: _error == null
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 0, DsSpace.gutter, 10),
+                    child: _Banner(
+                      icon: LucideIcons.circleAlert,
+                      color: DsColors.danger,
+                      background: DsColors.dangerSoft,
+                      title: (s?.seats ?? 1) == 1 ? "We couldn’t hold your spot" : "We couldn’t hold your spots",
+                      body: _error!,
+                      onClose: () => setState(() => _error = null),
+                    ),
+                  ),
           ),
           DsActionBar(
             leading: s == null ? null : _TotalSummary(quote: _estimate(s)),
@@ -365,7 +373,9 @@ class _SquadOption extends StatelessWidget {
               child: q.discountPct > 0
                   ? DsBadge(
                       key: ValueKey(q.discountPct),
-                      '★ ${q.discountPct}% ${q.discountPct >= 15 ? 'full crew' : 'squad'} offer applied',
+                      selected
+                          ? '★ ${q.discountPct}% ${q.discountPct >= 15 ? 'full crew' : 'squad'} offer applied'
+                          : '★ ${q.discountPct}% off as a ${q.discountPct >= 15 ? 'full crew' : 'squad'}',
                       color: DsColors.emerald,
                     )
                   : Text(key: ValueKey(next), 'Add ${next!.more} more for ${next.pct}% off', style: DsText.labelSm.c(DsColors.emeraldDeep)),

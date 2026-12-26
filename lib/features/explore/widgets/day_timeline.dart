@@ -99,7 +99,7 @@ class _DayTimelineState extends State<DayTimeline> with SingleTickerProviderStat
   static const _stopWidth = 188.0;
   static const _nowWidth = 64.0;
   static const _railTop = 30.0;
-  static const _height = 300.0;
+  static const _height = 272.0;
 
   @override
   void initState() {

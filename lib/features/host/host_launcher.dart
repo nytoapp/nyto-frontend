@@ -6,99 +6,110 @@ import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/explore/data/explore_models.dart';
 import 'package:nyto_app/features/gate/join_card.dart';
 import 'package:nyto_app/features/host/host_plan_screen.dart';
+import 'package:nyto_app/features/spares/data/spare_models.dart';
 import 'package:nyto_app/features/spares/post_spare_screen.dart';
 
 /// What the Host button can start.
 enum HostOutcome { plan, spare }
 
-/// The Host button's one sheet: every kind of plan, with its photo, and a
-/// quieter door for a spare ticket or seat.
+/// The Host button's menu. Two clear jobs, like a create menu should be:
+/// start a plan (with one-tap shortcuts per kind), or pass on a spare.
 abstract final class HostLauncher {
   static const kinds = [
-    (DsCategory.sports, 'A game, a run, a match'),
-    (DsCategory.movies, 'A show with company'),
-    (DsCategory.dining, 'A table to share'),
-    (DsCategory.art, 'Paint, sketch, make'),
-    (DsCategory.games, 'Catan, cards, quizzes'),
-    (DsCategory.music, 'Gigs and jams'),
-    (DsCategory.work, 'Founders and builders'),
+    DsCategory.sports,
+    DsCategory.movies,
+    DsCategory.dining,
+    DsCategory.art,
+    DsCategory.games,
+    DsCategory.music,
+    DsCategory.work,
   ];
 
   /// Returns what was published, or null when the member backed out.
   static Future<HostOutcome?> open(BuildContext context) async {
     if (!await requireMember(context, face: JoinFace.host) || !context.mounted) return null;
-    final pick = await showDsSheet<Object>(
-      context,
-      title: 'What are you hosting?',
-      subtitle: 'Pick one. You set the time, place and who can join.',
-      builder: (_) => const _HostSheet(),
-    );
+    final pick = await showDsSheet<_Pick>(context, title: 'Host', builder: (_) => const _HostMenu());
     if (pick == null || !context.mounted) return null;
-    if (pick is DsCategory) return await HostPlanScreen.open(context, category: pick) == true ? HostOutcome.plan : null;
-    return await PostSpareScreen.open(context) == true ? HostOutcome.spare : null;
+    if (pick.spare case final kind?) return await PostSpareScreen.open(context, kind: kind) == true ? HostOutcome.spare : null;
+    return await HostPlanScreen.open(context, category: pick.category) == true ? HostOutcome.plan : null;
   }
 }
 
-class _HostSheet extends StatelessWidget {
-  const _HostSheet();
+class _Pick {
+  const _Pick.plan([this.category]) : spare = null;
+  const _Pick.spare(SpareKind this.spare) : category = null;
 
-  static const spare = 'spare';
+  final DsCategory? category;
+  final SpareKind? spare;
+}
+
+class _HostMenu extends StatelessWidget {
+  const _HostMenu();
 
   @override
   Widget build(BuildContext context) {
-    void pick(Object value) {
+    void pick(_Pick p) {
       HapticFeedback.selectionClick();
-      Navigator.of(context).pop(value);
+      Navigator.of(context).pop(p);
     }
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GridView.count(
-          crossAxisCount: 2,
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.55,
-          children: [for (final (c, line) in HostLauncher.kinds.take(6)) _KindTile(category: c, line: line, onTap: () => pick(c))],
-        ),
-        const SizedBox(height: 10),
-        // The seventh kind spans the row, so the grid never ends on a gap.
-        SizedBox(
-          height: 96,
-          child: _KindTile(
-            category: HostLauncher.kinds.last.$1,
-            line: HostLauncher.kinds.last.$2,
-            onTap: () => pick(HostLauncher.kinds.last.$1),
-          ),
-        ),
-        const SizedBox(height: 14),
         DsCard(
-          onTap: () => pick(spare),
-          padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
-          child: Row(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: DsColors.violetSoft, borderRadius: BorderRadius.circular(DsRadius.sm)),
-                child: const Icon(LucideIcons.ticket, size: 19, color: DsColors.violet),
+              _Row(
+                icon: LucideIcons.sparkles,
+                gradient: true,
+                title: 'Host a plan',
+                line: 'Pick a time and place. People join you.',
+                onTap: () => pick(const _Pick.plan()),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Got a spare ticket or seat?', style: DsText.label),
-                    const SizedBox(height: 2),
-                    Text('Pass it on to someone nearby', style: DsText.caption),
-                  ],
+              Divider(height: 1, color: DsColors.border),
+              SizedBox(
+                height: 92,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+                  itemCount: HostLauncher.kinds.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  itemBuilder: (_, i) {
+                    final c = HostLauncher.kinds[i];
+                    return _Kind(category: c, onTap: () => pick(_Pick.plan(c)));
+                  },
                 ),
               ),
-              Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text('Can’t make it? Pass it on', style: DsText.labelSm.c(DsColors.muted)),
+        ),
+        DsCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              _Row(
+                icon: LucideIcons.ticket,
+                tone: DsCategory.movies.color,
+                title: 'A spare movie ticket',
+                line: 'Free, or at the printed price.',
+                onTap: () => pick(const _Pick.spare(SpareKind.movie)),
+              ),
+              Divider(height: 1, indent: 70, color: DsColors.border),
+              _Row(
+                icon: LucideIcons.trophy,
+                tone: DsCategory.sports.color,
+                title: 'An open spot in your game',
+                line: 'Fill the last places in a match.',
+                onTap: () => pick(const _Pick.spare(SpareKind.sports)),
+              ),
             ],
           ),
         ),
@@ -107,60 +118,93 @@ class _HostSheet extends StatelessWidget {
   }
 }
 
-/// A photo tile: the category's own picture under a dark fade, its name and
-/// one line of what it means.
-class _KindTile extends StatelessWidget {
-  const _KindTile({required this.category, required this.line, required this.onTap});
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.title, required this.line, required this.onTap, this.tone, this.gradient = false});
+
+  final IconData icon;
+  final String title;
+  final String line;
+  final VoidCallback onTap;
+  final Color? tone;
+  final bool gradient;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = tone ?? DsColors.terracotta;
+    return Semantics(
+      button: true,
+      label: '$title. $line',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DsRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  gradient: gradient ? DsGradients.brand : null,
+                  color: gradient ? null : c.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(DsRadius.sm),
+                ),
+                child: Icon(icon, size: 20, color: gradient ? Colors.white : c),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: DsText.label),
+                    const SizedBox(height: 2),
+                    Text(line, maxLines: 2, style: DsText.caption),
+                  ],
+                ),
+              ),
+              Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A one-tap shortcut: opens the composer with this kind already chosen.
+class _Kind extends StatelessWidget {
+  const _Kind({required this.category, required this.onTap});
 
   final DsCategory category;
-  final String line;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final photo = category.fallbackPhoto.replaceFirst('asset://', 'assets/');
     return Semantics(
       button: true,
       label: 'Host ${category.label}',
+      excludeSemantics: true,
       child: NytoPressable(
         onTap: onTap,
-        scale: 0.96,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(DsRadius.md),
-          child: Stack(
-            fit: StackFit.expand,
+        scale: 0.92,
+        child: SizedBox(
+          width: 62,
+          child: Column(
             children: [
-              Image.asset(photo, fit: BoxFit.cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x14000000), Color(0xD9000000)],
-                  ),
-                ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: category.soft, shape: BoxShape.circle),
+                child: Icon(category.icon, size: 20, color: category.color),
               ),
-              Positioned(
-                left: 10,
-                top: 10,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(color: category.color, shape: BoxShape.circle),
-                  child: Icon(category.icon, size: 14, color: Colors.white),
-                ),
-              ),
-              Positioned(
-                left: 12,
-                right: 10,
-                bottom: 10,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(category.label, maxLines: 1, style: DsText.label.c(Colors.white)),
-                    Text(line, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.micro.c(const Color(0xCCFFFFFF))),
-                  ],
-                ),
+              const SizedBox(height: 6),
+              Text(
+                _short(category),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: DsText.micro.c(DsColors.ink2),
               ),
             ],
           ),
@@ -168,4 +212,11 @@ class _KindTile extends StatelessWidget {
       ),
     );
   }
+
+  static String _short(DsCategory c) => switch (c) {
+    DsCategory.games => 'Games',
+    DsCategory.music => 'Music',
+    DsCategory.work => 'Work',
+    _ => c.label,
+  };
 }

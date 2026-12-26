@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,6 +9,7 @@ import 'package:nyto_app/core/api/nyto_api.dart';
 import 'package:nyto_app/core/auth/guest_session.dart';
 import 'package:nyto_app/core/prefs/city_prefs.dart';
 import 'package:nyto_app/core/widgets/ds_ui.dart';
+import 'package:nyto_app/core/widgets/nyto_motion.dart';
 import 'package:nyto_app/features/chats/chats_tab.dart';
 import 'package:nyto_app/features/explore/explore_controller.dart';
 import 'package:nyto_app/features/explore/explore_screen.dart';
@@ -131,6 +133,23 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Ticks after something is hosted or posted, so Explore reloads.
   final _hosted = ValueNotifier<int>(0);
 
+  /// The Host button steps aside while you scroll down through plans and
+  /// comes back the moment you scroll up, so it never sits on a card.
+  final _hostVisible = ValueNotifier<bool>(true);
+
+  bool _onScroll(UserScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    switch (n.direction) {
+      case ScrollDirection.reverse:
+        _hostVisible.value = false;
+      case ScrollDirection.forward:
+        _hostVisible.value = true;
+      case ScrollDirection.idle:
+        if (n.metrics.pixels <= 0) _hostVisible.value = true;
+    }
+    return false;
+  }
+
   Future<void> _host() async {
     final outcome = await HostLauncher.open(context);
     if (outcome != null && mounted) _hosted.value++;
@@ -158,33 +177,52 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Scaffold(
           backgroundColor: DsColors.canvas,
           extendBody: true,
-          body: ValueListenableBuilder<bool>(
-            valueListenable: GuestSession.listenable,
-            builder: (context, signedIn, _) => FadeThroughTabs(
-              index: signedIn ? _tab : 0,
-              children: [
-                ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests, refreshSignal: _hosted),
-                // Member tabs are only built once there is an account to load them for.
-                if (!signedIn) ...const [SizedBox.shrink(), SizedBox.shrink(), SizedBox.shrink()] else ...[
-                  SafeArea(
-                    bottom: false,
-                    child: ChatsTab(active: _tab == 1, onExplore: () => _select(0), openRequests: _requestsPing),
-                  ),
-                  SafeArea(
-                    bottom: false,
-                    child: PassesTab(active: _tab == 2, onExplore: () => _select(0)),
-                  ),
-                  SafeArea(
-                    bottom: false,
-                    child: ProfileTab(active: _tab == 3, onCityChanged: _onAreaFromProfile),
-                  ),
+          body: NotificationListener<UserScrollNotification>(
+            onNotification: _onScroll,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: GuestSession.listenable,
+              builder: (context, signedIn, _) => FadeThroughTabs(
+                index: signedIn ? _tab : 0,
+                children: [
+                  ExploreScreen(controller: _explore, bottomInset: navHeight, onOpenRequests: _openRequests, refreshSignal: _hosted),
+                  // Member tabs are only built once there is an account to load them for.
+                  if (!signedIn) ...const [SizedBox.shrink(), SizedBox.shrink(), SizedBox.shrink()] else ...[
+                    SafeArea(
+                      bottom: false,
+                      child: ChatsTab(active: _tab == 1, onExplore: () => _select(0), openRequests: _requestsPing),
+                    ),
+                    SafeArea(
+                      bottom: false,
+                      child: PassesTab(active: _tab == 2, onExplore: () => _select(0)),
+                    ),
+                    SafeArea(
+                      bottom: false,
+                      child: ProfileTab(active: _tab == 3, onCityChanged: _onAreaFromProfile),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
+          ),
+          // Host lives on Explore, where people are deciding what to do.
+          floatingActionButton: ValueListenableBuilder<bool>(
+            valueListenable: GuestSession.listenable,
+            builder: (context, signedIn, _) => (signedIn ? _tab : 0) == 0
+                ? ValueListenableBuilder<bool>(
+                    valueListenable: _hostVisible,
+                    builder: (context, shown, child) => AnimatedSlide(
+                      offset: shown ? Offset.zero : const Offset(0, 2),
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(opacity: shown ? 1 : 0, duration: const Duration(milliseconds: 200), child: child),
+                    ),
+                    child: _HostButton(onTap: _host),
+                  )
+                : const SizedBox.shrink(),
           ),
           bottomNavigationBar: ValueListenableBuilder<bool>(
             valueListenable: GuestSession.listenable,
-            builder: (context, signedIn, _) => _NavBar(index: signedIn ? _tab : 0, onChanged: _select, onHost: _host),
+            builder: (context, signedIn, _) => _NavBar(index: signedIn ? _tab : 0, onChanged: _select),
           ),
         ),
       ),
@@ -196,7 +234,7 @@ class _HomeScreenState extends State<HomeScreen> {
 /// tabs, stretching as it travels, while a thin coral sweep runs along the
 /// bar's top edge. Motion says "moving", so a tab change never reads as waiting.
 class _NavBar extends StatelessWidget {
-  const _NavBar({required this.index, required this.onChanged, required this.onHost});
+  const _NavBar({required this.index, required this.onChanged});
 
   static const height = 68.0;
   static const _pillWidth = 60.0;
@@ -207,13 +245,8 @@ class _NavBar extends StatelessWidget {
 
   final int index;
   final ValueChanged<int> onChanged;
-  final VoidCallback onHost;
 
-  /// Bar slots: the four tabs with Host in the middle.
-  static const _slots = 5;
-
-  /// Tab position (0–3, fractional while gliding) → slot, skipping Host.
-  static double _slotOf(double p) => p <= 1 ? p : (p >= 2 ? p + 1 : 2 * p - 1);
+  static const _slots = 4;
 
   static const _items = <(IconData, String)>[
     (LucideIcons.compass, 'Explore'),
@@ -241,7 +274,7 @@ class _NavBar extends StatelessWidget {
                 return TabGlideBuilder(
                   index: index,
                   builder: (context, glide) {
-                    final centre = slot * (_slotOf(glide.position) + 0.5);
+                    final centre = slot * (glide.position + 0.5);
                     final pillWidth = _pillWidth + 26 * glide.energy;
                     final sweepWidth = 28 + slot * 0.9 * glide.energy;
                     return Stack(
@@ -287,7 +320,6 @@ class _NavBar extends StatelessWidget {
                         Row(
                           children: [
                             for (var i = 0; i < _items.length; i++) ...[
-                              if (i == 2) Expanded(child: _HostItem(onTap: onHost)),
                               Expanded(
                                 child: _NavItem(
                                   icon: _items[i].$1,
@@ -371,45 +403,40 @@ class _NavItem extends StatelessWidget {
 
 /// The Host button in the middle of the bar: not a tab, a way to start
 /// something. A raised brand circle so it reads as the main action.
-class _HostItem extends StatelessWidget {
-  const _HostItem({required this.onTap});
+
+/// "Host": one clear button on Explore for hosting anything, or posting a spare.
+class _HostButton extends StatelessWidget {
+  const _HostButton({required this.onTap});
 
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Host a plan or post a spare',
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          HapticFeedback.lightImpact();
-          onTap();
-        },
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 44,
-              height: _NavBar._pillHeight,
-              decoration: BoxDecoration(
-                color: DsColors.terracottaSoft,
-                borderRadius: BorderRadius.circular(DsRadius.pill),
-                border: Border.all(color: DsColors.terracotta.withValues(alpha: 0.35)),
-              ),
-              child: const Icon(LucideIcons.plus, size: 20, color: DsColors.terracotta),
+    // A round + like every modern create button; holding it says what it does.
+    return Tooltip(
+      message: "Host",
+      preferBelow: false,
+      verticalOffset: 40,
+      child: Semantics(
+        button: true,
+        label: "Host a plan or pass on a spare",
+        excludeSemantics: true,
+        child: NytoPressable(
+          onTap: () {
+            HapticFeedback.lightImpact();
+            onTap();
+          },
+          scale: 0.9,
+          child: Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              gradient: DsGradients.brand,
+              shape: BoxShape.circle,
+              boxShadow: [BoxShadow(color: DsColors.terracotta.withValues(alpha: 0.42), blurRadius: 18, offset: const Offset(0, 6))],
             ),
-            const SizedBox(height: 4),
-            SizedBox(
-              height: 15,
-              child: Text(
-                'Host',
-                style: DsText.micro.copyWith(fontWeight: FontWeight.w700, color: DsColors.ink),
-              ),
-            ),
-          ],
+            child: const Icon(LucideIcons.plus, size: 26, color: Colors.white),
+          ),
         ),
       ),
     );

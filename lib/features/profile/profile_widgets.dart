@@ -797,7 +797,7 @@ class ProfileMemories extends StatelessWidget {
   static String _subtitle(PlanPassport p) {
     final places = p.areas.length;
     final parts = [
-      '$places ${places == 1 ? 'area' : 'areas'} of Hyderabad',
+      if (places == 1) 'All in ${p.areas.first}' else if (places > 1) 'Across $places areas of Hyderabad',
       if (p.peopleMet > 0) '${p.peopleMet} ${p.peopleMet == 1 ? 'person' : 'people'} met',
     ];
     return parts.join(' · ');

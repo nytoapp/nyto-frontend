@@ -16,11 +16,14 @@ import 'package:nyto_app/features/spares/spare_screen.dart';
 /// Post a spare: a movie ticket or a spot in a game. Each kind
 /// asks only what it needs.
 class PostSpareScreen extends StatefulWidget {
-  const PostSpareScreen({super.key});
+  const PostSpareScreen({super.key, this.kind = SpareKind.movie});
+
+  /// What's being passed on, chosen in the Host menu.
+  final SpareKind kind;
 
   /// Returns true when a spare was posted.
-  static Future<bool?> open(BuildContext context) =>
-      Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => const PostSpareScreen()));
+  static Future<bool?> open(BuildContext context, {SpareKind kind = SpareKind.movie}) =>
+      Navigator.of(context).push<bool>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => PostSpareScreen(kind: kind)));
 
   @override
   State<PostSpareScreen> createState() => _PostSpareScreenState();
@@ -29,7 +32,7 @@ class PostSpareScreen extends StatefulWidget {
 enum _Pricing { free, fixed, split }
 
 class _PostSpareScreenState extends State<PostSpareScreen> {
-  SpareKind _kind = SpareKind.movie;
+  late SpareKind _kind = widget.kind;
   final _title = TextEditingController();
   final _venue = TextEditingController();
   final _area = TextEditingController();
@@ -39,7 +42,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
   final _note = TextEditingController();
   DateTime? _when;
   int _spots = 1;
-  _Pricing _pricing = _Pricing.fixed;
+  late _Pricing _pricing = widget.kind == SpareKind.movie ? _Pricing.fixed : _Pricing.free;
   ({double lat, double lng})? _point;
   String? _pointSource;
 
@@ -309,22 +312,27 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
         bottom: false,
         child: Column(
           children: [
-            DsTopBar(title: 'Post a spare', subtitle: 'Free on NYTO', onBack: () => Navigator.of(context).pop()),
+            DsTopBar(
+              title: _kind == SpareKind.movie ? 'Pass on a ticket' : 'Fill a spot',
+              subtitle: 'Free to post on NYTO',
+              onBack: () => Navigator.of(context).pop(),
+            ),
             Expanded(
               child: ListView(
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(DsSpace.gutter, 8, DsSpace.gutter, 32),
                 children: [
-                  _Label('What’s spare?'),
-                  Row(
-                    children: [
-                      for (final k in _kinds) ...[
-                        if (k != _kinds.first) const SizedBox(width: 10),
-                        Expanded(
-                          child: _KindTile(kind: k, selected: k == _kind, onTap: () => _pickKind(k)),
-                        ),
-                      ],
-                    ],
+                  _KindSwitch(kinds: _kinds, value: _kind, onChanged: _pickKind),
+                  const SizedBox(height: 14),
+                  _SparePreview(
+                    kind: _kind,
+                    title: _title.text.trim(),
+                    venue: _venue.text.trim(),
+                    area: _area.text.trim(),
+                    when: _when,
+                    spots: _spots,
+                    price: _pricePerSpot,
+                    split: _pricing == _Pricing.split,
                   ),
                   const SizedBox(height: 24),
                   _Label(switch (_kind) {
@@ -363,14 +371,17 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                     const SizedBox(height: 12),
                     _Field(controller: _area, label: 'Area (optional)', hint: 'e.g. Madhapur', max: 60),
                   ],
-                  const SizedBox(height: 12),
-                  _LocationCard(
-                    point: _point,
-                    source: _pointSource,
-                    busy: _locating,
-                    onHere: _useHere,
-                    onClear: () => setState(() => _point = null),
-                  ),
+                  // A cinema from the list already carries its pin.
+                  if (_kind != SpareKind.movie || _ownCinema) ...[
+                    const SizedBox(height: 12),
+                    _LocationCard(
+                      point: _point,
+                      source: _pointSource,
+                      busy: _locating,
+                      onHere: _useHere,
+                      onClear: () => setState(() => _point = null),
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   _Label('When'),
                   DsCard(
@@ -415,8 +426,8 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                     const SizedBox(height: 12),
                     _TicketPicker(bytes: _ticket, onPick: _pickTicket, onRemove: () => setState(() => _ticket = null)),
                   ],
-                  const SizedBox(height: 24),
-                  _Label('Price'),
+                  SizedBox(height: _kind == SpareKind.movie ? 12 : 24),
+                  if (_kind != SpareKind.movie) _Label('Price'),
                   _PricingPicker(kind: _kind, face: _faceValue, value: _pricing, onChanged: (p) => setState(() => _pricing = p)),
                   if (_kind == SpareKind.movie)
                     Padding(
@@ -426,12 +437,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                         children: [
                           Icon(LucideIcons.shieldCheck, size: 14, color: DsColors.emeraldDeep),
                           const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              'Free, or exactly what’s printed on the ticket. NYTO never allows selling above it.',
-                              style: DsText.caption,
-                            ),
-                          ),
+                          Expanded(child: Text('NYTO never allows selling above the printed price.', style: DsText.caption)),
                         ],
                       ),
                     ),
@@ -456,7 +462,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Posting is free. Whoever takes it pays you directly. It comes down by itself once it starts.',
+                          'Whoever takes it pays you directly. Your post comes down by itself once it starts.',
                           style: DsText.caption,
                         ),
                       ),
@@ -468,7 +474,7 @@ class _PostSpareScreenState extends State<PostSpareScreen> {
             DsActionBar(
               leading: missing == null ? null : Text(missing, maxLines: 2, style: DsText.caption.c(DsColors.muted)),
               action: DsButton(
-                'Post it',
+                _kind == SpareKind.movie ? 'Post ticket' : 'Post spot',
                 style: DsButtonStyle.brand,
                 icon: LucideIcons.send,
                 loading: _posting,
@@ -508,52 +514,6 @@ class _IconBox extends StatelessWidget {
       height: 44,
       decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(DsRadius.sm)),
       child: Icon(icon, color: c, size: 20),
-    );
-  }
-}
-
-class _KindTile extends StatelessWidget {
-  const _KindTile({required this.kind, required this.selected, required this.onTap});
-
-  final SpareKind kind;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = kind.category;
-    return Semantics(
-      selected: selected,
-      button: true,
-      label: kind.label,
-      child: NytoPressable(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          height: 108,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: selected ? c.soft : DsColors.card,
-            borderRadius: BorderRadius.circular(DsRadius.md),
-            border: Border.all(color: selected ? c.color : DsColors.border, width: selected ? 2 : 1),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 220),
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(color: selected ? c.color : c.soft, shape: BoxShape.circle),
-                child: Icon(kind.icon, size: 18, color: selected ? Colors.white : c.color),
-              ),
-              const Spacer(),
-              Text(kind.label, maxLines: 2, style: DsText.labelSm.c(selected ? c.text : DsColors.ink)),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -811,6 +771,164 @@ class _CinemaField extends StatelessWidget {
           ),
           Icon(LucideIcons.chevronRight, size: 18, color: DsColors.faint),
         ],
+      ),
+    );
+  }
+}
+
+/// Movie ticket or game spot, as one compact segmented switch.
+class _KindSwitch extends StatelessWidget {
+  const _KindSwitch({required this.kinds, required this.value, required this.onChanged});
+
+  final List<SpareKind> kinds;
+  final SpareKind value;
+  final ValueChanged<SpareKind> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(color: DsColors.cream, borderRadius: BorderRadius.circular(DsRadius.pill)),
+      child: Row(
+        children: [
+          for (final k in kinds)
+            Expanded(
+              child: Semantics(
+                selected: k == value,
+                button: true,
+                label: k.label,
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChanged(k),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      color: k == value ? k.category.soft : Colors.transparent,
+                      borderRadius: BorderRadius.circular(DsRadius.pill),
+                      boxShadow: k == value
+                          ? [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 8, offset: const Offset(0, 2))]
+                          : null,
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(k.icon, size: 15, color: k == value ? k.category.color : DsColors.muted),
+                        const SizedBox(width: 6),
+                        Text(k.label, style: DsText.labelSm.c(k == value ? k.category.text : DsColors.muted)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The post as people nearby will see it, filling in as the form does.
+class _SparePreview extends StatelessWidget {
+  const _SparePreview({
+    required this.kind,
+    required this.title,
+    required this.venue,
+    required this.area,
+    required this.when,
+    required this.spots,
+    required this.price,
+    required this.split,
+  });
+
+  final SpareKind kind;
+  final String title;
+  final String venue;
+  final String area;
+  final DateTime? when;
+  final int spots;
+  final int? price;
+  final bool split;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = kind.category;
+    final place = [venue, area].where((x) => x.isNotEmpty).join(' · ');
+    final priceText = split ? 'Split' : (price == null ? '₹ —' : (price == 0 ? 'Free' : '₹$price'));
+    Widget ghost(double w) => Container(
+      width: w,
+      height: 10,
+      decoration: BoxDecoration(color: DsColors.border, borderRadius: BorderRadius.circular(5)),
+    );
+    return Semantics(
+      label: 'Preview of your post',
+      child: Container(
+        height: 112,
+        decoration: BoxDecoration(
+          color: DsColors.card,
+          borderRadius: BorderRadius.circular(DsRadius.md),
+          border: Border.all(color: DsColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 92,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Image.asset(kind.photo.replaceFirst('asset://', 'assets/'), fit: BoxFit.cover),
+                  DecoratedBox(decoration: BoxDecoration(color: c.color.withValues(alpha: 0.35))),
+                  Center(child: Icon(kind.icon, color: Colors.white, size: 26)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${kind.units(spots).toUpperCase()} UP FOR GRABS', style: DsText.micro.c(c.color)),
+                    const SizedBox(height: 4),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: title.isEmpty
+                          ? Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: ghost(140))
+                          : Text(title, key: ValueKey(title), maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.label),
+                    ),
+                    const SizedBox(height: 4),
+                    place.isEmpty
+                        ? Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: ghost(100))
+                        : Text(place, maxLines: 1, overflow: TextOverflow.ellipsis, style: DsText.caption),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        Icon(LucideIcons.clock, size: 13, color: DsColors.muted),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            when == null ? 'Time not set' : ExploreFormat.when(when!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: DsText.micro.c(DsColors.muted),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: c.soft, borderRadius: BorderRadius.circular(DsRadius.pill)),
+                          child: Text(priceText, style: DsText.labelSm.c(c.text)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

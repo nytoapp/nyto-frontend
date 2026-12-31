@@ -748,7 +748,8 @@ class _Seats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (capacity <= 0) return const SizedBox(height: 16);
-    if (capacity > 12) return Text('$taken of $capacity taken', style: DsText.caption.copyWith(fontSize: 12));
+    // Dots read at a glance up to 8; beyond that they crowd the column.
+    if (capacity > 8) return Text('$taken of $capacity taken', style: DsText.caption.copyWith(fontSize: 12));
     return SizedBox(
       height: 16,
       child: Row(
